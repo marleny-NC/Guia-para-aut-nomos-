@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Estratégico Financiero y Fiscal 2026–2027 | Negocios con Claridad</title>
+  <meta name="description" content="Diagnóstico financiero, simulador fiscal y novedades del RDL 43/2026 para autónomos y sociedades limitadas. Negocios con Claridad, Valencia." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/estilos.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ENCABEZADO CORPORATIVO -->
+  <header class="bg-navy-dark text-white border-b-4 border-gold lg:sticky lg:top-0 z-40 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-lg border-2 border-gold bg-navy-mid flex items-center justify-center flex-shrink-0">
+            <span class="font-serif-brand text-gold text-2xl font-bold tracking-wider">NC</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="font-serif-brand text-xl sm:text-2xl font-bold tracking-wide text-gold uppercase">Negocios con Claridad</h1>
+              <span class="text-[11px] uppercase tracking-widest px-2 py-0.5 rounded bg-navy-mid border border-gold-subtle text-gold-light font-semibold">Cierre 2026 · Plan 2027</span>
+            </div>
+            <p class="text-xs text-slate-300">Marleny Gómez · Estrategia Fiscal, Contable y Financiera | Valencia</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 no-print">
+          <div class="flex items-center bg-navy-mid p-1 rounded-lg border border-gold-subtle" role="group" aria-label="Forma jurídica">
+            <button id="btn-perfil-autonomo" type="button" onclick="setPerfil('autonomo')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition">Autónomo (IRPF)</button>
+            <button id="btn-perfil-sl" type="button" onclick="setPerfil('sl')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition">Sociedad Limitada (IS)</button>
+          </div>
+          <button type="button" onclick="cargarEjemplo()" class="px-3 py-2 rounded-lg bg-navy-mid hover:bg-slate-800 text-gold-light border border-gold-subtle text-xs font-semibold flex items-center gap-1.5 transition">📊 Caso ejemplo</button>
+          <button type="button" onclick="limpiarDatos()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition">🧹 Mis datos reales</button>
+          <button type="button" onclick="exportarDatos()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition" title="Descargar los datos y resultados en JSON">💾 Exportar</button>
+          <button type="button" onclick="window.print()" class="btn-gold px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 shadow">🖨️ Informe ejecutivo</button>
+        </div>
+      </div>
+
+      <nav class="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-1.5 no-print" role="tablist">
+        <button id="tab-btn-1" role="tab" onclick="switchTab(1)" class="tab-active py-2.5 px-3 rounded-t-lg text-xs sm:text-sm font-bold">1. Datos y previsión</button>
+        <button id="tab-btn-2" role="tab" onclick="switchTab(2)" class="tab-inactive py-2.5 px-3 rounded-t-lg text-xs sm:text-sm font-bold">2. Diagnóstico 2026</button>
+        <button id="tab-btn-3" role="tab" onclick="switchTab(3)" class="tab-inactive py-2.5 px-3 rounded-t-lg text-xs sm:text-sm font-bold">3. Fiscalidad y plan 2027</button>
+        <button id="tab-btn-4" role="tab" onclick="switchTab(4)" class="tab-inactive py-2.5 px-3 rounded-t-lg text-xs sm:text-sm font-bold">4. Novedades RDL 43/2026 🆕</button>
+        <button id="tab-btn-5" role="tab" onclick="switchTab(5)" class="tab-inactive py-2.5 px-3 rounded-t-lg text-xs sm:text-sm font-bold col-span-2 sm:col-span-1">5. Estratega IA ✨</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- BANNER DE CONTEXTO -->
+  <div class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <label for="inp-empresa-nombre" class="font-semibold text-slate-700">Empresa / negocio:</label>
+        <input id="inp-empresa-nombre" type="text" value="Mi Empresa Estratégica S.L." class="input-texto !w-48 sm:!w-64 font-semibold" />
+        <span id="badge-perfil-texto" class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 font-semibold"></span>
+      </div>
+      <div class="text-slate-500 flex flex-wrap items-center gap-4">
+        <span>Facturación 2026: <strong id="top-ventas" class="text-navy-dark">0 €</strong></span>
+        <span>EBITDA: <strong id="top-ebitda" class="text-navy-dark">0 €</strong></span>
+        <span>Cash flow libre: <strong id="top-fcf">0 €</strong></span>
+        <span id="estado-guardado" class="text-emerald-700 hidden">✓ Guardado en este navegador</span>
+      </div>
+    </div>
+  </div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ================= PESTAÑA 1: DATOS ================= -->
+    <section id="tab-panel-1" class="tab-panel space-y-6">
+      <div class="bg-navy-mid text-white rounded-xl p-4 sm:p-5 border-l-4 border-gold flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-serif-brand text-xl sm:text-2xl font-bold text-gold">Datos reales del negocio (ejercicio 2026 y metas 2027)</h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-1">Introduce las cifras anuales estimadas o acumuladas al cierre de 2026, sin IVA. Todo se recalcula al momento y se guarda solo en este navegador.</p>
+        </div>
+        <button onclick="switchTab(2)" class="btn-gold px-4 py-2.5 rounded-lg text-xs whitespace-nowrap shadow">Ver diagnóstico completo →</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- BLOQUE A -->
+        <div class="card-exec p-5 space-y-4">
+          <div class="border-b border-slate-100 pb-2.5">
+            <span class="eyebrow">Bloque A · Cuenta de PyG (devengo)</span>
+            <h3 class="text-base font-bold text-navy-dark">Ingresos y estructura de costes 2026</h3>
+          </div>
+          <div class="campo">
+            <label for="inp-ventas">Importe neto de la cifra de negocios (ventas 2026 €) <span class="tooltip-trigger" tabindex="0">ⓘ<span class="tooltip-content">Facturación anual sin IVA, neta de descuentos y devoluciones (grupo 70 del PGC).</span></span></label>
+            <input type="number" id="inp-ventas" data-campo="ventas" min="0" step="1000" />
+          </div>
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <p class="text-xs font-bold text-navy-dark">1. Costes variables (proporcionales a ventas)</p>
+            <div class="campo"><label for="inp-compras">Aprovisionamientos / compras / mercaderías (€)</label><input type="number" id="inp-compras" data-campo="compras" min="0" step="500" /></div>
+            <div class="campo"><label for="inp-subcontratas">Subcontrataciones directas / comisiones de venta (€)</label><input type="number" id="inp-subcontratas" data-campo="subcontratas" min="0" step="500" /></div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <p class="text-xs font-bold text-navy-dark">2. Costes fijos de estructura</p>
+            <div class="campo"><label for="inp-personal">Personal y Seguridad Social del equipo (€)</label><input type="number" id="inp-personal" data-campo="personal" min="0" step="500" /></div>
+            <div class="campo">
+              <label for="inp-retribucion-socio" id="lbl-retribucion-titular">Retribución administrador / socio + RETA (€)</label>
+              <input type="number" id="inp-retribucion-socio" data-campo="retribucionSocio" min="0" step="500" />
+              <p id="ayuda-retribucion" class="ayuda"></p>
+            </div>
+            <div class="campo"><label for="inp-alquiler">Alquiler, suministros, seguros y oficina (€)</label><input type="number" id="inp-alquiler" data-campo="alquiler" min="0" step="200" /></div>
+            <div class="campo"><label for="inp-otros-fijos">Marketing, software, asesoría y otros fijos (€)</label><input type="number" id="inp-otros-fijos" data-campo="otrosFijos" min="0" step="200" /></div>
+            <div class="campo">
+              <label for="inp-amortizacion">Amortización contable anual (€) <span class="tooltip-trigger" tabindex="0">ⓘ<span class="tooltip-content">Desgaste del inmovilizado (cuenta 68 del PGC). Reduce impuestos pero no es salida de caja.</span></span></label>
+              <input type="number" id="inp-amortizacion" data-campo="amortizacion" min="0" step="200" />
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+            <div class="campo"><label for="inp-intereses">Intereses de deuda (€)</label><input type="number" id="inp-intereses" data-campo="intereses" min="0" step="100" /></div>
+            <div class="campo">
+              <label for="inp-pagos-cuenta">Pagos a cuenta y retenciones (€) <span class="tooltip-trigger" tabindex="0">ⓘ<span class="tooltip-content">Modelo 130 / 202 ingresados y retenciones soportadas en 2026. Sirve para estimar si la declaración sale a pagar o a devolver.</span></span></label>
+              <input type="number" id="inp-pagos-cuenta" data-campo="pagosCuenta" min="0" step="100" />
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 grid grid-cols-1 gap-2.5">
+            <div id="campo-modalidad" class="campo">
+              <label for="inp-modalidad">Método de estimación (IRPF)</label>
+              <select id="inp-modalidad" data-campo="modalidad">
+                <option value="simplificada">Estimación directa simplificada</option>
+                <option value="normal">Estimación directa normal</option>
+              </select>
+            </div>
+            <div id="campo-tipo-entidad" class="campo">
+              <label for="inp-tipo-entidad">Tamaño de la sociedad (tipo de IS)</label>
+              <select id="inp-tipo-entidad" data-campo="tipoEntidad">
+                <option value="micro">Microempresa: cifra de negocios &lt; 1 M€ (19 % / 21 % en 2026)</option>
+                <option value="erd">Reducida dimensión: &lt; 10 M€ (23 % en 2026)</option>
+                <option value="general">Tipo general (25 %)</option>
+                <option value="nueva">Nueva creación: 2 primeros años con beneficio (15 %)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLOQUE B -->
+        <div class="card-exec p-5 space-y-4">
+          <div class="border-b border-slate-100 pb-2.5">
+            <span class="eyebrow">Bloque B · Balance de situación (PGC)</span>
+            <h3 class="text-base font-bold text-navy-dark">Estructura económica y financiera</h3>
+          </div>
+          <div class="space-y-2.5">
+            <p class="text-xs font-bold text-navy-dark">Activo</p>
+            <div class="campo"><label for="inp-anc">Activo no corriente neto (inmovilizado €) <span class="tooltip-trigger" tabindex="0">ⓘ<span class="tooltip-content">Maquinaria, equipos, vehículos, reformas, software o fianzas a largo plazo (valor neto contable).</span></span></label><input type="number" id="inp-anc" data-campo="anc" min="0" step="1000" /></div>
+            <div class="campo"><label for="inp-existencias">Existencias / inventario (€)</label><input type="number" id="inp-existencias" data-campo="existencias" min="0" step="500" /></div>
+            <div class="campo"><label for="inp-clientes">Clientes pendientes de cobro (con IVA €)</label><input type="number" id="inp-clientes" data-campo="clientes" min="0" step="500" /></div>
+            <div class="campo"><label for="inp-tesoreria">Tesorería disponible (caja y bancos €)</label><input type="number" id="inp-tesoreria" data-campo="tesoreria" min="0" step="500" /></div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <p class="text-xs font-bold text-navy-dark">Patrimonio neto y pasivo</p>
+            <div class="campo"><label for="inp-pn">Patrimonio neto inicial (capital + reservas €) <span class="tooltip-trigger" tabindex="0">ⓘ<span class="tooltip-content">Recursos aportados por socios más beneficios retenidos de años anteriores. En autónomos: capital propio invertido en el negocio.</span></span></label><input type="number" id="inp-pn" data-campo="pn" min="0" step="1000" /></div>
+            <div id="campo-retiradas" class="campo"><label for="inp-retiradas">Retiradas del titular en 2026 (€) <span class="tooltip-trigger" tabindex="0">ⓘ<span class="tooltip-content">Lo que has sacado del negocio para tus gastos personales. No es gasto deducible, pero reduce tu capital.</span></span></label><input type="number" id="inp-retiradas" data-campo="retiradasTitular" min="0" step="500" /></div>
+            <div class="campo"><label for="inp-pnc">Deuda bancaria a más de 1 año (€)</label><input type="number" id="inp-pnc" data-campo="pnc" min="0" step="1000" /></div>
+            <div class="campo"><label for="inp-pc-bancario">Deuda financiera a corto plazo (pólizas, vencimientos &lt; 1 año €)</label><input type="number" id="inp-pc-bancario" data-campo="pcBancario" min="0" step="500" /></div>
+            <div class="campo"><label for="inp-pc-operativo">Proveedores, acreedores y Hacienda a corto (sin coste €) <span class="tooltip-trigger" tabindex="0">ⓘ<span class="tooltip-content">Facturas de proveedores pendientes, IVA/IRPF trimestral y nóminas pendientes.</span></span></label><input type="number" id="inp-pc-operativo" data-campo="pcOperativo" min="0" step="500" /></div>
+          </div>
+          <div id="aviso-balance" class="text-[11px] rounded-lg p-2.5 hidden"></div>
+        </div>
+
+        <!-- BLOQUE C -->
+        <div class="card-exec p-5 space-y-4">
+          <div class="border-b border-slate-100 pb-2.5">
+            <span class="eyebrow">Bloque C · Liquidez y plan 2027</span>
+            <h3 class="text-base font-bold text-navy-dark">Ciclo operativo y previsión 2027</h3>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-navy-dark mb-2">Plazos y flujos 2026</p>
+            <div class="grid grid-cols-3 gap-2 mb-2.5">
+              <div class="campo"><label for="inp-dias-stock">Días stock</label><input type="number" id="inp-dias-stock" data-campo="diasStock" min="0" max="365" /></div>
+              <div class="campo"><label for="inp-dias-cobro">Días cobro</label><input type="number" id="inp-dias-cobro" data-campo="diasCobro" min="0" max="365" /></div>
+              <div class="campo"><label for="inp-dias-pago">Días pago</label><input type="number" id="inp-dias-pago" data-campo="diasPago" min="0" max="365" /></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="campo"><label for="inp-capex-2026">Inversiones (CAPEX) 2026 (€)</label><input type="number" id="inp-capex-2026" data-campo="capex2026" min="0" step="500" /></div>
+              <div class="campo"><label for="inp-amort-deuda">Devolución de principal de deuda (€)</label><input type="number" id="inp-amort-deuda" data-campo="amortDeuda" min="0" step="500" /></div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100 space-y-2.5">
+            <p class="text-xs font-bold text-navy-dark">Objetivos y presupuesto 2027</p>
+            <div class="campo">
+              <label for="inp-metodo-presupuesto">Metodología presupuestaria 2027</label>
+              <select id="inp-metodo-presupuesto" data-campo="metodoPresupuesto">
+                <option value="pbc">Presupuesto base cero (revisión integral de gastos)</option>
+                <option value="flexible">Presupuesto flexible (ajustable por actividad)</option>
+                <option value="incremental">Presupuesto incremental (histórico + % variación)</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="campo"><label for="inp-meta-crecimiento">Meta crecimiento ventas (%)</label><input type="number" id="inp-meta-crecimiento" data-campo="metaCrecimiento" min="-50" max="300" step="1" /></div>
+              <div class="campo"><label for="inp-meta-ahorro-fijos">Ahorro costes fijos (%)</label><input type="number" id="inp-meta-ahorro-fijos" data-campo="metaAhorroFijos" min="-30" max="50" step="1" /></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="campo"><label for="inp-capex-2027">Inversión prevista 2027 (€)</label><input type="number" id="inp-capex-2027" data-campo="capex2027" min="0" step="500" /></div>
+              <div class="campo"><label for="inp-meta-caja">Meta de reserva de caja (€)</label><input type="number" id="inp-meta-caja" data-campo="metaCaja" min="0" step="1000" /></div>
+            </div>
+            <div class="campo">
+              <label for="inp-meta-sueldo" id="lbl-meta-sueldo">Retribución objetivo titular / socio 2027 (€)</label>
+              <input type="number" id="inp-meta-sueldo" data-campo="metaSueldo" min="0" step="1000" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PESTAÑA 2: DIAGNÓSTICO ================= -->
+    <section id="tab-panel-2" class="tab-panel hidden space-y-6">
+      <div id="panel-alertas" class="space-y-2"></div>
+
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <div class="card-exec p-4"><span class="kpi-titulo">Margen bruto</span><div id="kpi-margen-bruto" class="kpi-valor">0 €</div><span id="kpi-margen-bruto-pct" class="text-xs font-semibold text-emerald-700"></span></div>
+        <div class="card-exec p-4"><span class="kpi-titulo">EBITDA</span><div id="kpi-ebitda" class="kpi-valor">0 €</div><span id="kpi-ebitda-pct" class="text-xs font-semibold text-amber-700"></span></div>
+        <div class="card-exec p-4"><span class="kpi-titulo">BAII (EBIT)</span><div id="kpi-baii" class="kpi-valor">0 €</div><span id="kpi-baii-pct" class="text-xs text-slate-500"></span></div>
+        <div class="card-exec p-4"><span class="kpi-titulo">Beneficio neto</span><div id="kpi-bn" class="kpi-valor">0 €</div><span id="kpi-impuesto-est" class="text-xs text-slate-500"></span></div>
+        <div class="card-exec p-4"><span class="kpi-titulo">Cash flow libre</span><div id="kpi-fcf" class="kpi-valor">0 €</div><span id="kpi-fcf-diff" class="text-xs text-slate-500"></span></div>
+        <div class="card-exec p-4"><span class="kpi-titulo">Punto de equilibrio</span><div id="kpi-breakeven" class="kpi-valor">0 €</div><span id="kpi-margen-seguridad" class="text-xs font-semibold"></span></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card-exec p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div><span class="eyebrow">DuPont · eficiencia del activo</span><h3 class="text-base font-bold text-navy-dark">Rentabilidad económica (ROA)</h3></div>
+            <div id="dupont-re-badge" class="badge-grande">0,0%</div>
+          </div>
+          <div class="flex items-center justify-around text-center gap-2">
+            <div><div class="text-[11px] text-slate-500 uppercase font-semibold">Margen operativo</div><div id="dupont-margen" class="text-lg font-bold text-navy-dark">0,0%</div><div class="text-[10px] text-slate-400">BAII / ventas</div></div>
+            <div class="text-2xl text-gold font-bold">×</div>
+            <div><div class="text-[11px] text-slate-500 uppercase font-semibold">Rotación activo</div><div id="dupont-rotacion" class="text-lg font-bold text-navy-dark">0,00x</div><div class="text-[10px] text-slate-400">Ventas / activo total</div></div>
+          </div>
+          <div id="dupont-re-diagnostico" class="diagnostico"></div>
+        </div>
+        <div class="card-exec p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div><span class="eyebrow">DuPont · retorno al propietario</span><h3 class="text-base font-bold text-navy-dark">Rentabilidad financiera (ROE)</h3></div>
+            <div id="dupont-rf-badge" class="badge-grande">0,0%</div>
+          </div>
+          <div class="flex items-center justify-around text-center gap-2">
+            <div><div class="text-[11px] text-slate-500 uppercase font-semibold">Margen neto</div><div id="dupont-margen-neto" class="text-lg font-bold text-navy-dark">0,0%</div></div>
+            <div class="text-2xl text-gold font-bold">×</div>
+            <div><div class="text-[11px] text-slate-500 uppercase font-semibold">Rotación</div><div id="dupont-rotacion-2" class="text-lg font-bold text-navy-dark">0,00x</div></div>
+            <div class="text-2xl text-gold font-bold">×</div>
+            <div><div class="text-[11px] text-slate-500 uppercase font-semibold">Apalancamiento</div><div id="dupont-apalancamiento" class="text-lg font-bold text-navy-dark">0,00x</div></div>
+          </div>
+          <div id="dupont-rf-diagnostico" class="diagnostico"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card-exec p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div><span class="eyebrow">Equilibrio financiero operativo</span><h3 class="text-base font-bold text-navy-dark">Fondo de maniobra (FM) vs. NOF</h3></div>
+            <span id="badge-fm-nof" class="text-xs font-bold px-2.5 py-1 rounded-full"></span>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-slate-50 rounded-lg p-3"><div class="text-[11px] text-slate-500 font-semibold">Fondo de maniobra</div><div id="val-fm" class="text-base font-bold text-navy-dark mt-0.5">0 €</div><div class="text-[10px] text-slate-400">(PN + PNC) − ANC</div></div>
+            <div class="bg-slate-50 rounded-lg p-3"><div class="text-[11px] text-slate-500 font-semibold">NOF operativas</div><div id="val-nof" class="text-base font-bold text-navy-dark mt-0.5">0 €</div><div class="text-[10px] text-slate-400">ACO − PCO</div></div>
+            <div class="bg-slate-50 rounded-lg p-3"><div class="text-[11px] text-slate-500 font-semibold">Superávit / déficit</div><div id="val-fm-nof-diff" class="text-base font-bold mt-0.5">0 €</div><div class="text-[10px] text-slate-400">FM − NOF</div></div>
+          </div>
+          <div id="chart-balance-masas" class="space-y-1"></div>
+          <p id="txt-fm-nof" class="text-xs text-slate-700 leading-relaxed"></p>
+        </div>
+        <div class="card-exec p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div><span class="eyebrow">Velocidad del dinero</span><h3 class="text-base font-bold text-navy-dark">Periodo medio de maduración</h3></div>
+            <div class="text-right"><span class="text-[11px] text-slate-500 block">Ciclo de caja</span><strong id="val-pmm-dias" class="text-lg text-navy-dark">0 días</strong></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-600 mb-1">
+              <span>+ Stock: <span id="pmm-d-stock">0</span> d</span><span>+ Cobro: <span id="pmm-d-cobro">0</span> d</span><span>− Pago: <span id="pmm-d-pago">0</span> d</span>
+            </div>
+            <div class="w-full h-4 rounded overflow-hidden flex bg-slate-200">
+              <div id="bar-pmm-stock" class="bg-amber-400 h-full"></div><div id="bar-pmm-cobro" class="bg-navy-dark h-full"></div><div id="bar-pmm-pago" class="bg-emerald-500 h-full"></div>
+            </div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+            <p class="text-xs font-bold text-amber-900">💡 Palanca de liquidez sin pedir crédito</p>
+            <p id="txt-palanca-caja" class="text-xs text-amber-900 mt-1"></p>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-slate-50 rounded-lg p-3"><span class="text-[11px] text-slate-500 block">Apalancamiento operativo</span><strong id="val-apalanc-op" class="text-base text-navy-dark">0,00x</strong></div>
+            <div class="bg-slate-50 rounded-lg p-3"><span class="text-[11px] text-slate-500 block">Cobertura de intereses</span><strong id="val-cobertura-int" class="text-base text-navy-dark">0,0x</strong></div>
+            <div class="bg-slate-50 rounded-lg p-3"><span class="text-[11px] text-slate-500 block">Deuda neta / EBITDA</span><strong id="val-dfn-ebitda" class="text-base text-navy-dark">–</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card-exec p-5 space-y-3">
+          <span class="eyebrow">De la facturación a la caja real</span>
+          <h3 class="text-base font-bold text-navy-dark">Cascada económica y tesorería 2026</h3>
+          <div id="chart-waterfall" class="space-y-3"></div>
+          <p class="text-[11px] text-slate-500">El beneficio contable sigue el devengo; el cash flow libre suma amortizaciones y resta inversiones (CAPEX) y devolución de deuda.</p>
+        </div>
+        <div class="card-exec p-5 space-y-3">
+          <span class="eyebrow">Cuadro de mando técnico (PGC)</span>
+          <h3 class="text-base font-bold text-navy-dark">Ratios de liquidez, solvencia y endeudamiento</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead><tr class="text-left text-slate-500 border-b"><th class="py-2 pr-2">Ratio</th><th class="py-2 pr-2">Tu valor</th><th class="py-2 pr-2">Rango óptimo</th><th class="py-2">Diagnóstico</th></tr></thead>
+              <tbody id="tabla-ratios-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PESTAÑA 3: FISCALIDAD Y PLAN 2027 ================= -->
+    <section id="tab-panel-3" class="tab-panel hidden space-y-6">
+      <div class="card-exec p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div><span class="eyebrow">Optimización tributaria antes del 31 de diciembre</span><h2 id="fiscal-titulo" class="text-lg font-bold text-navy-dark">Simulador de ahorro fiscal cierre 2026</h2></div>
+          <div class="bg-navy-dark text-white rounded-lg px-4 py-2 text-right"><span class="text-[11px] text-slate-300 block">Ahorro fiscal estimado 2026</span><strong id="fiscal-ahorro-total" class="text-xl text-gold-light">0 €</strong></div>
+        </div>
+
+        <!-- AUTÓNOMO -->
+        <div id="simulador-autonomo" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="campo"><label for="fis-aut-ppes">1. Plan de pensiones de empleo simplificado (€)</label><p class="ayuda">Reduce la base imponible general. Límite conjunto 5.750 €/año para autónomos.</p><input type="number" id="fis-aut-ppes" data-fiscal="ppes" min="0" max="5750" step="250" /></div>
+            <div class="campo"><label for="fis-aut-inversion">2. Inversiones deducibles anticipadas a diciembre (€)</label><p class="ayuda">Equipos, software o bienes de escaso valor (&lt; 300 €) que se amortizan en 2026.</p><input type="number" id="fis-aut-inversion" data-fiscal="inversion" min="0" step="250" /></div>
+            <div class="campo"><label for="fis-aut-gastos">3. Gastos afectos pendientes de registrar (€)</label><p class="ayuda">Suministros en vivienda (30 % de la parte afecta), dietas pagadas con tarjeta, seguro de salud (hasta 500 €/persona).</p><input type="number" id="fis-aut-gastos" data-fiscal="gastos" min="0" step="200" /></div>
+          </div>
+          <div class="bg-slate-50 rounded-lg p-4 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+            <p>Rendimiento neto previo: <strong id="aut-rendimiento-previo">0 €</strong></p>
+            <p>Gastos de difícil justificación 2026 (10 %, máx. 3.000 € · RDL 43/2026): <strong id="aut-dificil-just">0 €</strong></p>
+            <p>Cuota IRPF sin planificación: <strong id="aut-irpf-sin">0 €</strong></p>
+            <p>Cuota IRPF con estrategia: <strong id="aut-irpf-con" class="text-emerald-700">0 €</strong></p>
+            <p>Resultado estimado de la Renta (cuota − pagos a cuenta): <strong id="aut-cuota-diferencial">0 €</strong></p>
+            <p>Tipo marginal: <strong id="aut-tipo-marginal">0 %</strong></p>
+          </div>
+          <div id="aut-alerta-sl" class="rounded-lg p-4 border">
+            <h4 class="font-bold text-navy-dark text-sm mb-1">⚖️ ¿Te conviene constituir una S.L. en 2027?</h4>
+            <p id="aut-alerta-sl-texto" class="text-sm text-slate-700"></p>
+            <div id="aut-tabla-sl" class="mt-3 overflow-x-auto"></div>
+          </div>
+        </div>
+
+        <!-- SOCIEDAD LIMITADA -->
+        <div id="simulador-sl" class="space-y-4 hidden">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="campo"><label for="fis-sl-reserva-cap">Incremento de fondos propios (€)</label><p class="ayuda"><strong>Reserva de capitalización (art. 25 LIS):</strong> reduce la base en el 20 % del incremento, con límite del 20 % de la base (25 % en microempresas). Mantener 3 años.</p><input type="number" id="fis-sl-reserva-cap" data-fiscal="incrementoFondosPropios" min="0" step="1000" /></div>
+            <div class="campo"><label for="fis-sl-nivelacion">Reserva de nivelación (art. 105 LIS)</label><p class="ayuda">Solo empresas de reducida dimensión: minora hasta el 10 % de la base y se revierte en 5 años.</p>
+              <select id="fis-sl-nivelacion" data-fiscal="nivelacion"><option value="si">Sí, aplicar</option><option value="no">No aplicar</option></select></div>
+            <div class="campo"><label for="fis-sl-deducciones">Deducciones en cuota (I+D+i, inversión…) (€)</label><p class="ayuda">Se restan directamente de la cuota íntegra.</p><input type="number" id="fis-sl-deducciones" data-fiscal="deducciones" min="0" step="250" /></div>
+          </div>
+          <div class="bg-slate-50 rounded-lg p-4 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+            <p>Base imponible previa: <strong id="sl-base-previa">0 €</strong></p>
+            <p>Reducción capitalización + nivelación: <strong id="sl-reducciones">0 €</strong></p>
+            <p>Cuota IS sin planificación: <strong id="sl-cuota-sin">0 €</strong></p>
+            <p>Cuota IS con estrategia: <strong id="sl-cuota-con" class="text-emerald-700">0 €</strong></p>
+          </div>
+          <p id="sl-avisos" class="text-xs text-amber-800"></p>
+          <div class="border border-slate-200 rounded-lg p-4">
+            <h4 class="font-bold text-navy-dark text-sm mb-3">💼 Extracción de liquidez del socio (art. 18 LIS · operaciones vinculadas)</h4>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="bg-slate-50 rounded-lg p-3"><p class="font-bold text-navy-dark">A) 100 % nómina de administrador</p><p class="text-slate-600 mt-1">Tributa en la base general del IRPF (hasta el 47 %). Deducible en IS si consta en estatutos.</p><p class="mt-2">Coste fiscal: <strong id="socio-coste-nomina">0 €</strong></p></div>
+              <div class="bg-slate-50 rounded-lg p-3"><p class="font-bold text-navy-dark">B) Mix 60 % nómina + 40 % dividendos</p><p class="text-slate-600 mt-1">El dividendo tributa en la base del ahorro (19 %–30 %), pero antes paga IS en la sociedad. Incluimos ambos.</p><p class="mt-2">Coste fiscal combinado: <strong id="socio-coste-mix">0 €</strong></p></div>
+              <div class="bg-slate-50 rounded-lg p-3"><p class="font-bold text-navy-dark">C) Facturación del socio profesional</p><p class="text-slate-600 mt-1">Exige contrato mercantil escrito, medios materiales propios y precio de mercado para evitar el riesgo de actividad personalísima.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-exec p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div><span class="eyebrow">Planificación y presupuesto maestro 2027</span><h3 class="text-base font-bold text-navy-dark">Escenarios 2027 (conservador · objetivo · expansivo)</h3></div>
+          <span id="badge-metodo-2027" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead><tr class="text-left text-slate-500 border-b"><th class="py-2 pr-2">Magnitud</th><th class="py-2 pr-2 text-right">Cierre 2026</th><th class="py-2 pr-2 text-right">2027 conservador<br><span class="font-normal">(50 % de la meta)</span></th><th class="py-2 pr-2 text-right">2027 objetivo</th><th class="py-2 text-right">2027 expansivo<br><span class="font-normal">(+10 % extra)</span></th></tr></thead>
+            <tbody id="tabla-escenarios-2027"></tbody>
+          </table>
+        </div>
+        <p id="txt-escenario-nota" class="text-[11px] text-slate-500"></p>
+        <h4 class="text-sm font-bold text-navy-dark pt-2">Proyección trimestral de tesorería 2027 (escenario objetivo)</h4>
+        <div id="grid-trimestres-2027" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ================= PESTAÑA 4: NOVEDADES RDL 43/2026 ================= -->
+    <section id="tab-panel-4" class="tab-panel hidden space-y-6">
+      <div class="bg-navy-mid text-white rounded-xl p-4 sm:p-5 border-l-4 border-gold">
+        <h2 class="font-serif-brand text-xl sm:text-2xl font-bold text-gold">Real Decreto-ley 43/2026: qué cambia para autónomos y pymes</h2>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1">Publicado en el BOE el 25 de noviembre de 2026 (BOE-A-2026-24701). Comprueba en un minuto si te afectan las nuevas medidas. Los datos de tu negocio de la pestaña 1 se usan como punto de partida.</p>
+        <p class="text-[11px] text-slate-400 mt-2">Un real decreto-ley debe ser convalidado por el Congreso. Revisa su tramitación antes de tomar decisiones irreversibles.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Resumen de medidas -->
+        <div class="card-exec p-5 space-y-3">
+          <span class="eyebrow">Resumen de medidas</span>
+          <h3 class="text-base font-bold text-navy-dark">Las 6 novedades clave</h3>
+          <ul class="space-y-2.5 text-xs text-slate-700">
+            <li class="medida"><strong>IVA anual (REDA) desde 2027.</strong> Autónomos con volumen ≤ 85.000 € pueden presentar una sola declaración de IVA al año (enero), con 3 pagos a cuenta automáticos en abril, julio y octubre del 25 % de la cuota del año anterior.</li>
+            <li class="medida"><strong>Adiós al modelo 130 para muchos.</strong> Desde 2027 no hay pagos fraccionados si la cifra de negocios fue &lt; 85.000 € y la Renta salió a devolver al menos lo adelantado.</li>
+            <li class="medida"><strong>Pago fraccionado al 19 %</strong> (antes 20 %) si la cifra de negocios fue &lt; 250.000 €, con opción de pagar según tu tipo medio real y domiciliación automática.</li>
+            <li class="medida"><strong>Gastos de difícil justificación 2026: 10 %</strong> (antes 5 %) con máximo 3.000 € (antes 2.000 €) en estimación directa simplificada. Ya cuenta en el 130 del 4T 2026.</li>
+            <li class="medida"><strong>Módulos 2026:</strong> reducción del rendimiento del 10 % (15 % agrarias) y límites de 250.000 / 125.000 / 250.000 € prorrogados para 2026 y 2027. Renuncias hasta el 31/12/2026.</li>
+            <li class="medida"><strong>VERI*FACTU aplazado:</strong> los sistemas de facturación deben estar adaptados antes del 6 de octubre de 2028.</li>
+          </ul>
+        </div>
+
+        <!-- Calendario -->
+        <div class="card-exec p-5 space-y-3">
+          <span class="eyebrow">Agenda fiscal</span>
+          <h3 class="text-base font-bold text-navy-dark">Fechas que no debes perder</h3>
+          <ol id="lista-calendario" class="space-y-2 text-xs"></ol>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- REDA -->
+        <div class="card-exec p-5 space-y-3">
+          <span class="eyebrow">IVA · art. 163 novovicies y ss. LIVA</span>
+          <h3 class="text-base font-bold text-navy-dark">¿Puedo pasar al IVA anual (REDA)?</h3>
+          <div class="campo"><label for="reda-volumen">Volumen de operaciones del año anterior (€)</label><input type="number" id="reda-volumen" min="0" step="1000" /></div>
+          <div class="campo"><label for="reda-cuota">Suma de cuotas de IVA ingresadas el año anterior (€)</label><p class="ayuda">Estimación automática; sustitúyela por la suma real de tus modelos 303.</p><input type="number" id="reda-cuota" min="0" step="100" /></div>
+          <div class="space-y-1.5 text-xs text-slate-700">
+            <label class="check"><input type="checkbox" id="reda-sl" /> Soy una sociedad (S.L., S.A.)</label>
+            <label class="check"><input type="checkbox" id="reda-simplificado" /> Estoy en módulos de IVA (régimen simplificado)</label>
+            <label class="check"><input type="checkbox" id="reda-caja" /> Aplico el criterio de caja</label>
+            <label class="check"><input type="checkbox" id="reda-mensual" /> Liquido el IVA mensualmente</label>
+            <label class="check pl-5"><input type="checkbox" id="reda-redeme" /> …solo por estar en el REDEME</label>
+            <label class="check"><input type="checkbox" id="reda-ccte" /> Tengo cuenta corriente tributaria</label>
+            <label class="check"><input type="checkbox" id="reda-inicio" /> Inicio la actividad este año</label>
+          </div>
+          <div id="reda-resultado" class="resultado"></div>
+        </div>
+
+        <!-- Pagos fraccionados -->
+        <div class="card-exec p-5 space-y-3">
+          <span class="eyebrow">IRPF · art. 101.11 LIRPF y 109–110 RIRPF</span>
+          <h3 class="text-base font-bold text-navy-dark">¿Tendré que presentar el modelo 130?</h3>
+          <div class="campo"><label for="pf-incn">Cifra de negocios del período de referencia (€)</label><p class="ayuda">Para los pagos de 2027 la referencia es 2025; para 2028, será 2026.</p><input type="number" id="pf-incn" min="0" step="1000" /></div>
+          <div class="campo"><label for="pf-cuota-dif">Resultado de esa Renta (− a devolver, + a pagar) (€)</label><input type="number" id="pf-cuota-dif" step="100" /></div>
+          <div class="campo"><label for="pf-pagos">Pagos fraccionados ingresados ese año (€)</label><input type="number" id="pf-pagos" min="0" step="100" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="campo"><label for="pf-rn">Rendimiento neto de referencia (€)</label><input type="number" id="pf-rn" min="0" step="500" /></div>
+            <div class="campo"><label for="pf-tipo-medio">Tipo medio IRPF de referencia (%)</label><input type="number" id="pf-tipo-medio" min="0" max="50" step="0.1" /></div>
+          </div>
+          <div class="space-y-1.5 text-xs text-slate-700">
+            <label class="check"><input type="checkbox" id="pf-profesional" /> Actividad profesional con ≥ 70 % de ingresos con retención</label>
+          </div>
+          <div id="pf-resultado" class="resultado"></div>
+        </div>
+
+        <!-- Módulos -->
+        <div class="card-exec p-5 space-y-3">
+          <span class="eyebrow">Estimación objetiva · DT 32ª LIRPF</span>
+          <h3 class="text-base font-bold text-navy-dark">¿Puedo seguir en módulos en 2027?</h3>
+          <div class="campo"><label for="mod-rend">Rendimientos íntegros del conjunto de actividades (€)</label><input type="number" id="mod-rend" min="0" step="1000" /></div>
+          <div class="campo"><label for="mod-fact">De ellos, facturados a empresarios o profesionales (€)</label><input type="number" id="mod-fact" min="0" step="1000" /></div>
+          <div class="campo"><label for="mod-compras">Compras de bienes y servicios, sin inmovilizado (€)</label><input type="number" id="mod-compras" min="0" step="1000" /></div>
+          <div id="mod-resultado" class="resultado"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PESTAÑA 5: ESTRATEGA IA ================= -->
+    <section id="tab-panel-5" class="tab-panel hidden space-y-6">
+      <div class="card-exec p-5 sm:p-6 space-y-4">
+        <span class="eyebrow">✨ Inteligencia artificial aplicada a finanzas y fiscalidad</span>
+        <h2 class="font-serif-brand text-2xl font-bold text-navy-dark">Consultor estratégico IA · Negocios con Claridad</h2>
+        <p class="text-sm text-slate-600">Analiza tus estados financieros 2026, tu equilibrio FM vs. NOF, tu rentabilidad DuPont, las novedades del RDL 43/2026 y tus metas 2027 para entregarte un plan de acción.</p>
+        <button id="btn-generar-ia" onclick="generarDiagnosticoIA()" class="btn-gold px-5 py-3 rounded-lg text-sm shadow">🚀 Generar diagnóstico y escenarios IA</button>
+        <div id="ia-loading" class="hidden text-sm text-slate-600 flex items-center gap-2"><span class="spinner"></span> Auditando tus balances, ratios y palancas fiscales 2026–2027…</div>
+        <div id="ia-output-content" class="prose-ia bg-slate-50 rounded-lg p-4 text-sm text-slate-700">
+          <p class="font-bold text-navy-dark">💡 Listo para analizar los números de tu negocio</p>
+          <p class="mt-1">Revisa tus datos en la pestaña <strong>1. Datos y previsión</strong> y pulsa el botón dorado. Obtendrás un dictamen sobre liquidez, rentabilidad, ahorro fiscal antes del 31 de diciembre y tres escenarios para 2027.</p>
+        </div>
+      </div>
+      <div class="card-exec p-5 sm:p-6 space-y-3 no-print">
+        <span class="eyebrow">Consultoría interactiva</span>
+        <h3 class="text-base font-bold text-navy-dark">Pregunta a tu asesora IA sobre tus cifras</h3>
+        <div class="flex flex-wrap gap-2">
+          <button class="chip" onclick="usarPreguntaRapida('¿Puedo permitirme contratar a una persona nueva en el segundo trimestre de 2027 sin tensionar mi tesorería?')">¿Puedo contratar en 2027?</button>
+          <button class="chip" onclick="usarPreguntaRapida('¿Qué decisión concreta debo tomar antes del 31 de diciembre de 2026 para pagar menos impuestos legalmente según mi perfil?')">¿Qué hago antes del 31/12?</button>
+          <button class="chip" onclick="usarPreguntaRapida('¿Me conviene acogerme al nuevo régimen de IVA anual (REDA) y a la exoneración del modelo 130 en 2027?')">¿Me conviene el IVA anual?</button>
+          <button class="chip" onclick="usarPreguntaRapida('¿Por qué mi beneficio contable difiere de mi caja real y cómo mejoro mi periodo medio de maduración?')">¿Cómo convierto beneficio en caja?</button>
+        </div>
+        <div class="flex gap-2">
+          <input id="inp-chat-ia" type="text" class="input-texto flex-1" placeholder="Escribe tu consulta financiera o fiscal…" onkeydown="if(event.key==='Enter') enviarConsultaChatIA()" />
+          <button id="btn-chat-ia" onclick="enviarConsultaChatIA()" class="btn-gold px-4 py-2 rounded-lg text-xs whitespace-nowrap">Consultar →</button>
+        </div>
+        <div id="chat-ia-historial" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <p class="text-[11px] text-slate-500 mt-8 leading-relaxed">
+      <strong>Aviso:</strong> herramienta de simulación con fines orientativos. Usa la escala general de IRPF de referencia (cada comunidad autónoma tiene la suya) y no contempla deducciones personales o autonómicas. Normativa actualizada a 1/12/2026 (RDL 43/2026, Ley 7/2024). No sustituye el asesoramiento profesional personalizado.
+    </p>
+  </main>
+
+  <footer class="bg-navy-dark text-slate-300 text-xs py-4 border-t-2 border-gold">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3">
+      <span><strong class="text-gold">Negocios con Claridad</strong> · Comunidad de Empresarios con Claridad · Valencia</span>
+      <span class="flex flex-wrap gap-4">
+        <a href="https://www.negociosconclaridad.com" target="_blank" rel="noopener" class="hover:text-gold-light">🌐 www.negociosconclaridad.com</a>
+        <span>📸 @asesoracontablefinanciera</span>
+        <a href="tel:+34674522710" class="hover:text-gold-light">📱 +34 674 522 710</a>
+        <a href="gu_a_aut_nomos_cv.html" class="hover:text-gold-light">🚀 Guía de ayudas para nuevos autónomos</a>
+        <a href="/api/calcular" class="hover:text-gold-light">⚙️ API</a>
+      </span>
+    </div>
+  </footer>
+
+  <script src="assets/motor-fiscal.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

@@ -140,3 +140,39 @@ select count(*) from noticias where titulo = 'Solo eventos';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 select count(*) from noticias where titulo = 'Solo eventos';
 reset role;
+
+-- ============================ Fase 6 ============================
+\echo '--- fase 6: ajustes por defecto: todo automático (t t t)'
+select publicar_noticias, crear_propuestas, publicar_propuestas from ajustes_motor;
+\echo '--- fase 6: fuentes boe y aeat con su tipo'
+select id, tipo, activa from fuentes order by id;
+insert into novedades (fuente_id, identificador_oficial, titulo, fecha_publicacion, url) values ('boe','BOE-A-2026-9999','Ejemplo','2026-12-01','https://www.boe.es/x') returning id as nov \gset
+\echo '--- fase 6: el motor publica una estrategia orientativa sin firma (1 fila)'
+insert into propuestas (cliente_id, novedad_id, titulo, motivo, fuente_url, fuente_fecha, nivel_confianza, origen, orientativa, estado, aprobada_en)
+  values (:'c1', :'nov', 'Automática', 'motor', 'https://www.boe.es/x', '2026-12-01', 'media', 'motor', true, 'aprobada', now());
+\set ON_ERROR_STOP 0
+\echo '--- fase 6: deben fallar 3: repetida, manual aprobada sin firma, motor no orientativa sin firma'
+insert into propuestas (cliente_id, novedad_id, titulo, motivo, fuente_url, fuente_fecha, nivel_confianza, origen, orientativa, estado, aprobada_en)
+  values (:'c1', :'nov', 'Repetida', 'motor', 'https://www.boe.es/x', '2026-12-01', 'media', 'motor', true, 'aprobada', now());
+insert into propuestas (cliente_id, titulo, motivo, fuente_url, fuente_fecha, nivel_confianza, estado, aprobada_en)
+  values (:'c1', 'Sin firma', 'x', 'https://boe.es', '2026-12-01', 'media', 'aprobada', now());
+insert into propuestas (cliente_id, titulo, motivo, fuente_url, fuente_fecha, nivel_confianza, origen, estado, aprobada_en)
+  values (:'c2', 'Motor sin aviso', 'x', 'https://boe.es', '2026-12-01', 'media', 'motor', 'aprobada', now());
+\set ON_ERROR_STOP 1
+set role authenticated;
+set request.jwt.claims = '{}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+\echo '--- fase 6: cliente 1 ve la automática y no ve ajustes ni ejecuciones (Aprobada, Automática; 0, 0)'
+select titulo from propuestas order by titulo;
+select (select count(*) from ajustes_motor) as ajustes, (select count(*) from ejecuciones_motor) as ejecuciones;
+\set ON_ERROR_STOP 0
+\echo '--- fase 6: cliente 1 no puede cambiar los ajustes (0 filas)'
+update ajustes_motor set publicar_noticias = false;
+\set ON_ERROR_STOP 1
+reset role;
+\echo '--- fase 6: lo que hace el motor al repetir (upsert sin duplicar): 0 filas nuevas'
+insert into propuestas (cliente_id, novedad_id, titulo, motivo, fuente_url, fuente_fecha, nivel_confianza, origen, orientativa, estado, aprobada_en)
+  values (:'c1', :'nov', 'Repetida', 'motor', 'https://www.boe.es/x', '2026-12-01', 'media', 'motor', true, 'aprobada', now())
+  on conflict (novedad_id, cliente_id) do nothing returning id;
+insert into noticias (titulo, resumen, categoria, novedad_id, origen) values ('A','r','fiscal',:'nov','motor') on conflict (novedad_id) do nothing;
+insert into noticias (titulo, resumen, categoria, novedad_id, origen) values ('B','r','fiscal',:'nov','motor') on conflict (novedad_id) do nothing returning id;

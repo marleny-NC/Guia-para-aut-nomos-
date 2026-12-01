@@ -435,13 +435,14 @@
   }
 
   // ===========================================================================
-  // NOTICIAS (bandeja manual; el motor fiscal las añadirá en la Fase 6)
+  // NOTICIAS (bandeja) y MOTOR AUTOMÁTICO (Fase 6)
   // ===========================================================================
   async function cargarNoticias() {
+    cargarMotor();
     const r = await sb.from('noticias').select('*').order('creada_en', { ascending: false }).limit(100);
     if (r.error) return aviso('#app-msg', 'ko', errorTexto(r.error));
     $('#l-noticias').innerHTML = r.data.map((n) => `<li><div><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${esc(n.estado)}</span>
-      <strong>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(n.categoria)}</span>
+      <strong>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(n.categoria)}</span>${n.origen === 'motor' ? ' <span class="etiqueta">automática</span>' : ''}
       <div class="meta">${esc(n.resumen)}</div>
       <div class="meta">${n.fuente_url ? `<a href="${esc(n.fuente_url)}" target="_blank" rel="noopener">Fuente oficial</a>` : 'Sin fuente'}${n.fuente_fecha ? ' · ' + fechaES(n.fuente_fecha) : ''}
       · Para: ${esc([(n.formas_juridicas || []).map((f) => FORMAS[f]).join(', '), (n.comunidades || []).join(', '), (n.cnaes || []).join(', ')].filter(Boolean).join(' · ') || 'todos')}</div></div>
@@ -683,6 +684,63 @@
     cargarFinanzas();
   });
 
+  async function cargarMotor() {
+    const [aj, fu, ej, pend] = await Promise.all([
+      sb.from('ajustes_motor').select('*').eq('id', 1).maybeSingle(),
+      sb.from('fuentes').select('id, nombre, url, activa, ultima_revision, ultimo_error, tipo').not('tipo', 'is', null).order('id'),
+      sb.from('ejecuciones_motor').select('*').order('iniciada_en', { ascending: false }).limit(6),
+      sb.from('propuestas').select('id', { count: 'exact', head: true }).eq('estado', 'borrador')
+    ]);
+    if (aj.error || !aj.data) {
+      $('#f-motor').classList.add('oculto');
+      return aviso('#motor-msg', 'ko', 'El motor aún no está instalado: ejecuta db/fase6.sql en Supabase (ver docs/activar-motor.md).');
+    }
+    if ($('#f-motor').classList.contains('oculto')) { $('#f-motor').classList.remove('oculto'); aviso('#motor-msg', '', ''); }
+    const f = $('#f-motor').elements;
+    ['publicar_noticias', 'crear_propuestas', 'publicar_propuestas'].forEach((k) => { f[k].checked = aj.data[k]; });
+    $('#b-aprobar-todas').textContent = `Aprobar todas las estrategias pendientes (${pend.count || 0})`;
+    $('#b-aprobar-todas').disabled = !pend.count;
+    $('#l-fuentes').innerHTML = (fu.data || []).map((x) => `<li><div><strong>${esc(x.nombre)}</strong>
+      <div class="meta">${x.ultimo_error ? `<span style="color:var(--ko)">Error: ${esc(x.ultimo_error)}</span>` : x.ultima_revision ? 'Leída ' + fechaHora(x.ultima_revision) : 'Todavía sin leer'}
+      · <a href="${esc(x.url)}" target="_blank" rel="noopener">origen</a></div></div></li>`).join('') || '<li>Sin fuentes.</li>';
+    $('#l-ejecuciones').innerHTML = (ej.data || []).map((x) => `<li><div><strong>${fechaHora(x.iniciada_en)}</strong> · ${x.modo === 'manual' ? 'a mano' : 'programada'}
+      <div class="meta">${x.finalizada_en ? `${x.novedades_nuevas || 0} publicaciones nuevas · ${x.revisadas || 0} revisadas · ${x.noticias_publicadas || 0} noticias · ${x.propuestas_creadas || 0} estrategias` : 'en curso o interrumpida'}
+      ${(x.errores || []).map((e) => `<br><span style="color:var(--ko)">${esc(e.fuente)}: ${esc(e.error)}</span>`).join('')}</div></div></li>`).join('') || '<li>Todavía no se ha ejecutado.</li>';
+  }
+
+  $('#f-motor').addEventListener('change', async (ev) => {
+    const cambio = { [ev.target.name]: ev.target.checked, actualizado_en: new Date().toISOString() };
+    const { error } = await sb.from('ajustes_motor').update(cambio).eq('id', 1);
+    if (error) { ev.target.checked = !ev.target.checked; return aviso('#motor-msg', 'ko', errorTexto(error)); }
+    aviso('#motor-msg', 'ok', 'Guardado. Se aplica a partir de la próxima búsqueda.');
+  });
+
+  $('#b-motor-ahora').addEventListener('click', async (ev) => {
+    ev.target.disabled = true;
+    aviso('#motor-msg', 'ok', 'Buscando en el BOE y en la Agencia Tributaria… puede tardar uno o dos minutos.');
+    try {
+      const r = await llamarFuncion('motor-noticias', { modo: 'manual' });
+      aviso('#motor-msg', r.errores && r.errores.length ? 'ko' : 'ok', `${r.nuevas} publicaciones nuevas, ${r.noticias} noticias y ${r.propuestas} estrategias.`
+        + (r.errores && r.errores.length ? ' Avisos: ' + r.errores.map((e) => `${e.fuente}: ${e.error}`).join(' · ') : ''));
+    } catch (e) { aviso('#motor-msg', 'ko', e.message); }
+    ev.target.disabled = false;
+    cargarNoticias();
+  });
+
+  async function aprobarPendientes(clienteId) {
+    let q = sb.from('propuestas').update({ estado: 'aprobada', aprobada_por: miId, aprobada_en: new Date().toISOString() }).eq('estado', 'borrador');
+    if (clienteId) q = q.eq('cliente_id', clienteId);
+    const { data, error } = await q.select('id');
+    if (error) throw error;
+    return (data || []).length;
+  }
+
+  $('#b-aprobar-todas').addEventListener('click', async () => {
+    if (!window.confirm('Se publicarán en el portal todas las estrategias pendientes de todos los clientes. ¿Seguimos?')) return;
+    try { aviso('#motor-msg', 'ok', `${await aprobarPendientes()} estrategias aprobadas. Puedes retirarlas desde la ficha de cada cliente.`); } catch (e) { aviso('#motor-msg', 'ko', errorTexto(e)); }
+    cargarMotor();
+  });
+
   // ===========================================================================
   // FISCALIDAD DEL CLIENTE: propuestas (borrador → aprobada) y noticias que le aplican
   // ===========================================================================
@@ -703,13 +761,14 @@
     if (pro.error || not.error) throw pro.error || not.error;
     $('#l-propuestas-cli').innerHTML = (pro.data || []).map((p) => {
       const [cls, txt] = ESTADO_PROP[p.estado] || ['', p.estado];
-      return `<li><div><span class="etiqueta ${cls}">${txt}</span> <strong>${esc(p.titulo)}</strong>${p.ahorro_estimado != null ? ` · ahorro ${fmt(Number(p.ahorro_estimado), '€')}` : ''}
+      return `<li><div><span class="etiqueta ${cls}">${txt}</span>${p.origen === 'motor' ? ' <span class="etiqueta">automática · orientativa</span>' : ''} <strong>${esc(p.titulo)}</strong>${p.ahorro_estimado != null ? ` · ahorro ${fmt(Number(p.ahorro_estimado), '€')}` : ''}
         <div class="meta">${esc(p.texto_cliente || p.motivo)}</div>
         <div class="meta">Confianza ${esc(p.nivel_confianza)}${p.plazo ? ' · plazo ' + fechaES(p.plazo) : ''} · <a href="${esc(p.fuente_url)}" target="_blank" rel="noopener">fuente</a> (${fechaES(p.fuente_fecha)})</div></div>
         <div class="fila-botones">${p.estado === 'aprobada' ? `<button class="btn" data-prop-retirar="${esc(p.id)}">Retirar</button>`
           : p.estado === 'borrador' ? `<button class="btn btn-oro" data-prop-aprobar="${esc(p.id)}">Aprobar para el cliente</button><button class="btn btn-peligro" data-prop-descartar="${esc(p.id)}">Descartar</button>`
             : `<button class="btn" data-prop-retirar="${esc(p.id)}">Volver a borrador</button>`}</div></li>`;
     }).join('') || '<li>Todavía no hay propuestas para este cliente.</li>';
+    $('#b-aprobar-todas-cli').classList.toggle('oculto', (pro.data || []).filter((p) => p.estado === 'borrador').length < 2);
 
     const cnaes = [actual.cnae, ...(act.data || []).filter((a) => !a.fecha_baja).map((a) => a.cnae)].filter(Boolean);
     noticiasCli = (not.data || []).filter((n) => noticiaAplica(n, actual, cnaes));
@@ -730,6 +789,10 @@
       $('#d-propuesta').open = true;
       f.motivo.focus();
       return;
+    }
+    if (d.propTodas) {
+      try { aviso('#app-msg', 'ok', `${await aprobarPendientes(actual.id)} propuestas aprobadas: el cliente ya las ve.`); } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+      return cargarFiscalidad();
     }
     const id = d.propAprobar || d.propRetirar || d.propDescartar;
     if (!id) return;

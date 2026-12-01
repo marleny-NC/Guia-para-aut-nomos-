@@ -678,3 +678,4 @@ insert into modelos_fiscales (codigo, nombre, periodicidad, regla_plazo) values
 on conflict (codigo) do nothing;
 
 -- Fase 4 (portal, asistente y felicitaciones): ejecutar después db/fase4.sql
+-- Fase 6 (noticias y estrategias automáticas): ejecutar después db/fase6.sql (ver docs/activar-motor.md)

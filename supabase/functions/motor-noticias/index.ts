@@ -1,0 +1,406 @@
+/*
+ * Función «motor-noticias» (Supabase Edge Functions) · Negocios con Claridad
+ * ------------------------------------------------------------------------
+ * Lee cada día las fuentes oficiales (BOE y Agencia Tributaria), se queda con lo
+ * que puede afectar a autónomos y empresas, lo resume con IA en lenguaje sencillo
+ * y lo publica en el portal de los clientes a los que afecta (forma jurídica,
+ * comunidad y CNAE). Si es una oportunidad (deducción, ayuda, bonificación...),
+ * crea además una ESTRATEGIA ORIENTATIVA para cada cliente afectado.
+ *
+ *  - modo "programado": la llama la base de datos (db/fase6-programar-noticias.sql)
+ *    con la clave secreta clave_cron.
+ *  - modo "manual": la asesora pulsa «Buscar novedades ahora» en el CRM.
+ *
+ * Secretos: ANTHROPIC_API_KEY (el mismo del asistente). Sin él, el motor recoge
+ * las novedades pero no las resume ni las publica.
+ * Al publicarla, desactiva «Verify JWT» (la protege la clave o la sesión de la asesora).
+ */
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+const json = (cuerpo, estado = 200) =>
+  new Response(JSON.stringify(cuerpo), { status: estado, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
+
+export const MODELO = 'claude-opus-5-5';
+export const AVISO_ORIENTATIVO = 'Estrategia orientativa. Se recomienda, antes de implementarla, tener una reunión con la asesora Marleny Gómez.';
+export const FORMAS = ['autonomo', 'sl', 'slu', 'cooperativa', 'comerciante', 'cb', 'otra'];
+export const CCAA = ['Andalucía', 'Aragón', 'Canarias', 'Cantabria', 'Castilla y León', 'Castilla-La Mancha', 'Cataluña', 'Ceuta',
+  'Comunidad de Madrid', 'Comunidad Foral de Navarra', 'Comunitat Valenciana', 'Extremadura', 'Galicia', 'Illes Balears',
+  'La Rioja', 'Melilla', 'País Vasco', 'Principado de Asturias', 'Región de Murcia'];
+export const CATEGORIAS = ['fiscal', 'contable', 'laboral', 'ayudas', 'financiera'];
+
+// ---------------------------------------------------------------------------
+// Fechas
+// ---------------------------------------------------------------------------
+/** 'AAAA-MM-DD' en España. */
+export function hoyEnEspana(ahora = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora);
+}
+/** Días del BOE a consultar: hoy y los dos anteriores (el BOE no sale los domingos). */
+export function diasBoe(hoy, cuantos = 3) {
+  const base = Date.parse(hoy + 'T12:00:00Z');
+  return Array.from({ length: cuantos }, (_, i) => new Date(base - i * 864e5).toISOString().slice(0, 10));
+}
+const MESES = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+/** «Thu, 26 Nov 2026 13:07:50 +0100» → '2026-11-26'. */
+export function fechaRss(texto) {
+  const m = String(texto || '').match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+  if (m && MESES[m[2].toLowerCase()]) return `${m[3]}-${String(MESES[m[2].toLowerCase()]).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  const iso = String(texto || '').match(/\d{4}-\d{2}-\d{2}/);
+  return iso ? iso[0] : null;
+}
+
+// ---------------------------------------------------------------------------
+// Lectura de fuentes
+// ---------------------------------------------------------------------------
+const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+export function limpiarTexto(t) {
+  return String(t || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&([a-z]+);/gi, (m, n) => ENTIDADES[n.toLowerCase()] ?? m)
+    .replace(/<\/?[a-z][^>]*>/gi, ' ')                       // HTML que venía escapado dentro del RSS
+    .replace(/\s+/g, ' ').trim();
+}
+const etiqueta = (xml, nombre) => {
+  const m = xml.match(new RegExp(`<${nombre}(?:\\s[^>]*)?>([\\s\\S]*?)</${nombre}>`, 'i'));
+  return m ? limpiarTexto(m[1]) : '';
+};
+const atributo = (cabecera, nombre) => {
+  const m = cabecera.match(new RegExp(`${nombre}="([^"]*)"`, 'i'));
+  return m ? limpiarTexto(m[1]) : '';
+};
+
+/** Elementos de un canal RSS 2.0. */
+export function parsearRss(xml) {
+  return [...String(xml || '').matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(([, it]) => {
+    const url = etiqueta(it, 'link');
+    return {
+      identificador: (etiqueta(it, 'guid') || url).slice(0, 300),
+      titulo: etiqueta(it, 'title'),
+      url,
+      fecha: fechaRss(etiqueta(it, 'pubDate')),
+      texto: etiqueta(it, 'description').slice(0, 1500),
+      departamento: '', seccion: ''
+    };
+  }).filter((x) => x.titulo && x.url);
+}
+
+const lista = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+const textoDe = (v) => (v && typeof v === 'object' ? v.texto ?? v['#text'] ?? '' : v ?? '');
+
+/** Sumario del BOE en JSON (API de datos abiertos). */
+export function itemsBoeJson(datos, fecha) {
+  const res = [];
+  const sumario = datos && datos.data && datos.data.sumario;
+  for (const diario of lista(sumario && sumario.diario)) {
+    for (const sec of lista(diario.seccion)) {
+      for (const dep of lista(sec.departamento)) {
+        const grupos = [...lista(dep.epigrafe).map((e) => e.item), dep.item];
+        for (const it of grupos.flatMap(lista)) {
+          if (!it || !it.identificador) continue;
+          res.push({
+            identificador: it.identificador, titulo: limpiarTexto(textoDe(it.titulo)),
+            url: textoDe(it.url_html) || `https://www.boe.es/diario_boe/txt.php?id=${it.identificador}`,
+            fecha, texto: '', departamento: limpiarTexto(dep.nombre || ''), seccion: String(sec.codigo || '')
+          });
+        }
+      }
+    }
+  }
+  return res;
+}
+
+/** Sumario del BOE en XML (por si la API responde en XML). */
+export function itemsBoeXml(xml, fecha) {
+  const res = [];
+  for (const [, cabSec, cuerpoSec] of String(xml || '').matchAll(/<seccion([^>]*)>([\s\S]*?)<\/seccion>/gi)) {
+    for (const [, cabDep, cuerpoDep] of cuerpoSec.matchAll(/<departamento([^>]*)>([\s\S]*?)<\/departamento>/gi)) {
+      for (const [, it] of cuerpoDep.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)) {
+        const id = etiqueta(it, 'identificador');
+        if (!id) continue;
+        res.push({ identificador: id, titulo: etiqueta(it, 'titulo'), url: etiqueta(it, 'url_html') || `https://www.boe.es/diario_boe/txt.php?id=${id}`,
+          fecha, texto: '', departamento: atributo(cabDep, 'nombre'), seccion: atributo(cabSec, 'codigo') });
+      }
+    }
+  }
+  return res;
+}
+
+// ---------------------------------------------------------------------------
+// Primer filtro (sin IA): solo lo que puede afectar a autónomos y empresas
+// ---------------------------------------------------------------------------
+const DEP_INTERES = /hacienda|trabajo|seguridad social|inclusi[oó]n|econom[ií]a|industria|comercio|turismo|jefatura del estado|presidencia|vivienda|agricultura|transportes|transformaci[oó]n digital/i;
+const TEMA = /tribut|impuest|\bIVA\b|valor a[ñn]adido|IRPF|renta de las personas|sociedades|retenci|recargo|modelo \d{3}|declaraci[oó]n|autoliquidaci|aduan|factura|verifactu|seguridad social|cotizaci|aut[oó]nom|trabajo aut|salario m[ií]nimo|contrataci[oó]n laboral|despido|jornada|ayuda|subvenci|bonificaci|deducci|incentiv|pyme|peque[ñn]as y medianas|emprend|kit digital|digitalizaci|contabilid|plan general de contabilidad|auditor|registro mercantil|morosidad|plazos de pago|financiaci|ICO\b/i;
+const RUIDO = /nombra|\bcese\b|oposici|proceso selectivo|personal funcionario|tribunal calificador|recurso de inconstitucionalidad|cuesti[oó]n de inconstitucionalidad|condecor|premio|correcci[oó]n de errores|universidad|becas? de|deportiv|indulto|militar|guardia civil|polic[ií]a/i;
+
+export function esCandidata(it, fuente) {
+  if (fuente === 'aeat') return true;                          // todo lo de Hacienda interesa
+  const t = it.titulo || '';
+  if (RUIDO.test(t)) return false;
+  if (it.seccion === '1') return DEP_INTERES.test(it.departamento) && TEMA.test(t);
+  if (it.seccion === '3') return DEP_INTERES.test(it.departamento) && /ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) && /empresa|pyme|aut[oó]nom|emprend|digital|comerci|industri/i.test(t);
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Clasificación con IA
+// ---------------------------------------------------------------------------
+export const INSTRUCCIONES = `Eres el analista fiscal de Negocios con Claridad, una asesoría fiscal y financiera de Valencia que lleva a autónomos y sociedades limitadas pequeñas.
+Recibes publicaciones oficiales recientes (BOE y Agencia Tributaria). Para cada una decide si es útil para los clientes del despacho y, si lo es, prepárala para su portal.
+
+Reglas:
+- "relevante" es true solo si cambia algo práctico para autónomos o pequeñas empresas: impuestos, plazos, modelos, Seguridad Social, cotizaciones, obligaciones contables o laborales, facturación, ayudas o financiación pública. Nombramientos, convenios de otros organismos, normas técnicas sectoriales sin efecto en impuestos, o asuntos internos de la Administración: false.
+- Usa SOLO lo que dice el título y el texto recibidos. No inventes importes, porcentajes, fechas ni requisitos. Si el texto no da un dato, no lo pongas y di que se consulte la fuente oficial.
+- "titulo": claro y corto, en español de España, sin siglas sin explicar (máximo 110 caracteres).
+- "resumen": 2 a 4 frases sencillas para alguien que no es experto: qué cambia, a quién afecta y desde cuándo, si se sabe.
+- "categoria": fiscal, contable, laboral, ayudas o financiera.
+- "formas_juridicas": deja la lista vacía si afecta a todos. Rellénala solo si es claramente de un tipo: Impuesto sobre Sociedades → sl, slu, cooperativa; estimación directa o módulos del IRPF, RETA o tarifa plana → autonomo, comerciante, cb.
+- "comunidades": vacía si es de ámbito estatal. Rellénala solo si solo aplica en unas comunidades concretas (por ejemplo, normas forales de País Vasco o Navarra, o una ayuda autonómica), con estos nombres exactos: ${CCAA.join(', ')}.
+- "cnaes": vacía salvo que sea de un sector muy concreto y conozcas con seguridad sus códigos CNAE de 4 cifras. Ante la duda, vacía.
+- "oportunidad": true solo si el cliente puede hacer algo para ahorrar impuestos o conseguir dinero (deducción, bonificación, reducción, ayuda, subvención, aplazamiento). Entonces rellena "estrategia": un título de acción, el texto para el cliente (qué podría hacer y por qué le conviene, 2 a 4 frases, sin prometer resultados), los requisitos que diga el texto, el plazo como AAAA-MM-DD si el texto lo da (si no, vacío) y la confianza: "media" si el texto es claro, "baja" si falta información. Si no es oportunidad, deja los textos de "estrategia" vacíos.
+- Devuelve un resultado por cada publicación, con su mismo "indice".`;
+
+export const ESQUEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['resultados'],
+  properties: {
+    resultados: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['indice', 'relevante', 'titulo', 'resumen', 'categoria', 'formas_juridicas', 'comunidades', 'cnaes', 'oportunidad', 'estrategia'],
+        properties: {
+          indice: { type: 'integer' },
+          relevante: { type: 'boolean' },
+          titulo: { type: 'string' },
+          resumen: { type: 'string' },
+          categoria: { type: 'string', enum: CATEGORIAS },
+          formas_juridicas: { type: 'array', items: { type: 'string', enum: FORMAS } },
+          comunidades: { type: 'array', items: { type: 'string', enum: CCAA } },
+          cnaes: { type: 'array', items: { type: 'string' } },
+          oportunidad: { type: 'boolean' },
+          estrategia: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['titulo', 'texto_cliente', 'requisitos', 'plazo', 'nivel_confianza'],
+            properties: {
+              titulo: { type: 'string' },
+              texto_cliente: { type: 'string' },
+              requisitos: { type: 'string' },
+              plazo: { type: 'string' },
+              nivel_confianza: { type: 'string', enum: ['media', 'baja'] }
+            }
+          }
+        }
+      }
+    }
+  }
+};
+
+/** Texto que recibe la IA: una publicación por bloque, numerada. */
+export function prepararLote(novedades) {
+  return novedades.map((n, i) => `<publicacion indice="${i}">
+Fuente: ${n.fuente_id === 'boe' ? 'BOE' : 'Agencia Tributaria'}${n.ambito_territorial ? ' · ' + n.ambito_territorial : ''}
+Fecha: ${n.fecha_publicacion}
+Título: ${n.titulo}${n.texto ? '\nTexto: ' + n.texto : ''}
+</publicacion>`).join('\n');
+}
+
+const corta = (t, n) => { const s = String(t || '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+const vacia = (a) => (a && a.length ? a : null);
+
+/** Comprueba y limpia lo que devuelve la IA antes de guardarlo. */
+export function normalizar(r) {
+  if (!r || !r.relevante || !String(r.titulo || '').trim() || !String(r.resumen || '').trim()) return null;
+  const e = r.estrategia || {};
+  const plazo = /^\d{4}-\d{2}-\d{2}$/.test(e.plazo || '') && !Number.isNaN(Date.parse(e.plazo)) ? e.plazo : null;
+  return {
+    titulo: corta(r.titulo, 140),
+    resumen: corta(r.resumen, 1200),
+    categoria: CATEGORIAS.includes(r.categoria) ? r.categoria : 'fiscal',
+    formas_juridicas: vacia([...new Set((r.formas_juridicas || []).filter((f) => FORMAS.includes(f)))]),
+    comunidades: vacia([...new Set((r.comunidades || []).filter((c) => CCAA.includes(c)))]),
+    cnaes: vacia([...new Set((r.cnaes || []).map((c) => String(c).replace(/\D/g, '')).filter((c) => c.length === 4))]),
+    estrategia: r.oportunidad && String(e.titulo || '').trim() && String(e.texto_cliente || '').trim() ? {
+      titulo: corta(e.titulo, 140), texto_cliente: corta(e.texto_cliente, 1500), requisitos: corta(e.requisitos, 1000) || null,
+      plazo, nivel_confianza: e.nivel_confianza === 'media' ? 'media' : 'baja'
+    } : null
+  };
+}
+
+/** ¿Afecta esta noticia a este cliente? Misma regla que la base de datos. */
+export function afectaA(n, cliente, cnaesCliente) {
+  return (!n.formas_juridicas || n.formas_juridicas.includes(cliente.forma_juridica))
+    && (!n.comunidades || n.comunidades.includes(cliente.comunidad_autonoma))
+    && (!n.cnaes || n.cnaes.some((c) => cnaesCliente.includes(c)));
+}
+
+/** Por qué se le propone a este cliente (lo ve la asesora). */
+export function motivoPara(n, cliente) {
+  const partes = [];
+  if (n.formas_juridicas) partes.push('su forma jurídica');
+  if (n.comunidades) partes.push(`su comunidad (${cliente.comunidad_autonoma})`);
+  if (n.cnaes) partes.push('su actividad (CNAE)');
+  return `Propuesta automática del motor: encaja por ${partes.length ? partes.join(', ') : 'ser de ámbito general'}. Falta comprobar que cumple los requisitos.`;
+}
+
+// ---------------------------------------------------------------------------
+// Petición
+// ---------------------------------------------------------------------------
+async function leerFuente(f, hoy) {
+  if (f.tipo === 'boe_sumario') {
+    const res = [];
+    for (const dia of diasBoe(hoy)) {
+      const r = await fetch(f.url + dia.replace(/-/g, ''), { headers: { Accept: 'application/json' } });
+      if (r.status === 404) continue;                         // domingos y festivos sin BOE
+      if (!r.ok) throw new Error(`BOE ${dia}: respuesta ${r.status}`);
+      const tipo = r.headers.get('content-type') || '';
+      res.push(...(tipo.includes('json') ? itemsBoeJson(await r.json(), dia) : itemsBoeXml(await r.text(), dia)));
+    }
+    return res;
+  }
+  if (f.tipo === 'rss') {
+    const r = await fetch(f.url, { headers: { Accept: 'application/rss+xml, application/xml' } });
+    if (!r.ok) throw new Error(`${f.nombre}: respuesta ${r.status}`);
+    return parsearRss(await r.text());
+  }
+  throw new Error(`Tipo de fuente desconocido: ${f.tipo}`);
+}
+
+async function clasificar(ia, Anthropic, lote) {
+  const r = await ia.beta.messages.create({
+    model: MODELO,
+    max_tokens: 16000,
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA } },
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: [{ type: 'text', text: INSTRUCCIONES, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: prepararLote(lote) }]
+  });
+  if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens') throw new Error(`La IA no terminó (${r.stop_reason})`);
+  const texto = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  return JSON.parse(texto).resultados || [];
+}
+
+async function manejar(req) {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
+  const { createClient } = await import('npm:@supabase/supabase-js@2.45.4');
+  const url = Deno.env.get('SUPABASE_URL');
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+  const body = await req.json().catch(() => ({}));
+
+  // ---- ¿Quién llama? La tarea programada (con su clave) o la asesora ----
+  let modo = 'programado';
+  const { data: claveOk } = await admin.rpc('clave_cron_valida', { p_clave: req.headers.get('x-clave-cron') || '' });
+  if (claveOk !== true) {
+    const comoUsuario = createClient(url, Deno.env.get('SUPABASE_ANON_KEY'), {
+      global: { headers: { Authorization: req.headers.get('Authorization') || '' } }, auth: { persistSession: false } });
+    const { data: esAsesora } = await comoUsuario.rpc('es_asesora');
+    if (esAsesora !== true) return json({ error: 'No autorizado' }, 401);
+    modo = 'manual';
+  }
+
+  const hoy = hoyEnEspana();
+  const { data: ajustes } = await admin.from('ajustes_motor').select('*').eq('id', 1).maybeSingle();
+  if (!ajustes) return json({ error: 'Falta ejecutar db/fase6.sql en Supabase.' }, 500);
+  const { data: ejec } = await admin.from('ejecuciones_motor').insert({ modo }).select('id').single();
+  const errores = [];
+  const resumen = { nuevas: 0, revisadas: 0, noticias: 0, propuestas: 0 };
+
+  // ---- 1. Leer fuentes y guardar lo nuevo ----
+  const { data: fuentes } = await admin.from('fuentes').select('*').eq('activa', true).not('tipo', 'is', null);
+  const leidas = [];
+  for (const f of fuentes || []) {
+    try {
+      const items = (await leerFuente(f, hoy)).filter((it) => esCandidata(it, f.id));
+      const filas = items.map((it) => ({ fuente_id: f.id, identificador_oficial: it.identificador, titulo: corta(it.titulo, 1000),
+        fecha_publicacion: it.fecha || hoy, url: it.url, texto: it.texto || null, ambito_territorial: f.ambito }));
+      if (filas.length) {
+        const { data: ins, error } = await admin.from('novedades')
+          .upsert(filas, { onConflict: 'fuente_id,identificador_oficial', ignoreDuplicates: true }).select('id');
+        if (error) throw error;
+        resumen.nuevas += (ins || []).length;
+      }
+      await admin.from('fuentes').update({ ultima_revision: new Date().toISOString(), ultimo_error: null }).eq('id', f.id);
+      leidas.push(f.id);
+    } catch (e) {
+      errores.push({ fuente: f.id, error: String(e.message || e).slice(0, 300) });
+      await admin.from('fuentes').update({ ultimo_error: String(e.message || e).slice(0, 300) }).eq('id', f.id);
+    }
+  }
+
+  // ---- 2. Resumir y clasificar con IA lo pendiente ----
+  if (Deno.env.get('ANTHROPIC_API_KEY')) {
+    const { data: pendientes } = await admin.from('novedades').select('*').eq('procesada', false)
+      .order('detectada_en').limit(ajustes.max_por_ejecucion);
+    const [{ data: clientes }, { data: actividades }] = await Promise.all([
+      admin.from('clientes').select('id, forma_juridica, comunidad_autonoma, cnae').eq('estado', 'activo'),
+      admin.from('actividades').select('cliente_id, cnae').is('fecha_baja', null)
+    ]);
+    const cnaesDe = new Map();
+    for (const c of clientes || []) cnaesDe.set(c.id, [c.cnae].filter(Boolean));
+    for (const a of actividades || []) if (a.cnae && cnaesDe.has(a.cliente_id)) cnaesDe.get(a.cliente_id).push(a.cnae);
+
+    const { default: Anthropic } = await import('npm:@anthropic-ai/sdk@1.16.0');
+    const ia = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
+    const lotes = [];
+    for (let i = 0; i < (pendientes || []).length; i += 15) lotes.push(pendientes.slice(i, i + 15));
+    const ahora = new Date().toISOString();
+
+    await Promise.all(lotes.map(async (lote) => {
+      let resultados;
+      try { resultados = await clasificar(ia, Anthropic, lote); } catch (e) {
+        const msg = e instanceof Anthropic.RateLimitError ? 'IA saturada, se reintenta en la próxima vuelta' : String(e.message || e).slice(0, 300);
+        errores.push({ fuente: 'ia', error: msg });
+        return;                                                // quedan pendientes para la próxima vuelta
+      }
+      for (const [i, nov] of lote.entries()) {
+        const n = normalizar(resultados.find((r) => r.indice === i));
+        await admin.from('novedades').update({ procesada: true, relevante: Boolean(n), resumen: n ? n.resumen : null,
+          criterios: n ? { formas_juridicas: n.formas_juridicas, comunidades: n.comunidades, cnaes: n.cnaes } : null }).eq('id', nov.id);
+        resumen.revisadas++;
+        if (!n) continue;
+        const publicar = ajustes.publicar_noticias;
+        const { error: en } = await admin.from('noticias').upsert({
+          titulo: n.titulo, resumen: n.resumen, categoria: n.categoria, fuente_id: nov.fuente_id, fuente_url: nov.url,
+          fuente_fecha: nov.fecha_publicacion, novedad_id: nov.id, formas_juridicas: n.formas_juridicas, comunidades: n.comunidades,
+          cnaes: n.cnaes, origen: 'motor', estado: publicar ? 'publicada' : 'borrador', publicada_en: publicar ? ahora : null
+        }, { onConflict: 'novedad_id', ignoreDuplicates: true });
+        if (en) { errores.push({ fuente: 'noticias', error: en.message }); continue; }
+        resumen.noticias++;
+
+        if (!n.estrategia || !ajustes.crear_propuestas) continue;
+        const pub = ajustes.publicar_propuestas;
+        const filas = (clientes || []).filter((c) => afectaA(n, c, cnaesDe.get(c.id) || [])).map((c) => ({
+          cliente_id: c.id, novedad_id: nov.id, titulo: n.estrategia.titulo, motivo: motivoPara(n, c),
+          texto_cliente: n.estrategia.texto_cliente, requisitos: n.estrategia.requisitos, plazo: n.estrategia.plazo,
+          fuente_url: nov.url, fuente_fecha: nov.fecha_publicacion, nivel_confianza: n.estrategia.nivel_confianza,
+          origen: 'motor', orientativa: true, estado: pub ? 'aprobada' : 'borrador', aprobada_en: pub ? ahora : null
+        }));
+        if (!filas.length) continue;
+        const { data: insP, error: ep } = await admin.from('propuestas')
+          .upsert(filas, { onConflict: 'novedad_id,cliente_id', ignoreDuplicates: true }).select('id');
+        if (ep) errores.push({ fuente: 'propuestas', error: ep.message });
+        else resumen.propuestas += (insP || []).length;
+      }
+    }));
+  } else {
+    errores.push({ fuente: 'ia', error: 'Falta ANTHROPIC_API_KEY: las novedades se guardan pero no se resumen ni se publican.' });
+  }
+
+  if (ejec) await admin.from('ejecuciones_motor').update({ finalizada_en: new Date().toISOString(), fuentes_leidas: leidas,
+    novedades_nuevas: resumen.nuevas, revisadas: resumen.revisadas, noticias_publicadas: resumen.noticias,
+    propuestas_creadas: resumen.propuestas, errores: errores.length ? errores : null }).eq('id', ejec.id);
+  return json({ ok: true, modo, ...resumen, errores });
+}
+
+if (typeof Deno !== 'undefined') Deno.serve(manejar);

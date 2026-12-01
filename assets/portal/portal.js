@@ -333,6 +333,7 @@
     await Promise.all([cargarPropuestas(), cargarNovedades()]);
   }
 
+  const AVISO_ORIENTATIVO = 'Estrategia orientativa. Se recomienda, antes de implementarla, tener una reunión con la asesora Marleny Gómez.';
   async function cargarPropuestas() {
     const { data, error } = await sb.from('propuestas').select('titulo, motivo, texto_cliente, ahorro_estimado, requisitos, plazo, fuente_url, fuente_fecha, aprobada_en').order('aprobada_en', { ascending: false });
     if (error) throw error;
@@ -341,8 +342,9 @@
       ${p.ahorro_estimado != null ? `<span class="ahorro">Ahorro estimado: ${fmt(Number(p.ahorro_estimado), '€')}</span>` : ''}
       <h3>${esc(p.titulo)}</h3><p style="margin:0;white-space:pre-line">${esc(p.texto_cliente || p.motivo)}</p>
       ${p.requisitos ? `<p style="margin:8px 0 0"><strong>Requisitos:</strong> ${esc(p.requisitos)}</p>` : ''}
-      <div class="meta">${p.plazo ? `Plazo: ${fechaES(p.plazo)} · ` : ''}Fuente oficial: ${enlaceSeguro(p.fuente_url)} (${fechaES(p.fuente_fecha)})</div></div>`).join('')
-      || '<p>Ahora mismo no hay propuestas para ti. Tu asesora revisa cada novedad y te avisará por aquí cuando algo te pueda interesar.</p>';
+      <div class="meta">${p.plazo ? `Plazo: ${fechaES(p.plazo)} · ` : ''}Fuente oficial: ${enlaceSeguro(p.fuente_url)} (${fechaES(p.fuente_fecha)})</div>
+      <p class="orientativa">${AVISO_ORIENTATIVO}</p></div>`).join('')
+      || '<p>Ahora mismo no hay estrategias para ti. Revisamos cada día las novedades oficiales y aparecerán aquí cuando alguna te pueda interesar.</p>';
   }
 
   const CATEGORIAS = { fiscal: 'Fiscal', contable: 'Contable', financiera: 'Financiera', ayudas: 'Ayudas', laboral: 'Laboral' };

@@ -27,6 +27,7 @@ main { max-width: 1000px; }
 .aviso-card { border: 1px solid var(--linea); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
 .aviso-card h3 { font-size: 15px; color: var(--navy); margin-bottom: 6px; }
 .aviso-card .meta { font-size: 12px; color: var(--suave); margin-top: 8px; }
+.aviso-card .orientativa { margin: 10px 0 0; padding: 8px 10px; border-left: 3px solid var(--oro, #d4af37); background: #fbf7e9; font-size: 13px; color: var(--navy); }
 .aviso-card .ahorro { display: inline-block; background: var(--ok-bg); color: var(--ok); font-weight: 700; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin-bottom: 6px; }
 
 /* Asistente */

@@ -49,3 +49,7 @@ Fuentes de las fórmulas: PGC (RD 1514/2007) y PGC de PYMES (RD 1515/2007) para 
 ## 6. Activar la Fase 4 (portal del cliente)
 
 Sigue `docs/activar-portal.md`: base de datos, direcciones permitidas, funciones del servidor, asistente de IA, correo con Brevo y felicitaciones.
+
+## 7. Noticias y estrategias automáticas (Fase 6)
+
+Sigue `docs/activar-motor.md`: base de datos, función `motor-noticias`, primera prueba y programación diaria.

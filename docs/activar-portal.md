@@ -88,4 +88,5 @@ No sale ningún correo hasta que lo apruebes. Si cambias el texto, vuelve a qued
 ## Pruebas técnicas
 
 - `node --experimental-strip-types --test tests/*.test.js tests/*.test.mjs`: lógica de ratios, importador, funciones (fechas, nombres, correos, datos que recibe la IA).
+- La Fase 6 tiene su propia guía: `docs/activar-motor.md`.
 - `tests/db/ejecutar.sh`: permisos de la Fase 4. El cliente no puede escribir respuestas falsas del asistente ni ver plantillas, correos o accesos de otros. Una plantilla modificada se desactiva sola.

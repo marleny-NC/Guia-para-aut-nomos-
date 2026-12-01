@@ -210,7 +210,8 @@
         </div>
         <div id="p-fiscalidad" class="pestana oculto">
           <h3 class="sub">Estrategia fiscal de este cliente</h3>
-          <p class="campo ayuda">Propuestas para ahorrar impuestos o aprovechar ayudas. Nacen en <strong>borrador</strong> y el cliente solo ve las que apruebes, en el apartado «Fiscalidad» de su portal.</p>
+          <p class="campo ayuda">Propuestas para ahorrar impuestos o aprovechar ayudas. Las del motor automático se publican solas como <strong>orientativas</strong> (con el aviso de reunirse contigo antes de aplicarlas). Las que escribas tú nacen en borrador hasta que las apruebes. Puedes retirar cualquiera.</p>
+          <div class="fila-botones oculto" id="b-aprobar-todas-cli"><button class="btn btn-oro" type="button" data-prop-todas="1">Aprobar todas las pendientes</button></div>
           <ul class="lista-simple" id="l-propuestas-cli"></ul>
           <details id="d-propuesta" class="nueva">
             <summary class="btn">+ Nueva propuesta</summary>
@@ -310,9 +311,22 @@
 
     <!-- Noticias -->
     <section id="vista-noticias" class="oculto">
+      <div class="tarjeta" id="t-motor">
+        <h2>Motor automático</h2>
+        <form id="f-motor" class="fila-botones" style="flex-wrap:wrap;gap:16px">
+          <label class="casilla"><input type="checkbox" name="publicar_noticias"> Publicar las noticias sin esperar mi aprobación</label>
+          <label class="casilla"><input type="checkbox" name="crear_propuestas"> Crear estrategias para los clientes a los que afecta</label>
+          <label class="casilla"><input type="checkbox" name="publicar_propuestas"> Publicar las estrategias como orientativas sin esperar mi aprobación</label>
+        </form>
+        <div class="fila-botones" style="margin-top:12px"><button class="btn btn-oro" type="button" id="b-motor-ahora">Buscar novedades ahora</button>
+          <button class="btn" type="button" id="b-aprobar-todas">Aprobar todas las estrategias pendientes</button></div>
+        <div id="motor-msg"></div>
+        <h3 class="sub">Fuentes</h3><ul class="lista-simple" id="l-fuentes"></ul>
+        <h3 class="sub">Últimas ejecuciones</h3><ul class="lista-simple" id="l-ejecuciones"></ul>
+      </div>
       <div class="tarjeta">
         <h2>Noticias para el portal</h2>
-        <p>Las noticias nacen como <strong>borrador</strong>. Tus clientes solo ven las publicadas y que les afectan (por forma jurídica, comunidad o CNAE). Desde la Fase 6 llegarán aquí solas, cada mañana, desde fuentes oficiales.</p>
+        <p>Cada día, a las 8:30 y a las 14:30, el motor lee el BOE y la Agencia Tributaria, resume lo que afecta a autónomos y empresas y se lo enseña a los clientes de ese perfil (forma jurídica, comunidad y CNAE). Aquí también puedes añadir noticias a mano: esas nacen como borrador.</p>
         <form id="f-noticia">
           <div class="rejilla">
             <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required></div>

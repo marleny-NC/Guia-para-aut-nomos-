@@ -7,4 +7,6 @@ psql -qX -d prueba_ncc -v ON_ERROR_STOP=1 -f tests/db/stub-supabase.sql
 PGOPTIONS='-c search_path=public,extensions' psql -qX -d prueba_ncc -v ON_ERROR_STOP=1 -f db/esquema.sql
 PGOPTIONS='-c search_path=public,extensions' psql -qX -d prueba_ncc -v ON_ERROR_STOP=1 -f db/fase4.sql
 PGOPTIONS='-c search_path=public,extensions' psql -qX -d prueba_ncc -v ON_ERROR_STOP=1 -f db/fase4.sql  # dos veces: debe poder repetirse
+PGOPTIONS='-c search_path=public,extensions' psql -qX -d prueba_ncc -v ON_ERROR_STOP=1 -f db/fase6.sql
+PGOPTIONS='-c search_path=public,extensions' psql -qX -d prueba_ncc -v ON_ERROR_STOP=1 -f db/fase6.sql  # dos veces
 PGOPTIONS='-c search_path=public,extensions' psql -qX -d prueba_ncc -f tests/db/permisos.sql

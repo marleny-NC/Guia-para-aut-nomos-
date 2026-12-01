@@ -280,3 +280,33 @@ test('Shine: avisa si la PyG y las sumas y saldos no son del mismo momento', () 
   const { cuentas } = R.leerSumasYSaldos(SHINE_SYS);
   assert.deepEqual(R.compararConPyG(cuentas, pyg), [{ cuenta: '705', sumas_y_saldos: 20000, pyg: 20500, diferencia: -500 }]);
 });
+
+// ---------- Formato de exportación de DELSOL (ContaSol), datos ficticios ----------
+const DELSOL = (ajuste = 0) => [
+  ['Usuario: [Supervisor]', null], ['Balance de sumas y saldos', null], ['Ejercicio: 2026, Periodo: Apertura-Cierre, (Euros)', null],
+  [null, null, null, 'Sumas del periodo (Ape-Cie)', null, 'Sumas desde el inicio', null],
+  ['Cuenta', 'Descripción', 'Debe', 'Haber', 'Debe', 'Haber', 'Saldo'],
+  ['100.0.0.00', 'CAPITAL SOCIAL', 0, 3000, 0, 3000, -3000],
+  ['430.0.0.01', 'CLIENTE FICTICIO', 1210, 0, 1210, 0, 1210],
+  ['477.0.0.00', 'I.V.A. REPERCUTIDO', 0, 210, 0, 210, -210],
+  ['572.0.0.09', 'BANCO FICTICIO', 3000 + ajuste, 0, 3000 + ajuste, 0, 3000 + ajuste],
+  ['700.0.0.00', null, 0, 1000, 0, 1000, -1000],
+  [null, 'Total balance', 4210 + ajuste, 4210, 4210 + ajuste, 4210, ajuste]
+];
+
+test('DELSOL: cuentas con puntos (100.0.0.00), dos pares Debe/Haber y Saldo', () => {
+  const { cuentas, metodo } = R.leerSumasYSaldos(DELSOL());
+  assert.equal(metodo, 'saldo');
+  assert.deepEqual(cuentas.map((c) => c.cuenta), ['1000000', '4300001', '4770000', '5720009', '7000000']);
+  const { cuadre, agregados } = R.agrupar(cuentas);
+  assert.equal(cuadre.cuadra, true);
+  assert.equal(agregados.importe_neto_cifra_negocios, 1000);
+  assert.equal(agregados.tesoreria, 3000);
+});
+
+test('DELSOL: si el propio archivo no cuadra, no se calcula', () => {
+  const { cuentas } = R.leerSumasYSaldos(DELSOL(500));
+  const { cuadre } = R.agrupar(cuentas);
+  assert.equal(cuadre.cuadra, false);
+  assert.equal(cuadre.suma_debe - cuadre.suma_haber, 500);
+});

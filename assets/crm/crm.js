@@ -217,6 +217,7 @@
   function mostrarPestana(p) {
     $$('#pestanas button').forEach((b) => b.classList.toggle('activo', b.dataset.p === p));
     $$('.pestana').forEach((el) => el.classList.toggle('oculto', el.id !== 'p-' + p));
+    if (p === 'fiscalidad') cargarFiscalidad().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
     if (p === 'portal') cargarPortal().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
   }
 
@@ -680,6 +681,80 @@
     if (error) return aviso('#app-msg', 'ko', errorTexto(error));
     aviso('#app-msg', 'ok', d.publicarEf ? 'Aprobado. El cliente ya lo ve en su portal.' : 'Retirado: vuelve a ser borrador.');
     cargarFinanzas();
+  });
+
+  // ===========================================================================
+  // FISCALIDAD DEL CLIENTE: propuestas (borrador → aprobada) y noticias que le aplican
+  // ===========================================================================
+  const ESTADO_PROP = { borrador: ['borrador', 'borrador · el cliente no la ve'], aprobada: ['activo', 'aprobada · la ve el cliente'], rechazada: ['baja', 'descartada'], caducada: ['', 'caducada'] };
+  let noticiasCli = [];
+  function noticiaAplica(n, c, cnaes) {
+    return (!n.formas_juridicas || n.formas_juridicas.includes(c.forma_juridica))
+      && (!n.comunidades || n.comunidades.includes(c.comunidad_autonoma))
+      && (!n.cnaes || n.cnaes.some((x) => cnaes.includes(x)));
+  }
+  async function cargarFiscalidad() {
+    if (!actual) return;
+    const [pro, not, act] = await Promise.all([
+      sb.from('propuestas').select('*').eq('cliente_id', actual.id).order('creada_en', { ascending: false }),
+      sb.from('noticias').select('*').order('creada_en', { ascending: false }).limit(200),
+      sb.from('actividades').select('cnae, fecha_baja').eq('cliente_id', actual.id)
+    ]);
+    if (pro.error || not.error) throw pro.error || not.error;
+    $('#l-propuestas-cli').innerHTML = (pro.data || []).map((p) => {
+      const [cls, txt] = ESTADO_PROP[p.estado] || ['', p.estado];
+      return `<li><div><span class="etiqueta ${cls}">${txt}</span> <strong>${esc(p.titulo)}</strong>${p.ahorro_estimado != null ? ` · ahorro ${fmt(Number(p.ahorro_estimado), '€')}` : ''}
+        <div class="meta">${esc(p.texto_cliente || p.motivo)}</div>
+        <div class="meta">Confianza ${esc(p.nivel_confianza)}${p.plazo ? ' · plazo ' + fechaES(p.plazo) : ''} · <a href="${esc(p.fuente_url)}" target="_blank" rel="noopener">fuente</a> (${fechaES(p.fuente_fecha)})</div></div>
+        <div class="fila-botones">${p.estado === 'aprobada' ? `<button class="btn" data-prop-retirar="${esc(p.id)}">Retirar</button>`
+          : p.estado === 'borrador' ? `<button class="btn btn-oro" data-prop-aprobar="${esc(p.id)}">Aprobar para el cliente</button><button class="btn btn-peligro" data-prop-descartar="${esc(p.id)}">Descartar</button>`
+            : `<button class="btn" data-prop-retirar="${esc(p.id)}">Volver a borrador</button>`}</div></li>`;
+    }).join('') || '<li>Todavía no hay propuestas para este cliente.</li>';
+
+    const cnaes = [actual.cnae, ...(act.data || []).filter((a) => !a.fecha_baja).map((a) => a.cnae)].filter(Boolean);
+    noticiasCli = (not.data || []).filter((n) => noticiaAplica(n, actual, cnaes));
+    $('#l-noticias-cli').innerHTML = noticiasCli.map((n) => `<li><div><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${n.estado === 'publicada' ? 'la ve el cliente' : 'borrador'}</span>
+      <strong>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(n.categoria)}</span><div class="meta">${esc(n.resumen)}</div>
+      <div class="meta">${n.fuente_url ? `<a href="${esc(n.fuente_url)}" target="_blank" rel="noopener">Fuente oficial</a>` : 'Sin fuente'}${n.fuente_fecha ? ' · ' + fechaES(n.fuente_fecha) : ''}</div></div>
+      <div class="fila-botones"><button class="btn" data-prop-desde="${esc(n.id)}">Crear propuesta</button></div></li>`).join('')
+      || '<li>No hay noticias dirigidas a este cliente. Puedes añadirlas en «Noticias».</li>';
+  }
+
+  $('#p-fiscalidad').addEventListener('click', async (ev) => {
+    const d = ev.target.dataset;
+    if (d.propDesde) {
+      const n = noticiasCli.find((x) => x.id === d.propDesde);
+      const f = $('#f-propuesta').elements;
+      f.titulo.value = n.titulo; f.texto_cliente.value = n.resumen; f.motivo.value = '';
+      f.fuente_url.value = n.fuente_url || ''; f.fuente_fecha.value = n.fuente_fecha || '';
+      $('#d-propuesta').open = true;
+      f.motivo.focus();
+      return;
+    }
+    const id = d.propAprobar || d.propRetirar || d.propDescartar;
+    if (!id) return;
+    const cambio = d.propAprobar ? { estado: 'aprobada', aprobada_por: miId, aprobada_en: new Date().toISOString() }
+      : d.propDescartar ? { estado: 'rechazada' } : { estado: 'borrador', aprobada_por: null, aprobada_en: null };
+    const { error } = await sb.from('propuestas').update(cambio).eq('id', id);
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    aviso('#app-msg', 'ok', d.propAprobar ? 'Propuesta aprobada: el cliente ya la ve en su portal.' : d.propDescartar ? 'Propuesta descartada.' : 'Propuesta retirada: vuelve a ser borrador.');
+    cargarFiscalidad();
+  });
+
+  $('#f-propuesta').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target.elements;
+    const fila = {
+      cliente_id: actual.id, titulo: f.titulo.value.trim(), texto_cliente: f.texto_cliente.value.trim(), motivo: f.motivo.value.trim(),
+      ahorro_estimado: f.ahorro_estimado.value === '' ? null : Number(f.ahorro_estimado.value), plazo: f.plazo.value || null,
+      requisitos: f.requisitos.value.trim() || null, fuente_url: f.fuente_url.value.trim(), fuente_fecha: f.fuente_fecha.value, nivel_confianza: f.nivel_confianza.value
+    };
+    const { error } = await sb.from('propuestas').insert(fila);
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    ev.target.reset();
+    $('#d-propuesta').open = false;
+    aviso('#app-msg', 'ok', 'Propuesta guardada como borrador. El cliente no la verá hasta que la apruebes.');
+    cargarFiscalidad();
   });
 
   // ===========================================================================

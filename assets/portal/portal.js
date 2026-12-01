@@ -182,7 +182,7 @@
   // ===========================================================================
   // NAVEGACIÓN
   // ===========================================================================
-  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, propuestas: cargarPropuestas, novedades: cargarNovedades, documentos: cargarDocumentos, asistente: () => {}, cuenta: cargarCuenta };
+  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, fiscalidad: cargarFiscalidad, documentos: cargarDocumentos, asistente: () => {}, cuenta: cargarCuenta };
   async function irA(vista) {
     Object.keys(CARGAR).forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
     $$('#menu button').forEach((b) => b.classList.toggle('activo', b.dataset.vista === vista));
@@ -271,8 +271,8 @@
     $('#i-impuestos').innerHTML = impuestos.join('') || '<li>No tienes impuestos pendientes en los próximos 60 días.</li>';
 
     const ultimo = [
-      ...(pro.data || []).map((x) => ({ f: x.aprobada_en, t: x.titulo, v: 'propuestas', e: 'Propuesta' })),
-      ...(nov.data || []).map((x) => ({ f: x.publicada_en, t: x.titulo, v: 'novedades', e: 'Novedad' })),
+      ...(pro.data || []).map((x) => ({ f: x.aprobada_en, t: x.titulo, v: 'fiscalidad', e: 'Estrategia fiscal' })),
+      ...(nov.data || []).map((x) => ({ f: x.publicada_en, t: x.titulo, v: 'fiscalidad', e: 'Noticia' })),
       ...(ps[0] ? [{ f: ps[0].creado_en, t: `Tus números del periodo ${ps[0].periodo}`, v: 'numeros', e: 'Números' }] : [])
     ].sort((a, b) => String(b.f || '').localeCompare(String(a.f || ''))).slice(0, 5);
     $('#i-ultimo').innerHTML = ultimo.map((x) => `<li><div><span class="etiqueta">${x.e}</span> ${esc(x.t)}</div><button class="btn" data-ir="${x.v}">Ver</button></li>`).join('')
@@ -329,6 +329,10 @@
   // ===========================================================================
   // PROPUESTAS Y NOVEDADES
   // ===========================================================================
+  async function cargarFiscalidad() {
+    await Promise.all([cargarPropuestas(), cargarNovedades()]);
+  }
+
   async function cargarPropuestas() {
     const { data, error } = await sb.from('propuestas').select('titulo, motivo, texto_cliente, ahorro_estimado, requisitos, plazo, fuente_url, fuente_fecha, aprobada_en').order('aprobada_en', { ascending: false });
     if (error) throw error;
@@ -341,15 +345,32 @@
       || '<p>Ahora mismo no hay propuestas para ti. Tu asesora revisa cada novedad y te avisará por aquí cuando algo te pueda interesar.</p>';
   }
 
+  const CATEGORIAS = { fiscal: 'Fiscal', contable: 'Contable', financiera: 'Financiera', ayudas: 'Ayudas', laboral: 'Laboral' };
+  let noticias = [];
+  let categoria = '';
   async function cargarNovedades() {
-    const { data, error } = await sb.from('noticias').select('titulo, resumen, categoria, fuente_url, fuente_fecha, publicada_en').order('publicada_en', { ascending: false }).limit(30);
+    const { data, error } = await sb.from('noticias').select('titulo, resumen, categoria, fuente_url, fuente_fecha, publicada_en').order('publicada_en', { ascending: false }).limit(50);
     if (error) throw error;
     registrar('select', 'noticias');
-    $('#l-novedades').innerHTML = (data || []).map((n) => `<div class="aviso-card"><span class="etiqueta">${esc(n.categoria)}</span>
+    noticias = data || [];
+    const hay = [...new Set(noticias.map((n) => n.categoria))];
+    $('#filtro-noticias').innerHTML = hay.length > 1 ? ['', ...hay].map((c) => `<button type="button" class="btn${c === categoria ? ' btn-oro' : ''}" data-cat="${esc(c)}">${esc(c ? CATEGORIAS[c] || c : 'Todas')}</button>`).join('') : '';
+    pintarNovedades();
+  }
+  function pintarNovedades() {
+    const lista = noticias.filter((n) => !categoria || n.categoria === categoria);
+    $('#l-novedades').innerHTML = lista.map((n) => `<div class="aviso-card"><span class="etiqueta">${esc(CATEGORIAS[n.categoria] || n.categoria)}</span>
       <h3 style="margin-top:6px">${esc(n.titulo)}</h3><p style="margin:0;white-space:pre-line">${esc(n.resumen)}</p>
       ${n.fuente_url ? `<div class="meta">Fuente oficial: ${enlaceSeguro(n.fuente_url)}${n.fuente_fecha ? ` (${fechaES(n.fuente_fecha)})` : ''}</div>` : ''}</div>`).join('')
-      || '<p>No hay novedades para tu perfil todavía.</p>';
+      || '<p>No hay noticias para tu perfil todavía.</p>';
   }
+  $('#filtro-noticias').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-cat]');
+    if (!b) return;
+    categoria = b.dataset.cat;
+    $$('#filtro-noticias button').forEach((x) => x.classList.toggle('btn-oro', x.dataset.cat === categoria));
+    pintarNovedades();
+  });
 
   function enlaceSeguro(url) {
     try {

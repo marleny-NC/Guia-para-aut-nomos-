@@ -117,3 +117,5 @@ details.consulta { border-bottom: 1px solid var(--linea); padding: 8px 0; }
 details.consulta summary { cursor: pointer; }
 details.consulta .respuesta { white-space: pre-wrap; font-size: 13px; color: #334155; background: #f8fafc; border-radius: 8px; padding: 10px; margin-top: 6px; }
 code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+details.nueva > summary { display: inline-block; list-style: none; margin: 6px 0; }
+details.nueva > summary::-webkit-details-marker { display: none; }

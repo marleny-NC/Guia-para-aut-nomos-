@@ -110,3 +110,17 @@ create or replace function clave_cron_valida(p_clave text) returns boolean
 $$;
 revoke execute on function clave_cron_valida(text) from public, anon, authenticated;
 grant execute on function clave_cron_valida(text) to service_role;
+
+-- 8) Noticias para el cliente: también cuenta el CNAE principal de su ficha
+--    (no solo el de la pestaña Actividades).
+drop policy if exists cliente_lee on noticias;
+create policy cliente_lee on noticias for select using (
+  estado = 'publicada' and exists (
+    select 1 from clientes c where c.id = mi_cliente()
+      and (noticias.formas_juridicas is null or c.forma_juridica = any(noticias.formas_juridicas))
+      and (noticias.comunidades is null or c.comunidad_autonoma = any(noticias.comunidades))
+      and (noticias.cnaes is null or c.cnae = any(noticias.cnaes) or exists (
+             select 1 from actividades a where a.cliente_id = c.id and a.fecha_baja is null
+               and a.cnae = any(noticias.cnaes)))
+  )
+);

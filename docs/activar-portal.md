@@ -73,7 +73,7 @@ No sale ningún correo hasta que lo apruebes. Si cambias el texto, vuelve a qued
 
 - **Inicio**: ventas, resultado, margen y tesorería del último periodo aprobado, próximos impuestos, aviso del certificado digital y lo último que le has publicado.
 - **Mis números**: los 45 indicadores con semáforo, una explicación sencilla, la fórmula y la fuente. Solo los periodos que hayas aprobado.
-- **Propuestas** y **Novedades**: solo las aprobadas o publicadas por ti, con su fuente oficial y fecha.
+- **Fiscalidad**: su estrategia fiscal (las propuestas que apruebes en la pestaña «Fiscalidad» de su ficha) y las noticias que le afectan según su forma jurídica, su comunidad y su CNAE, con filtro por tema. Siempre con fuente oficial y fecha.
 - **Documentos**: puede enviarte facturas, extractos y nóminas. Tú los ves en la pestaña Portal y los marcas como revisados.
 - **Asistente**: preguntas y escenarios («¿y si vendo un 10 % más?») sobre sus propios números.
 - **Mi cuenta**: cambiar la contraseña y activar el doble factor (recomendado, no obligatorio).

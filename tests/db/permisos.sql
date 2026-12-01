@@ -129,3 +129,14 @@ reset role;
 set request.jwt.claims = '{"role":"service_role"}';
 \echo '--- fase 4: la clave del aviso diario se comprueba (t, f, f)'
 select clave_cron_valida('cron-de-prueba'), clave_cron_valida('otra'), clave_cron_valida('');
+
+\echo '--- fase 4: noticia por CNAE de la ficha: cliente 1 (CNAE 8230) la ve, cliente 2 no (1 y 0)'
+update clientes set cnae = '8230' where id = :'c1';
+insert into noticias (titulo,resumen,categoria,estado,cnaes) values ('Solo eventos','r','fiscal','publicada','{8230}');
+set role authenticated;
+set request.jwt.claims = '{}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select count(*) from noticias where titulo = 'Solo eventos';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select count(*) from noticias where titulo = 'Solo eventos';
+reset role;

@@ -60,8 +60,7 @@
     <nav id="menu">
       <button data-vista="inicio" class="activo">Inicio</button>
       <button data-vista="numeros">Mis números</button>
-      <button data-vista="propuestas">Propuestas</button>
-      <button data-vista="novedades">Novedades</button>
+      <button data-vista="fiscalidad">Fiscalidad</button>
       <button data-vista="documentos">Documentos</button>
       <button data-vista="asistente">Asistente</button>
       <button data-vista="cuenta">Mi cuenta</button>
@@ -91,16 +90,15 @@
       </div>
     </section>
 
-    <!-- Propuestas -->
-    <section id="vista-propuestas" class="oculto">
-      <div class="tarjeta"><h2>Propuestas de tu asesora</h2>
-        <p class="campo ayuda">Ideas revisadas por tu asesora para ahorrar impuestos o aprovechar ayudas. Antes de hacer nada, coméntalo con ella.</p>
+    <!-- Fiscalidad: estrategia fiscal y noticias que le afectan -->
+    <section id="vista-fiscalidad" class="oculto">
+      <div class="tarjeta"><h2>Tu estrategia fiscal</h2>
+        <p class="campo ayuda">Ideas revisadas por tu asesora para ahorrar impuestos o aprovechar ayudas en tu caso concreto. Antes de hacer nada, coméntalo con ella.</p>
         <div id="l-propuestas"></div></div>
-    </section>
-
-    <!-- Novedades -->
-    <section id="vista-novedades" class="oculto">
-      <div class="tarjeta"><h2>Novedades que te afectan</h2><div id="l-novedades"></div></div>
+      <div class="tarjeta"><h2>Noticias que te afectan</h2>
+        <p class="campo ayuda">Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad.</p>
+        <div class="sugerencias" id="filtro-noticias"></div>
+        <div id="l-novedades"></div></div>
     </section>
 
     <!-- Documentos -->

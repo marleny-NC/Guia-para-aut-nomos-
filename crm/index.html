@@ -99,6 +99,7 @@
           <button data-p="tareas">Tareas</button>
           <button data-p="certificados">Certificado digital</button>
           <button data-p="notas">Notas privadas</button>
+          <button data-p="fiscalidad">Fiscalidad</button>
           <button data-p="portal">Portal</button>
         </div>
 
@@ -207,6 +208,31 @@
             <button class="btn btn-oro" type="submit">Guardar nota</button>
           </form>
         </div>
+        <div id="p-fiscalidad" class="pestana oculto">
+          <h3 class="sub">Estrategia fiscal de este cliente</h3>
+          <p class="campo ayuda">Propuestas para ahorrar impuestos o aprovechar ayudas. Nacen en <strong>borrador</strong> y el cliente solo ve las que apruebes, en el apartado «Fiscalidad» de su portal.</p>
+          <ul class="lista-simple" id="l-propuestas-cli"></ul>
+          <details id="d-propuesta" class="nueva">
+            <summary class="btn">+ Nueva propuesta</summary>
+            <form id="f-propuesta" class="rejilla" style="margin-top:12px">
+              <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required maxlength="160"></div>
+              <div class="campo" style="grid-column:1/-1"><label>Explicación para el cliente *</label><textarea name="texto_cliente" rows="3" required placeholder="En lenguaje sencillo: qué puede hacer y qué gana."></textarea></div>
+              <div class="campo" style="grid-column:1/-1"><label>Por qué le aplica (interno) *</label><textarea name="motivo" rows="2" required placeholder="Forma jurídica, comunidad, actividad, cifras…"></textarea></div>
+              <div class="campo"><label>Ahorro estimado (€)</label><input name="ahorro_estimado" type="number" step="0.01" min="0"></div>
+              <div class="campo"><label>Plazo</label><input name="plazo" type="date"></div>
+              <div class="campo"><label>Confianza</label><select name="nivel_confianza"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja">Baja</option></select></div>
+              <div class="campo" style="grid-column:1/-1"><label>Requisitos</label><input name="requisitos"></div>
+              <div class="campo"><label>Enlace a la fuente oficial *</label><input name="fuente_url" type="url" required placeholder="https://www.boe.es/…"></div>
+              <div class="campo"><label>Fecha de la fuente *</label><input name="fuente_fecha" type="date" required></div>
+              <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar como borrador</button></div>
+            </form>
+          </details>
+
+          <h3 class="sub">Noticias que le afectan</h3>
+          <p class="campo ayuda">Las de tu bandeja de Noticias dirigidas a su forma jurídica, su comunidad y su actividad (CNAE). Las publicadas ya las ve en su portal.</p>
+          <ul class="lista-simple" id="l-noticias-cli"></ul>
+        </div>
+
         <div id="p-portal" class="pestana oculto">
           <h3 class="sub">Acceso al portal</h3>
           <p class="campo ayuda">El cliente entra en <strong>/portal/</strong> con su email y una contraseña que elige él al abrir el enlace. Solo verá lo que tú hayas aprobado.</p>

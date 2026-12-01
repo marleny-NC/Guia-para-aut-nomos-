@@ -120,3 +120,15 @@ test('el CRM y el servidor saludan igual', () => {
     assert.equal(Saludo.nombreSaludo(c), fel.nombreSaludo(c));
   }
 });
+
+test('asistente: topes de preguntas para que la factura no se dispare', () => {
+  const t = asis.topes(() => undefined);
+  assert.deepEqual(t, { dia: 5, mes: 30, total: 500 });
+  assert.deepEqual(asis.topes((k) => ({ ASISTENTE_LIMITE_DIARIO: '3', ASISTENTE_LIMITE_MENSUAL: 'x' })[k]), { dia: 3, mes: 30, total: 500 });
+  assert.deepEqual(asis.comprobarTopes({ dia: 0, mes: 0, total: 0 }, t), { restantes: 4 });
+  assert.deepEqual(asis.comprobarTopes({ dia: 2, mes: 28, total: 10 }, t), { restantes: 1 });   // manda el tope mensual
+  assert.match(asis.comprobarTopes({ dia: 5, mes: 5, total: 5 }, t).error, /5 preguntas de hoy/);
+  assert.match(asis.comprobarTopes({ dia: 0, mes: 30, total: 30 }, t).error, /30 preguntas de este mes/);
+  assert.match(asis.comprobarTopes({ dia: 0, mes: 0, total: 500 }, t).error, /máximo de preguntas de este mes/);
+  assert.equal(asis.MODELO, 'claude-haiku-5-5');
+});

@@ -25,7 +25,7 @@ const CORS = {
 const json = (cuerpo, estado = 200) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
 
-export const MODELO = 'claude-opus-5-5';
+export const MODELO = 'claude-haiku-5-5';   // el más económico: céntimos al mes
 export const AVISO_ORIENTATIVO = 'Estrategia orientativa. Se recomienda, antes de implementarla, tener una reunión con la asesora Marleny Gómez.';
 export const FORMAS = ['autonomo', 'sl', 'slu', 'cooperativa', 'comerciante', 'cb', 'otra'];
 export const CCAA = ['Andalucía', 'Aragón', 'Canarias', 'Cantabria', 'Castilla y León', 'Castilla-La Mancha', 'Cataluña', 'Ceuta',
@@ -310,13 +310,11 @@ async function leerFuente(f, hoy) {
 }
 
 async function clasificar(ia, lote) {
-  const r = await ia.beta.messages.create({
+  const r = await ia.messages.create({
     model: MODELO,
     max_tokens: 16000,
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA } },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system: [{ type: 'text', text: INSTRUCCIONES, cache_control: { type: 'ephemeral' } }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA } },
+    system: INSTRUCCIONES,
     messages: [{ role: 'user', content: prepararLote(lote) }]
   });
   if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens') throw new Error(`La IA no terminó (${r.stop_reason})`);

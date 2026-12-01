@@ -64,7 +64,7 @@ Las novedades de estas dos fuentes las puedes añadir a mano en la bandeja de No
 ## Cuánto cuesta
 
 - **Sin IA (por defecto): nada.** Leer el BOE y Hacienda es gratis, y el motor corre dentro del plan de Supabase.
-- **Con IA (opcional):** Anthropic cobra por uso. En cada vuelta solo se envían los títulos de las publicaciones nuevas, y lo normal serían unos pocos euros al mes. Puedes poner un límite de gasto en su consola. Si no activas la casilla ni guardas la clave, no se paga nada.
+- **Con IA (opcional):** el motor usa el modelo más económico, Claude Haiku 5.5, y solo envía una vez al día los títulos de las publicaciones nuevas. Calculo que costará unos céntimos al mes; es una estimación y el gasto real se ve en la consola de Anthropic, donde también puedes poner un límite de gasto. Si no activas la casilla ni guardas la clave, no se paga nada.
 
 ## RGPD
 

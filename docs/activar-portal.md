@@ -42,11 +42,21 @@ Con `alta-cliente` publicada ya puedes dar acceso: en el CRM, abre la ficha del 
 ## 5. Asistente de IA (10 minutos)
 
 1. Entra en https://console.anthropic.com, crea la cuenta del despacho y añade un método de pago.
-2. En **Limits**, pon un límite de gasto mensual (por ejemplo 20 €). Cada pregunta cuesta normalmente unos céntimos.
+2. En **Limits**, pon un límite de gasto mensual bajo (por ejemplo 5 €). Con el modelo más económico (Claude Haiku 5.5), cada pregunta cuesta en torno a una décima de céntimo.
 3. En **API Keys** → Create Key. Copia la clave (empieza por `sk-ant-`).
 4. Supabase → **Edge Functions → Secrets** → Add new secret: nombre `ANTHROPIC_API_KEY`, valor la clave. **No la pegues en el chat ni en la web.**
 
-Cada cliente puede hacer 20 preguntas al día. Para cambiarlo, añade el secreto `ASISTENTE_LIMITE_DIARIO`. Todas las preguntas y respuestas se ven en la pestaña Portal de cada cliente.
+**Topes para que la factura no se dispare.** Por defecto, el asistente tiene tres límites:
+
+- 5 preguntas por cliente al día.
+- 30 preguntas por cliente al mes.
+- 500 preguntas al mes entre todos los clientes.
+
+Al llegar a un tope, el asistente avisa al cliente y deja de responder hasta el día siguiente o hasta el día 1. Con estos topes, el peor mes posible cuesta menos de 1 €. Es una estimación: el gasto real lo ves en la consola de Anthropic.
+
+Si quieres cambiar los topes, añade en Secrets `ASISTENTE_LIMITE_DIARIO`, `ASISTENTE_LIMITE_MENSUAL` o `ASISTENTE_LIMITE_TOTAL` con el número que prefieras.
+
+Todas las preguntas y respuestas se ven en la pestaña Portal de cada cliente. Si no guardas la clave, el asistente queda desactivado y no cuesta nada.
 
 **RGPD.** La IA solo recibe las cifras ya aprobadas y los datos generales del cliente (forma jurídica, municipio, actividad). No recibe su NIF, su dirección, su teléfono ni tus notas privadas. Anthropic actúa como encargado del tratamiento. Añádelo a tu registro de actividades y a tu política de privacidad, indicando que hay una transferencia internacional a EE. UU. Antes, revisa en su web el acuerdo de tratamiento de datos (DPA) vigente. Por defecto, Anthropic no usa los datos que llegan por la API para entrenar sus modelos. Compruébalo en sus condiciones actuales.
 

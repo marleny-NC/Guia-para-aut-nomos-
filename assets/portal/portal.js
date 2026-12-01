@@ -453,7 +453,7 @@
     const espera = burbuja('asistente', 'Pensando con tus números… (puede tardar hasta un minuto)', 'pensando');
     $('#f-chat button').disabled = true;
     try {
-      const { data, error } = await sb.functions.invoke('asistente', { body: { pregunta, historial: historial.slice(-10) } });
+      const { data, error } = await sb.functions.invoke('asistente', { body: { pregunta, historial: historial.slice(-4) } });
       let respuesta = data && data.respuesta;
       if (error) {
         let msg = 'El asistente no está disponible ahora mismo. Inténtalo más tarde.';

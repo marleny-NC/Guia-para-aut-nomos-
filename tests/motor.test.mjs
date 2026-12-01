@@ -33,7 +33,7 @@ test('motor: lee el sumario del BOE en XML', () => {
     <departamento codigo="1" nombre="MINISTERIO DE HACIENDA"><epigrafe nombre="Impuestos"><item><identificador>BOE-A-2026-0001</identificador>
     <titulo>Orden del modelo 303 &amp; IVA</titulo><url_html>https://www.boe.es/a</url_html></item></epigrafe></departamento></seccion></diario></sumario></data></response>`;
   assert.deepEqual(m.itemsBoeXml(xml, '2026-12-01'), [{ identificador: 'BOE-A-2026-0001', titulo: 'Orden del modelo 303 & IVA',
-    url: 'https://www.boe.es/a', fecha: '2026-12-01', texto: '', departamento: 'MINISTERIO DE HACIENDA', seccion: '1' }]);
+    url: 'https://www.boe.es/a', fecha: '2026-12-01', texto: 'Departamento: MINISTERIO DE HACIENDA', departamento: 'MINISTERIO DE HACIENDA', seccion: '1' }]);
 });
 
 test('motor: el primer filtro deja pasar lo fiscal y las ayudas a pymes, y quita el ruido', () => {
@@ -97,4 +97,20 @@ test('motor: el esquema de la IA y el lote están completos', () => {
   const lote = m.prepararLote([{ fuente_id: 'boe', fecha_publicacion: '2026-12-01', titulo: 'T', texto: null }]);
   assert.match(lote, /<publicacion indice="0">/);
   assert.match(m.AVISO_ORIENTATIVO, /Marleny Gómez/);
+});
+
+test('motor sin IA: título legible, categoría y perfil solo cuando no hay duda', () => {
+  const boe = m.clasificarSinIA({ fuente_id: 'boe', titulo: 'Orden HAC/1/2026, de 3 de enero, por la que se aprueba el modelo 202 de pagos fraccionados del Impuesto sobre Sociedades.', texto: 'Departamento: MINISTERIO DE HACIENDA' });
+  assert.equal(boe.titulo, 'Se aprueba el modelo 202 de pagos fraccionados del Impuesto sobre Sociedades');
+  assert.equal(boe.resumen, 'Orden HAC/1/2026, de 3 de enero. Publicado en el BOE (Ministerio de Hacienda). Pulsa en «Fuente oficial» para leer el texto completo.');
+  assert.deepEqual(boe.formas_juridicas, ['sl', 'slu', 'cooperativa']);
+  assert.equal(boe.comunidades, null);
+  assert.equal(boe.estrategia, null);                     // sin IA no se crean estrategias
+  const ayuda = m.clasificarSinIA({ fuente_id: 'boe', titulo: 'Orden por la que se convocan ayudas a la digitalización de pymes', texto: '' });
+  assert.equal(ayuda.categoria, 'ayudas');
+  assert.equal(ayuda.formas_juridicas, null);
+  const aeat = m.clasificarSinIA({ fuente_id: 'aeat', titulo: 'Campaña de Renta: novedades para autónomos', texto: 'Resumen de la sede.' });
+  assert.equal(aeat.resumen, 'Resumen de la sede.');
+  assert.deepEqual(aeat.formas_juridicas, ['autonomo', 'comerciante', 'cb']);
+  assert.deepEqual(m.clasificarSinIA({ fuente_id: 'boe', titulo: 'Ley Foral de Navarra del Impuesto sobre la Renta', texto: '' }).comunidades, ['Comunidad Foral de Navarra']);
 });

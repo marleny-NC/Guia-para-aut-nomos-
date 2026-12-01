@@ -2,17 +2,18 @@
  * Función «motor-noticias» (Supabase Edge Functions) · Negocios con Claridad
  * ------------------------------------------------------------------------
  * Lee cada día las fuentes oficiales (BOE y Agencia Tributaria), se queda con lo
- * que puede afectar a autónomos y empresas, lo resume con IA en lenguaje sencillo
- * y lo publica en el portal de los clientes a los que afecta (forma jurídica,
- * comunidad y CNAE). Si es una oportunidad (deducción, ayuda, bonificación...),
- * crea además una ESTRATEGIA ORIENTATIVA para cada cliente afectado.
+ * que puede afectar a autónomos y empresas y lo publica en el portal de los
+ * clientes a los que afecta (forma jurídica, comunidad y CNAE). Con la IA activada,
+ * además lo resume en lenguaje sencillo y, si es una oportunidad, crea una
+ * ESTRATEGIA ORIENTATIVA para cada cliente afectado.
  *
  *  - modo "programado": la llama la base de datos (db/fase6-programar-noticias.sql)
  *    con la clave secreta clave_cron.
  *  - modo "manual": la asesora pulsa «Buscar novedades ahora» en el CRM.
  *
- * Secretos: ANTHROPIC_API_KEY (el mismo del asistente). Sin él, el motor recoge
- * las novedades pero no las resume ni las publica.
+ * Modo gratuito (por defecto): clasifica por reglas, sin IA y sin coste. No crea
+ * estrategias. Modo con IA (opcional, se activa en el CRM y necesita ANTHROPIC_API_KEY):
+ * resúmenes en lenguaje sencillo y estrategias orientativas; tiene un coste por uso.
  * Al publicarla, desactiva «Verify JWT» (la protege la clave o la sesión de la asesora).
  */
 
@@ -107,7 +108,7 @@ export function itemsBoeJson(datos, fecha) {
           res.push({
             identificador: it.identificador, titulo: limpiarTexto(textoDe(it.titulo)),
             url: textoDe(it.url_html) || `https://www.boe.es/diario_boe/txt.php?id=${it.identificador}`,
-            fecha, texto: '', departamento: limpiarTexto(dep.nombre || ''), seccion: String(sec.codigo || '')
+            fecha, texto: dep.nombre ? 'Departamento: ' + limpiarTexto(dep.nombre) : '', departamento: limpiarTexto(dep.nombre || ''), seccion: String(sec.codigo || '')
           });
         }
       }
@@ -125,7 +126,7 @@ export function itemsBoeXml(xml, fecha) {
         const id = etiqueta(it, 'identificador');
         if (!id) continue;
         res.push({ identificador: id, titulo: etiqueta(it, 'titulo'), url: etiqueta(it, 'url_html') || `https://www.boe.es/diario_boe/txt.php?id=${id}`,
-          fecha, texto: '', departamento: atributo(cabDep, 'nombre'), seccion: atributo(cabSec, 'codigo') });
+          fecha, texto: atributo(cabDep, 'nombre') ? 'Departamento: ' + atributo(cabDep, 'nombre') : '', departamento: atributo(cabDep, 'nombre'), seccion: atributo(cabSec, 'codigo') });
       }
     }
   }
@@ -236,6 +237,39 @@ export function normalizar(r) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Modo gratuito (sin IA): clasificación por reglas
+// ---------------------------------------------------------------------------
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const PEQUENAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'para', 'a', 'el']);
+const nombrePropio = (t) => t.toLowerCase().split(' ').map((w, i) => (i && PEQUENAS.has(w) ? w : capital(w))).join(' ');
+/**
+ * Convierte una publicación en noticia sin usar IA. Es más prudente: no crea
+ * estrategias y solo restringe por perfil cuando el título no deja dudas.
+ */
+export function clasificarSinIA(nov) {
+  const t = `${nov.titulo} ${nov.texto || ''}`;
+  const categoria = /ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) ? 'ayudas'
+    : /seguridad social|cotizaci|salario m[ií]nimo|contrataci[oó]n|despido|jornada|laboral/i.test(t) ? 'laboral'
+      : /contabilid|auditor|cuentas anuales|registro mercantil/i.test(t) ? 'contable'
+        : /financiaci|\bICO\b|morosidad|pr[eé]stamo|aval/i.test(t) ? 'financiera' : 'fiscal';
+  const sociedades = /impuesto sobre sociedades/i.test(t);
+  const personas = /renta de las personas f[ií]sicas|IRPF|aut[oó]nom|RETA|tarifa plana|estimaci[oó]n objetiva|m[oó]dulos/i.test(t);
+  const formas = sociedades && !personas ? ['sl', 'slu', 'cooperativa'] : personas && !sociedades ? ['autonomo', 'comerciante', 'cb'] : null;
+  const comunidades = [];
+  if (/navarra/i.test(t)) comunidades.push('Comunidad Foral de Navarra');
+  if (/pa[ií]s vasco|bizkaia|gipuzkoa|[aá]lava|araba|euskadi/i.test(t)) comunidades.push('País Vasco');
+  if (/canarias|IGIC/.test(t)) comunidades.push('Canarias');
+  // Título: «Orden HAC/1/2026, de 3 de enero, por la que se aprueba…» → «Se aprueba…»
+  const m = String(nov.titulo).match(/^(.{4,120}?),\s+por (?:la|el) que\s+(.+)$/i);
+  const titulo = m ? capital(m[2].replace(/\.$/, '')) : String(nov.titulo).replace(/\.$/, '');
+  const dep = (String(nov.texto || '').match(/^Departamento: (.+)$/) || [])[1];
+  const resumen = nov.fuente_id === 'boe'
+    ? `${m ? m[1] + '. ' : ''}Publicado en el BOE${dep ? ' (' + nombrePropio(dep) + ')' : ''}. Pulsa en «Fuente oficial» para leer el texto completo.`
+    : (nov.texto && !/^Departamento:/.test(nov.texto) ? nov.texto : 'Novedad publicada por la Agencia Tributaria. Pulsa en «Fuente oficial» para leerla completa.');
+  return normalizar({ relevante: true, titulo, resumen, categoria, formas_juridicas: formas || [], comunidades, cnaes: [], oportunidad: false, estrategia: null });
+}
+
 /** ¿Afecta esta noticia a este cliente? Misma regla que la base de datos. */
 export function afectaA(n, cliente, cnaesCliente) {
   return (!n.formas_juridicas || n.formas_juridicas.includes(cliente.forma_juridica))
@@ -275,7 +309,7 @@ async function leerFuente(f, hoy) {
   throw new Error(`Tipo de fuente desconocido: ${f.tipo}`);
 }
 
-async function clasificar(ia, Anthropic, lote) {
+async function clasificar(ia, lote) {
   const r = await ia.beta.messages.create({
     model: MODELO,
     max_tokens: 16000,
@@ -338,63 +372,64 @@ async function manejar(req) {
     }
   }
 
-  // ---- 2. Resumir y clasificar con IA lo pendiente ----
-  if (Deno.env.get('ANTHROPIC_API_KEY')) {
-    const { data: pendientes } = await admin.from('novedades').select('*').eq('procesada', false)
-      .order('detectada_en').limit(ajustes.max_por_ejecucion);
-    const [{ data: clientes }, { data: actividades }] = await Promise.all([
-      admin.from('clientes').select('id, forma_juridica, comunidad_autonoma, cnae').eq('estado', 'activo'),
-      admin.from('actividades').select('cliente_id, cnae').is('fecha_baja', null)
-    ]);
-    const cnaesDe = new Map();
-    for (const c of clientes || []) cnaesDe.set(c.id, [c.cnae].filter(Boolean));
-    for (const a of actividades || []) if (a.cnae && cnaesDe.has(a.cliente_id)) cnaesDe.get(a.cliente_id).push(a.cnae);
+  // ---- 2. Clasificar lo pendiente (con IA solo si está activada en el CRM) ----
+  const conIA = Boolean(ajustes.usar_ia && Deno.env.get('ANTHROPIC_API_KEY'));
+  if (ajustes.usar_ia && !conIA) errores.push({ fuente: 'ia', error: 'La IA está activada en el CRM pero falta ANTHROPIC_API_KEY: se usa el modo gratuito.' });
+  const { data: pendientes } = await admin.from('novedades').select('*').eq('procesada', false)
+    .order('detectada_en').limit(conIA ? ajustes.max_por_ejecucion : 500);
+  const [{ data: clientes }, { data: actividades }] = await Promise.all([
+    admin.from('clientes').select('id, forma_juridica, comunidad_autonoma, cnae').eq('estado', 'activo'),
+    admin.from('actividades').select('cliente_id, cnae').is('fecha_baja', null)
+  ]);
+  const cnaesDe = new Map();
+  for (const c of clientes || []) cnaesDe.set(c.id, [c.cnae].filter(Boolean));
+  for (const a of actividades || []) if (a.cnae && cnaesDe.has(a.cliente_id)) cnaesDe.get(a.cliente_id).push(a.cnae);
+  const ahora = new Date().toISOString();
 
+  async function guardar(nov, n) {
+    await admin.from('novedades').update({ procesada: true, relevante: Boolean(n), resumen: n ? n.resumen : null,
+      criterios: n ? { formas_juridicas: n.formas_juridicas, comunidades: n.comunidades, cnaes: n.cnaes, con_ia: conIA } : null }).eq('id', nov.id);
+    resumen.revisadas++;
+    if (!n) return;
+    const publicar = ajustes.publicar_noticias;
+    const { error: en } = await admin.from('noticias').upsert({
+      titulo: n.titulo, resumen: n.resumen, categoria: n.categoria, fuente_id: nov.fuente_id, fuente_url: nov.url,
+      fuente_fecha: nov.fecha_publicacion, novedad_id: nov.id, formas_juridicas: n.formas_juridicas, comunidades: n.comunidades,
+      cnaes: n.cnaes, origen: 'motor', estado: publicar ? 'publicada' : 'borrador', publicada_en: publicar ? ahora : null
+    }, { onConflict: 'novedad_id', ignoreDuplicates: true });
+    if (en) { errores.push({ fuente: 'noticias', error: en.message }); return; }
+    resumen.noticias++;
+    if (!n.estrategia || !ajustes.crear_propuestas) return;
+    const pub = ajustes.publicar_propuestas;
+    const filas = (clientes || []).filter((c) => afectaA(n, c, cnaesDe.get(c.id) || [])).map((c) => ({
+      cliente_id: c.id, novedad_id: nov.id, titulo: n.estrategia.titulo, motivo: motivoPara(n, c),
+      texto_cliente: n.estrategia.texto_cliente, requisitos: n.estrategia.requisitos, plazo: n.estrategia.plazo,
+      fuente_url: nov.url, fuente_fecha: nov.fecha_publicacion, nivel_confianza: n.estrategia.nivel_confianza,
+      origen: 'motor', orientativa: true, estado: pub ? 'aprobada' : 'borrador', aprobada_en: pub ? ahora : null
+    }));
+    if (!filas.length) return;
+    const { data: insP, error: ep } = await admin.from('propuestas')
+      .upsert(filas, { onConflict: 'novedad_id,cliente_id', ignoreDuplicates: true }).select('id');
+    if (ep) errores.push({ fuente: 'propuestas', error: ep.message });
+    else resumen.propuestas += (insP || []).length;
+  }
+
+  if (!conIA) {
+    for (const nov of pendientes || []) await guardar(nov, clasificarSinIA(nov));
+  } else {
     const { default: Anthropic } = await import('npm:@anthropic-ai/sdk@1.16.0');
     const ia = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
     const lotes = [];
     for (let i = 0; i < (pendientes || []).length; i += 15) lotes.push(pendientes.slice(i, i + 15));
-    const ahora = new Date().toISOString();
-
     await Promise.all(lotes.map(async (lote) => {
       let resultados;
-      try { resultados = await clasificar(ia, Anthropic, lote); } catch (e) {
+      try { resultados = await clasificar(ia, lote); } catch (e) {
         const msg = e instanceof Anthropic.RateLimitError ? 'IA saturada, se reintenta en la próxima vuelta' : String(e.message || e).slice(0, 300);
         errores.push({ fuente: 'ia', error: msg });
         return;                                                // quedan pendientes para la próxima vuelta
       }
-      for (const [i, nov] of lote.entries()) {
-        const n = normalizar(resultados.find((r) => r.indice === i));
-        await admin.from('novedades').update({ procesada: true, relevante: Boolean(n), resumen: n ? n.resumen : null,
-          criterios: n ? { formas_juridicas: n.formas_juridicas, comunidades: n.comunidades, cnaes: n.cnaes } : null }).eq('id', nov.id);
-        resumen.revisadas++;
-        if (!n) continue;
-        const publicar = ajustes.publicar_noticias;
-        const { error: en } = await admin.from('noticias').upsert({
-          titulo: n.titulo, resumen: n.resumen, categoria: n.categoria, fuente_id: nov.fuente_id, fuente_url: nov.url,
-          fuente_fecha: nov.fecha_publicacion, novedad_id: nov.id, formas_juridicas: n.formas_juridicas, comunidades: n.comunidades,
-          cnaes: n.cnaes, origen: 'motor', estado: publicar ? 'publicada' : 'borrador', publicada_en: publicar ? ahora : null
-        }, { onConflict: 'novedad_id', ignoreDuplicates: true });
-        if (en) { errores.push({ fuente: 'noticias', error: en.message }); continue; }
-        resumen.noticias++;
-
-        if (!n.estrategia || !ajustes.crear_propuestas) continue;
-        const pub = ajustes.publicar_propuestas;
-        const filas = (clientes || []).filter((c) => afectaA(n, c, cnaesDe.get(c.id) || [])).map((c) => ({
-          cliente_id: c.id, novedad_id: nov.id, titulo: n.estrategia.titulo, motivo: motivoPara(n, c),
-          texto_cliente: n.estrategia.texto_cliente, requisitos: n.estrategia.requisitos, plazo: n.estrategia.plazo,
-          fuente_url: nov.url, fuente_fecha: nov.fecha_publicacion, nivel_confianza: n.estrategia.nivel_confianza,
-          origen: 'motor', orientativa: true, estado: pub ? 'aprobada' : 'borrador', aprobada_en: pub ? ahora : null
-        }));
-        if (!filas.length) continue;
-        const { data: insP, error: ep } = await admin.from('propuestas')
-          .upsert(filas, { onConflict: 'novedad_id,cliente_id', ignoreDuplicates: true }).select('id');
-        if (ep) errores.push({ fuente: 'propuestas', error: ep.message });
-        else resumen.propuestas += (insP || []).length;
-      }
+      for (const [i, nov] of lote.entries()) await guardar(nov, normalizar(resultados.find((r) => r.indice === i)));
     }));
-  } else {
-    errores.push({ fuente: 'ia', error: 'Falta ANTHROPIC_API_KEY: las novedades se guardan pero no se resumen ni se publican.' });
   }
 
   if (ejec) await admin.from('ejecuciones_motor').update({ finalizada_en: new Date().toISOString(), fuentes_leidas: leidas,

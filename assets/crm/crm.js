@@ -697,7 +697,7 @@
     }
     if ($('#f-motor').classList.contains('oculto')) { $('#f-motor').classList.remove('oculto'); aviso('#motor-msg', '', ''); }
     const f = $('#f-motor').elements;
-    ['publicar_noticias', 'crear_propuestas', 'publicar_propuestas'].forEach((k) => { f[k].checked = aj.data[k]; });
+    ['publicar_noticias', 'usar_ia', 'crear_propuestas', 'publicar_propuestas'].forEach((k) => { f[k].checked = Boolean(aj.data[k]); });
     $('#b-aprobar-todas').textContent = `Aprobar todas las estrategias pendientes (${pend.count || 0})`;
     $('#b-aprobar-todas').disabled = !pend.count;
     $('#l-fuentes').innerHTML = (fu.data || []).map((x) => `<li><div><strong>${esc(x.nombre)}</strong>
@@ -712,7 +712,9 @@
     const cambio = { [ev.target.name]: ev.target.checked, actualizado_en: new Date().toISOString() };
     const { error } = await sb.from('ajustes_motor').update(cambio).eq('id', 1);
     if (error) { ev.target.checked = !ev.target.checked; return aviso('#motor-msg', 'ko', errorTexto(error)); }
-    aviso('#motor-msg', 'ok', 'Guardado. Se aplica a partir de la próxima búsqueda.');
+    aviso('#motor-msg', 'ok', ev.target.name === 'usar_ia' && ev.target.checked
+      ? 'IA activada: cada búsqueda tendrá un pequeño coste en tu cuenta de Anthropic (necesita la clave ANTHROPIC_API_KEY en Supabase).'
+      : 'Guardado. Se aplica a partir de la próxima búsqueda.');
   });
 
   $('#b-motor-ahora').addEventListener('click', async (ev) => {

@@ -142,8 +142,8 @@ select count(*) from noticias where titulo = 'Solo eventos';
 reset role;
 
 -- ============================ Fase 6 ============================
-\echo '--- fase 6: ajustes por defecto: todo automático (t t t)'
-select publicar_noticias, crear_propuestas, publicar_propuestas from ajustes_motor;
+\echo '--- fase 6: ajustes por defecto: sin IA (gratis) y todo automático (f t t t)'
+select usar_ia, publicar_noticias, crear_propuestas, publicar_propuestas from ajustes_motor;
 \echo '--- fase 6: fuentes boe y aeat con su tipo'
 select id, tipo, activa from fuentes order by id;
 insert into novedades (fuente_id, identificador_oficial, titulo, fecha_publicacion, url) values ('boe','BOE-A-2026-9999','Ejemplo','2026-12-01','https://www.boe.es/x') returning id as nov \gset

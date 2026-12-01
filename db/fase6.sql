@@ -6,9 +6,9 @@
 -- Qué hace el motor (función «motor-noticias»), cada mañana y a mediodía:
 --   1. Lee el BOE y las novedades de la Agencia Tributaria.
 --   2. Se queda con lo que puede afectar a autónomos y empresas.
---   3. La IA lo resume en lenguaje sencillo y dice a quién afecta.
---   4. Publica la noticia a los clientes de ese perfil y, si es una oportunidad
---      (deducción, ayuda, bonificación...), les crea una estrategia ORIENTATIVA.
+--   3. Lo publica a los clientes de ese perfil. Modo gratuito por defecto (reglas,
+--      sin coste). Con la IA activada (opcional, de pago por uso) además lo resume y,
+--      si es una oportunidad, crea una estrategia ORIENTATIVA.
 -- Decisión de la asesora (2026-12-01): todo automático, con aviso de que antes de
 -- aplicar una estrategia hay que hablarlo con ella. Puede volver al modo con
 -- aprobación desde el CRM (Noticias → Motor automático).
@@ -50,6 +50,7 @@ create unique index if not exists noticias_novedad on noticias (novedad_id);
 -- 4) Ajustes del motor (una sola fila)
 create table if not exists ajustes_motor (
   id                    integer primary key default 1 check (id = 1),
+  usar_ia               boolean not null default false,  -- false = modo gratuito por reglas (sin coste, sin estrategias)
   publicar_noticias     boolean not null default true,   -- false = las noticias llegan como borrador
   publicar_propuestas   boolean not null default true,   -- false = las estrategias llegan como borrador
   crear_propuestas      boolean not null default true,   -- false = solo noticias

@@ -1,15 +1,10 @@
 # Activar la Fase 6: noticias y estrategias automáticas
 
-El motor es un pequeño programa que se ejecuta solo dos veces al día, a las 8:30 y a las 14:30 (una hora más tarde en verano). Hace cuatro cosas:
+El motor es un pequeño programa que se ejecuta solo dos veces al día, a las 8:30 y a las 14:30 (una hora más tarde en verano). Lee las publicaciones oficiales nuevas, se queda con las que afectan a autónomos y empresas y las publica en el portal de cada cliente al que afectan, según su forma jurídica, su comunidad y su CNAE.
 
-1. Lee las publicaciones oficiales nuevas.
-2. Se queda con las que afectan a autónomos y empresas.
-3. La IA las resume en lenguaje sencillo.
-4. Las publica en el portal de cada cliente al que afectan, según su forma jurídica, su comunidad y su CNAE.
+**Funciona gratis por defecto.** Sin IA, el motor clasifica las publicaciones por palabras clave. El cliente ve el título oficial, simplificado, y el enlace a la fuente. No hay ningún coste: todo corre dentro del plan de Supabase que ya tienes.
 
-Si una publicación es una oportunidad para el cliente (una deducción, una ayuda, una bonificación…), el motor también le crea una **estrategia orientativa** con este aviso: *«Estrategia orientativa. Se recomienda, antes de implementarla, tener una reunión con la asesora Marleny Gómez.»*
-
-Necesitas tener hecha la Fase 4, en concreto el paso 5 de `activar-portal.md` (la clave de Anthropic guardada en Supabase).
+**La IA es opcional y de pago por uso.** Si algún día quieres más, puedes activarla con una casilla en el CRM. La IA reescribe cada noticia en lenguaje sencillo, afina a quién afecta y, cuando hay una oportunidad (deducción, ayuda, bonificación…), crea una **estrategia orientativa** con el aviso: *«Estrategia orientativa. Se recomienda, antes de implementarla, tener una reunión con la asesora Marleny Gómez.»*
 
 ## 1. Base de datos (2 minutos)
 
@@ -25,7 +20,7 @@ Ve a Supabase → **Edge Functions → Deploy a new function → Via Editor**.
 - **Código:** pega entero el archivo `supabase/functions/motor-noticias/index.ts`. También lo tienes en `crm/funciones/motor-noticias/` de los archivos del proyecto.
 - **«Verify JWT»:** desactívalo. A la función la protege su propia clave.
 
-No necesitas ninguna clave nueva: usa la misma `ANTHROPIC_API_KEY` que el asistente.
+En el modo gratuito no necesitas ninguna clave.
 
 ## 3. Subir la web (2 minutos)
 
@@ -46,7 +41,8 @@ Ve al SQL Editor y ejecuta `db/fase6-programar-noticias.sql`. A partir de ese mo
 Todo se controla desde CRM → **Noticias → Motor automático**:
 
 - **Publicar las noticias sin esperar mi aprobación.** Si lo desmarcas, las noticias llegan como borrador a la bandeja.
-- **Crear estrategias para los clientes a los que afecta.** Si lo desmarcas, el motor solo crea noticias.
+- **Usar IA para resumir y crear estrategias.** Viene desmarcada, así que el motor no tiene coste. Si la marcas, necesitas guardar la clave `ANTHROPIC_API_KEY` en Supabase (paso 5 de `activar-portal.md`).
+- **Crear estrategias para los clientes a los que afecta.** Solo funciona con la IA. Si lo desmarcas, el motor solo crea noticias.
 - **Publicar las estrategias como orientativas sin esperar mi aprobación.** Si lo desmarcas, las estrategias llegan como borrador. Las apruebas de una en una o con **Aprobar todas las estrategias pendientes**.
 
 Además, en la ficha de cada cliente, pestaña **Fiscalidad**, puedes retirar cualquier estrategia o noticia. Una estrategia retirada no vuelve a crearse.
@@ -67,15 +63,16 @@ Las novedades de estas dos fuentes las puedes añadir a mano en la bandeja de No
 
 ## Cuánto cuesta
 
-En cada vuelta, el motor envía a la IA solo los títulos y resúmenes de las publicaciones nuevas, en grupos de 15. Lo normal es que salga por unos 3 a 8 € al mes, dentro del límite de gasto que pusiste en Anthropic. Si quieres gastar menos, el número máximo de publicaciones por vuelta se cambia en `ajustes_motor.max_por_ejecucion` (por defecto, 40).
+- **Sin IA (por defecto): nada.** Leer el BOE y Hacienda es gratis, y el motor corre dentro del plan de Supabase.
+- **Con IA (opcional):** Anthropic cobra por uso. En cada vuelta solo se envían los títulos de las publicaciones nuevas, y lo normal serían unos pocos euros al mes. Puedes poner un límite de gasto en su consola. Si no activas la casilla ni guardas la clave, no se paga nada.
 
 ## RGPD
 
-La IA del motor **no recibe ningún dato de tus clientes**: solo recibe textos públicos del BOE y de Hacienda. El cruce con cada cliente lo hace la base de datos.
+En el modo gratuito no interviene ningún servicio externo. Con la IA activada, la IA solo recibe textos públicos del BOE y de Hacienda, **nunca datos de tus clientes**. En los dos casos, el cruce con cada cliente lo hace la base de datos.
 
 ## Si algo falla
 
 - **«Falta ejecutar db/fase6.sql»:** haz el paso 1.
 - **«La función motor-noticias no responde»:** revisa el paso 2. Comprueba que el nombre es exacto y que «Verify JWT» está desactivado.
-- **«Falta ANTHROPIC_API_KEY»:** el motor guarda las publicaciones, pero no las resume. Haz el paso 5 de `activar-portal.md`. En la siguiente vuelta se procesan las que quedaron pendientes.
+- **«La IA está activada pero falta ANTHROPIC_API_KEY»:** el motor sigue funcionando en el modo gratuito. Guarda la clave o desmarca la casilla.
 - **Error en una fuente:** aparece en «Fuentes». Normalmente es un corte puntual de la web oficial y se arregla solo en la siguiente vuelta.

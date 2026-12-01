@@ -5,6 +5,6 @@
  * NUNCA pongas aquí la clave "service_role".
  */
 window.NCC_CONFIG = {
-  SUPABASE_URL: 'https://TU-PROYECTO.supabase.co',
+  SUPABASE_URL: 'https://akljwhvuqfnafracwkbn.supabase.co',
   SUPABASE_ANON_KEY: 'PEGA_AQUI_LA_CLAVE_ANON_PUBLIC'
 };

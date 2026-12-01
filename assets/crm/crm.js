@@ -32,7 +32,7 @@
     return m;
   }
 
-  if (!cfg.SUPABASE_URL || /TU-PROYECTO/.test(cfg.SUPABASE_URL)) {
+  if (!cfg.SUPABASE_URL || /TU-PROYECTO/.test(cfg.SUPABASE_URL) || /PEGA_AQUI/.test(cfg.SUPABASE_ANON_KEY)) {
     aviso('#acceso-msg', 'info', 'Falta conectar la base de datos: completa assets/config.js con la Project URL y la clave anon de Supabase.');
     $('#f-login button').disabled = true;
     return;

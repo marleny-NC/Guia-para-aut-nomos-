@@ -27,7 +27,7 @@ Sube a Netlify Drop el ZIP nuevo (`crm-negociosconclaridad.zip`), como en las fa
 
 Las funciones son pequeños programas que se ejecutan en Supabase, no en el navegador. Hacen lo que la web no puede hacer con seguridad: crear usuarios, hablar con la IA y enviar correos.
 
-Supabase → **Edge Functions → Deploy a new function → Via Editor**. Repite para cada una, con el nombre exacto y pegando el archivo entero:
+Supabase → **Edge Functions → Deploy a new function → Via Editor**. Repite para cada una, con el nombre exacto y pegando el archivo entero (los tienes también en la carpeta `crm/funciones/` de los archivos del proyecto):
 
 | Nombre | Archivo | «Verify JWT» |
 |---|---|---|

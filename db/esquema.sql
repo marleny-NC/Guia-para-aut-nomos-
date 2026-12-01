@@ -676,3 +676,5 @@ insert into modelos_fiscales (codigo, nombre, periodicidad, regla_plazo) values
   ('100', 'IRPF. Declaración de la renta', 'anual', 'abril-30 jun'),
   ('CCAA', 'Cuentas anuales (Registro Mercantil)', 'anual', '1 mes tras aprobación (máx. 30 jul)')
 on conflict (codigo) do nothing;
+
+-- Fase 4 (portal, asistente y felicitaciones): ejecutar después db/fase4.sql

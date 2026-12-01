@@ -45,3 +45,7 @@ Fuentes de las fórmulas: PGC (RD 1514/2007) y PGC de PYMES (RD 1515/2007) para 
 ## Pruebas técnicas
 - `node --test tests/*.test.js` → importación del Excel.
 - `tests/db/ejecutar.sh` (con PostgreSQL local) → permisos: cada cliente solo ve lo suyo, borradores invisibles, registro inmutable, doble factor obligatorio.
+
+## 6. Activar la Fase 4 (portal del cliente)
+
+Sigue `docs/activar-portal.md`: base de datos, direcciones permitidas, funciones del servidor, asistente de IA, correo con Brevo y felicitaciones.

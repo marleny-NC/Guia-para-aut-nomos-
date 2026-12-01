@@ -88,3 +88,44 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 \echo '--- fase 3: cliente 2 no ve lo del cliente 1 (0 y 0)'
 select count(*) as estados, (select count(*) from ratios) as ratios from estados_financieros;
 reset role;
+
+-- ============================ Fase 4 ============================
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+set request.jwt.claims = '{"aal":"aal2"}';
+\echo '--- fase 4: la asesora ve los accesos al portal del cliente 1 (cliente1@x)'
+select email from accesos_portal(:'c1');
+\echo '--- fase 4: cambiar el texto de una plantilla aprobada la desactiva (t y después f)'
+update plantillas_correo set activa = true, aprobada_por = '00000000-0000-0000-0000-00000000000a', aprobada_en = now() where tipo = 'cumpleanos';
+select activa from plantillas_correo;
+update plantillas_correo set cuerpo = cuerpo || ' ' where tipo = 'cumpleanos';
+select activa, aprobada_en is null as sin_aprobar from plantillas_correo;
+\set ON_ERROR_STOP 0
+\echo '--- fase 4: no se puede activar sin aprobación (debe fallar)'
+update plantillas_correo set activa = true where tipo = 'cumpleanos';
+\set ON_ERROR_STOP 1
+reset role;
+insert into consultas_asistente (cliente_id, usuario_id, pregunta, respuesta) values
+  (:'c1', '00000000-0000-0000-0000-00000000000b', '¿Cómo voy?', 'Bien'),
+  (:'c2', '00000000-0000-0000-0000-00000000000c', '¿Y yo?', 'También');
+insert into correos_enviados (cliente_id, tipo, anio, estado) values (:'c1', 'cumpleanos', 2026, 'enviado');
+\set ON_ERROR_STOP 0
+\echo '--- fase 4: el mismo correo no se registra dos veces el mismo año (debe fallar)'
+insert into correos_enviados (cliente_id, tipo, anio, estado) values (:'c1', 'cumpleanos', 2026, 'enviado');
+\set ON_ERROR_STOP 1
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+set request.jwt.claims = '{}';
+\echo '--- fase 4: cliente 1 solo ve su consulta (¿Cómo voy?), ni plantillas ni correos (0 y 0)'
+select pregunta from consultas_asistente;
+select (select count(*) from plantillas_correo) as plantillas, (select count(*) from correos_enviados) as correos;
+\set ON_ERROR_STOP 0
+\echo '--- fase 4: cliente 1 no puede escribir consultas ni ver accesos (2 fallos) y la clave le da f'
+insert into consultas_asistente (cliente_id, pregunta, respuesta) values (:'c1', 'x', 'respuesta inventada');
+select * from accesos_portal(:'c1');
+select clave_cron_valida('cron-de-prueba');
+\set ON_ERROR_STOP 1
+reset role;
+set request.jwt.claims = '{"role":"service_role"}';
+\echo '--- fase 4: la clave del aviso diario se comprueba (t, f, f)'
+select clave_cron_valida('cron-de-prueba'), clave_cron_valida('otra'), clave_cron_valida('');

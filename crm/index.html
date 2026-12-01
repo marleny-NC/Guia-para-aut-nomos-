@@ -99,6 +99,7 @@
           <button data-p="tareas">Tareas</button>
           <button data-p="certificados">Certificado digital</button>
           <button data-p="notas">Notas privadas</button>
+          <button data-p="portal">Portal</button>
         </div>
 
         <form id="p-datos" class="pestana">
@@ -206,6 +207,33 @@
             <button class="btn btn-oro" type="submit">Guardar nota</button>
           </form>
         </div>
+        <div id="p-portal" class="pestana oculto">
+          <h3 class="sub">Acceso al portal</h3>
+          <p class="campo ayuda">El cliente entra en <strong>/portal/</strong> con su email y una contraseña que elige él al abrir el enlace. Solo verá lo que tú hayas aprobado.</p>
+          <ul class="lista-simple" id="l-accesos"></ul>
+          <form class="en-linea" id="f-acceso">
+            <div class="campo"><label>Email del cliente</label><input name="email" type="email" required></div>
+            <div class="campo"><label>Nombre de la persona</label><input name="nombre" placeholder="p. ej. María José"></div>
+            <label class="casilla"><input type="checkbox" name="enviar"> Enviárselo por correo</label>
+            <button class="btn btn-oro" type="submit">Dar acceso</button>
+          </form>
+          <div id="acceso-enlace"></div>
+
+          <h3 class="sub">Felicitación de cumpleaños</h3>
+          <form class="en-linea" id="f-felicitar">
+            <div class="campo"><label>Nombre para saludar</label><input name="nombre_saludo" placeholder="Si lo dejas vacío, se toma de la razón social"></div>
+            <label class="casilla"><input type="checkbox" name="recibe_felicitacion"> Recibe felicitación</label>
+            <button class="btn" type="submit">Guardar</button>
+          </form>
+          <p class="campo ayuda" id="felicitar-info"></p>
+
+          <h3 class="sub">Documentos que ha enviado</h3>
+          <ul class="lista-simple" id="l-docs-cliente"></ul>
+
+          <h3 class="sub">Preguntas al asistente</h3>
+          <p class="campo ayuda">Las últimas 20. Te sirven para ver qué le preocupa y comprobar que las respuestas son correctas.</p>
+          <div id="l-consultas"></div>
+        </div>
       </div>
     </section>
 
@@ -216,6 +244,25 @@
         <h2>Alertas de los próximos 30 días</h2>
         <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
         <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th></tr></thead><tbody id="t-alertas"></tbody></table></div>
+      </div>
+      <div class="tarjeta" id="t-felicitaciones">
+        <h2>Felicitaciones de cumpleaños</h2>
+        <p class="campo ayuda">Cada mañana se envía este correo a los clientes activos que cumplen años, tienen email y no han pedido dejar de recibirlo. <strong>No sale ningún correo hasta que lo apruebes</strong>, y si cambias el texto vuelve a quedar pendiente de aprobación. Escribe <code>{{nombre}}</code> donde quieras el nombre.</p>
+        <div id="fel-estado"></div>
+        <form id="f-plantilla">
+          <div class="campo"><label>Asunto</label><input name="asunto" required maxlength="150"></div>
+          <div class="campo" style="margin-top:10px"><label>Texto</label><textarea name="cuerpo" rows="8" required></textarea></div>
+          <div class="fila-botones" style="margin-top:12px">
+            <button class="btn" type="submit">Guardar texto</button>
+            <button class="btn" type="button" id="b-fel-prueba">Enviarme una prueba</button>
+            <button class="btn btn-oro" type="button" id="b-fel-aprobar">Aprobar y activar</button>
+            <button class="btn btn-peligro" type="button" id="b-fel-pausar">Pausar envíos</button>
+          </div>
+        </form>
+        <div class="dos-col">
+          <div><h3 class="sub">Próximos 30 días</h3><ul class="lista-simple" id="l-cumples"></ul></div>
+          <div><h3 class="sub">Últimos envíos</h3><ul class="lista-simple" id="l-envios"></ul></div>
+        </div>
       </div>
     </section>
 
@@ -264,6 +311,7 @@
 <script src="/assets/vendor/xlsx-0.18.5.full.min.js"></script>
 <script src="/assets/crm/importar-excel.js"></script>
 <script src="/assets/crm/ratios.js"></script>
+<script src="/assets/crm/saludo.js"></script>
 <script src="/assets/crm/crm.js"></script>
 </body>
 </html>

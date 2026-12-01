@@ -634,7 +634,22 @@
     return alertas;
   }
 
+
+  // Campos de la tabla estados_financieros que forman los agregados (mismos nombres).
+  const CAMPOS_ESTADO = ['activo_no_corriente', 'existencias', 'clientes_comerciales', 'deudores', 'inversiones_financieras_cp', 'otros_activos_corrientes',
+    'tesoreria', 'activos_mantenidos_venta', 'deuda_financiera_cp', 'activo_corriente', 'activo_total', 'capital_social', 'patrimonio_neto', 'pasivo_no_corriente', 'proveedores_comerciales',
+    'deuda_financiera', 'pasivo_corriente', 'pasivo_total', 'importe_neto_cifra_negocios', 'aprovisionamientos', 'otros_ingresos_explotacion',
+    'gastos_personal', 'otros_gastos_explotacion', 'amortizaciones', 'deterioro_enajenaciones_inmovilizado', 'otros_resultados_explotacion',
+    'resultado_explotacion', 'ebitda', 'ingresos_financieros', 'gastos_financieros', 'otros_resultados_financieros', 'resultado_financiero',
+    'resultado_antes_impuestos', 'impuesto_beneficios', 'resultado_ejercicio'];
+  // Convierte una fila guardada en los agregados que usa calcular(). deuda_financiera_cp
+  // queda vacía en periodos guardados antes de existir, para no estimar el flujo de caja
+  // libre con datos incompletos.
+  function desdeEstado(f) {
+    return Object.fromEntries(CAMPOS_ESTADO.map((k) => [k, k === 'deuda_financiera_cp' && f[k] == null ? null : Number(f[k]) || 0]));
+  }
+
   const eur = (n) => Number(n).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 
-  return { VERSION, FUENTE, PARTIDA, leerSumasYSaldos, leerPyG, compararConPyG, agrupar, calcular, alertasLegales, _util: { importe, codigoCuenta, partidaDe } };
+  return { VERSION, FUENTE, PARTIDA, leerSumasYSaldos, leerPyG, compararConPyG, agrupar, calcular, alertasLegales, CAMPOS_ESTADO, desdeEstado, _util: { importe, codigoCuenta, partidaDe } };
 });

@@ -46,6 +46,7 @@
   // ACCESO: contraseña + doble factor (TOTP)
   // ===========================================================================
   let factorId = null;
+  let miId = null; // usuario de la asesora (para firmar aprobaciones)
 
   function mostrarPaso(id) {
     ['#f-login', '#f-mfa-alta', '#f-mfa'].forEach((s) => $(s).classList.toggle('oculto', s !== id));
@@ -110,6 +111,7 @@
       return;
     }
     $('#usuario-email').textContent = session.user.email;
+    miId = session.user.id;
     $('#v-acceso').classList.add('oculto');
     $('#v-app').classList.remove('oculto');
     prepararSelects();
@@ -215,6 +217,7 @@
   function mostrarPestana(p) {
     $$('#pestanas button').forEach((b) => b.classList.toggle('activo', b.dataset.p === p));
     $$('.pestana').forEach((el) => el.classList.toggle('oculto', el.id !== 'p-' + p));
+    if (p === 'portal') cargarPortal().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
   }
 
   async function abrirFicha(id) {
@@ -488,14 +491,7 @@
   };
   const fmtVar = (v, u) => (v == null ? '' : (v > 0 ? '+' : '') + (u === '%' ? (v * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' pt' : fmt(v, u)));
   const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
-  const CAMPOS_EF = ['activo_no_corriente', 'existencias', 'clientes_comerciales', 'deudores', 'inversiones_financieras_cp', 'otros_activos_corrientes',
-    'tesoreria', 'activos_mantenidos_venta', 'deuda_financiera_cp', 'activo_corriente', 'activo_total', 'capital_social', 'patrimonio_neto', 'pasivo_no_corriente', 'proveedores_comerciales',
-    'deuda_financiera', 'pasivo_corriente', 'pasivo_total', 'importe_neto_cifra_negocios', 'aprovisionamientos', 'otros_ingresos_explotacion',
-    'gastos_personal', 'otros_gastos_explotacion', 'amortizaciones', 'deterioro_enajenaciones_inmovilizado', 'otros_resultados_explotacion',
-    'resultado_explotacion', 'ebitda', 'ingresos_financieros', 'gastos_financieros', 'otros_resultados_financieros', 'resultado_financiero',
-    'resultado_antes_impuestos', 'impuesto_beneficios', 'resultado_ejercicio'];
-  // deuda_financiera_cp queda vacía en periodos guardados antes de existir: así el flujo de caja libre no se estima con datos incompletos.
-  const desdeFila = (f) => Object.fromEntries(CAMPOS_EF.map((k) => [k, k === 'deuda_financiera_cp' && f[k] == null ? null : NUM(f[k]) || 0]));
+  const desdeFila = Ratios.desdeEstado;
 
   let periodos = [];   // estados_financieros guardados del cliente abierto
   let calculo = null;  // análisis pendiente de guardar
@@ -682,8 +678,215 @@
     if (!id) return;
     const { error } = await sb.from('estados_financieros').update({ estado: d.publicarEf ? 'publicada' : 'borrador' }).eq('id', id);
     if (error) return aviso('#app-msg', 'ko', errorTexto(error));
-    aviso('#app-msg', 'ok', d.publicarEf ? 'Aprobado. El cliente lo verá en su portal (Fase 4).' : 'Retirado: vuelve a ser borrador.');
+    aviso('#app-msg', 'ok', d.publicarEf ? 'Aprobado. El cliente ya lo ve en su portal.' : 'Retirado: vuelve a ser borrador.');
     cargarFinanzas();
+  });
+
+  // ===========================================================================
+  // PORTAL DEL CLIENTE (Fase 4): accesos, documentos recibidos y asistente
+  // ===========================================================================
+  async function llamarFuncion(nombre, body) {
+    const { data, error } = await sb.functions.invoke(nombre, { body });
+    if (error) {
+      let msg = error.message || String(error);
+      try { const c = await error.context.json(); if (c && c.error) msg = c.error; } catch (e) { /* sin detalle */ }
+      if (/Failed to send|Failed to fetch|NetworkError/i.test(msg)) msg = `La función «${nombre}» no responde. ¿Está publicada en Supabase? Mira docs/activar-portal.md.`;
+      throw new Error(msg);
+    }
+    return data;
+  }
+  const fechaHora = (t) => (t ? new Date(t).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '');
+  const TIPOS_DOC = { factura_emitida: 'Facturas emitidas', factura_recibida: 'Facturas recibidas', extracto: 'Extracto del banco', nomina: 'Nóminas y seguros sociales', justificante: 'Justificante o notificación', otro: 'Otro' };
+  const nombreArchivo = (p) => String(p || '').split('/').pop().replace(/^\d{13}-/, '');
+  let docsCliente = [];
+
+  async function cargarPortal() {
+    if (!actual) return;
+    $('#acceso-enlace').innerHTML = '';
+    const fa = $('#f-acceso');
+    fa.reset();
+    fa.elements.email.value = actual.email || '';
+    const [acc, cli, docs, cons] = await Promise.all([
+      sb.rpc('accesos_portal', { p_cliente: actual.id }),
+      sb.from('clientes').select('razon_social, nombre_saludo, recibe_felicitacion, fecha_nacimiento, email').eq('id', actual.id).single(),
+      sb.from('documentos').select('id, tipo, periodo, archivo_path, subido_en, estado').eq('cliente_id', actual.id).order('subido_en', { ascending: false }).limit(50),
+      sb.from('consultas_asistente').select('pregunta, respuesta, creada_en').eq('cliente_id', actual.id).order('creada_en', { ascending: false }).limit(20)
+    ]);
+    if (acc.error || cli.error) {
+      $('#l-accesos').innerHTML = `<li><div class="mensaje info">Para usar el portal, ejecuta primero <strong>db/fase4.sql</strong> en Supabase (${esc(errorTexto(acc.error || cli.error))}).</div></li>`;
+      return;
+    }
+    $('#l-accesos').innerHTML = (acc.data || []).map((u) => `<li><div><strong>${esc(u.email)}</strong>${u.nombre ? ' · ' + esc(u.nombre) : ''}
+      <div class="meta">${u.ultimo_acceso ? 'Último acceso: ' + fechaHora(u.ultimo_acceso) : 'Todavía no ha entrado'} · invitado el ${fechaHora(u.invitado_en)}</div></div>
+      <div class="fila-botones"><span class="etiqueta ${u.bloqueado ? 'baja' : 'activo'}">${u.bloqueado ? 'pausado' : 'activo'}</span>
+      <button class="btn" data-enlace="${esc(u.usuario_id)}" data-email="${esc(u.email)}">Nuevo enlace</button>
+      ${u.bloqueado ? `<button class="btn" data-desbloquear="${esc(u.usuario_id)}">Reactivar</button>` : `<button class="btn btn-peligro" data-bloquear="${esc(u.usuario_id)}">Pausar acceso</button>`}</div></li>`).join('')
+      || '<li>Este cliente todavía no tiene acceso al portal.</li>';
+
+    const c = cli.data;
+    const ff = $('#f-felicitar');
+    ff.elements.nombre_saludo.value = c.nombre_saludo || '';
+    ff.elements.recibe_felicitacion.checked = c.recibe_felicitacion !== false;
+    ff.elements.nombre_saludo.placeholder = `Vacío = «${Saludo.nombreSaludo({ razon_social: c.razon_social }) || 'sin nombre'}»`;
+    $('#felicitar-info').textContent = !c.fecha_nacimiento ? 'Sin fecha de nacimiento en «Datos»: no recibirá felicitación.'
+      : !c.email ? 'Sin email en «Datos»: no recibirá felicitación.'
+        : `Cumple el ${fechaES(c.fecha_nacimiento).slice(0, 5)}. Se le saludará como «${Saludo.nombreSaludo(c)}».`;
+
+    docsCliente = docs.data || [];
+    $('#l-docs-cliente').innerHTML = docsCliente.map((d) => `<li><div><strong>${esc(nombreArchivo(d.archivo_path))}</strong>
+      <div class="meta">${esc(TIPOS_DOC[d.tipo] || d.tipo)}${d.periodo ? ' · ' + esc(d.periodo) : ''} · ${fechaHora(d.subido_en)}</div></div>
+      <div class="fila-botones"><button class="btn" data-descargar="${esc(d.id)}">Descargar</button>
+      ${d.estado === 'revisado' ? '<span class="etiqueta activo">revisado</span>' : `<button class="btn btn-oro" data-revisado="${esc(d.id)}">Marcar revisado</button>`}</div></li>`).join('')
+      || '<li>No ha enviado documentos.</li>';
+
+    $('#l-consultas').innerHTML = (cons.data || []).map((q) => `<details class="consulta"><summary><span class="meta">${fechaHora(q.creada_en)}</span> ${esc(q.pregunta)}</summary>
+      <div class="respuesta">${esc(q.respuesta || '(sin respuesta)')}</div></details>`).join('') || '<p class="campo ayuda">Todavía no ha preguntado nada.</p>';
+  }
+
+  function mostrarEnlace(r, email) {
+    const partes = [];
+    if (r.enviado) partes.push(`Correo enviado a ${esc(email)}.`);
+    else partes.push(`Envíale este enlace a ${esc(email)} (por correo o WhatsApp). Solo sirve una vez y caduca en unas horas.`);
+    if (r.aviso) partes.push(esc(r.aviso));
+    $('#acceso-enlace').innerHTML = `<div class="mensaje ok">${partes.join(' ')}
+      ${r.enviado ? '' : `<div class="en-linea"><input class="enlace" readonly value="${esc(r.enlace)}" aria-label="Enlace de acceso"><button class="btn" type="button" data-copiar>Copiar</button></div>`}</div>`;
+  }
+
+  $('#f-acceso').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target, b = ev.submitter; b.disabled = true;
+    try {
+      const r = await llamarFuncion('alta-cliente', { accion: 'invitar', cliente_id: actual.id, email: f.elements.email.value.trim(), nombre: f.elements.nombre.value.trim(), enviar: f.elements.enviar.checked });
+      await cargarPortal();
+      mostrarEnlace(r, f.elements.email.value.trim() || '');
+    } catch (e) { aviso('#acceso-enlace', 'ko', errorTexto(e)); }
+    b.disabled = false;
+  });
+
+  $('#p-portal').addEventListener('click', async (ev) => {
+    const d = ev.target.dataset;
+    if ('copiar' in d) {
+      const input = $('#acceso-enlace .enlace');
+      try { await navigator.clipboard.writeText(input.value); ev.target.textContent = 'Copiado'; } catch (e) { input.select(); }
+      return;
+    }
+    if (d.descargar) {
+      const doc = docsCliente.find((x) => x.id === d.descargar);
+      const { data, error } = await sb.storage.from('documentos').createSignedUrl(doc.archivo_path, 60, { download: nombreArchivo(doc.archivo_path) });
+      if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+      location.href = data.signedUrl;
+      return;
+    }
+    if (d.revisado) {
+      const { error } = await sb.from('documentos').update({ estado: 'revisado' }).eq('id', d.revisado);
+      if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+      return cargarPortal();
+    }
+    const accion = d.enlace ? 'enlace' : d.bloquear ? 'bloquear' : d.desbloquear ? 'desbloquear' : null;
+    if (!accion) return;
+    ev.target.disabled = true;
+    try {
+      const r = await llamarFuncion('alta-cliente', { accion, usuario_id: d.enlace || d.bloquear || d.desbloquear, enviar: accion === 'enlace' && $('#f-acceso').elements.enviar.checked });
+      await cargarPortal();
+      if (accion === 'enlace') mostrarEnlace(r, d.email);
+      else aviso('#acceso-enlace', 'ok', accion === 'bloquear' ? 'Acceso pausado: no podrá entrar hasta que lo reactives. Sus datos no se borran.' : 'Acceso reactivado.');
+    } catch (e) { aviso('#acceso-enlace', 'ko', errorTexto(e)); ev.target.disabled = false; }
+  });
+
+  $('#f-felicitar').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const { error } = await sb.from('clientes').update({ nombre_saludo: f.elements.nombre_saludo.value.trim() || null, recibe_felicitacion: f.elements.recibe_felicitacion.checked }).eq('id', actual.id);
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    aviso('#app-msg', 'ok', 'Preferencias de felicitación guardadas.');
+    cargarPortal();
+  });
+
+  // ===========================================================================
+  // FELICITACIONES DE CUMPLEAÑOS (Fase 4): texto, aprobación y envíos
+  // ===========================================================================
+  let plantilla = null;
+  function textoFelicitacion(c) {
+    if (!plantilla) return 'Las felicitaciones automáticas se activan con la Fase 4.';
+    if (!plantilla.activa) return 'La felicitación automática está pausada (más abajo puedes aprobarla).';
+    if (!c.email) return 'No tiene email: no recibirá felicitación.';
+    return 'Recibirá la felicitación automática ese día por la mañana.';
+  }
+
+  async function cargarFelicitaciones() {
+    const [pl, env, cli] = await Promise.all([
+      sb.from('plantillas_correo').select('*').eq('tipo', 'cumpleanos').maybeSingle(),
+      sb.from('correos_enviados').select('cliente_id, estado, detalle, enviado_en').eq('tipo', 'cumpleanos').order('enviado_en', { ascending: false }).limit(15),
+      sb.from('clientes').select('id, razon_social, nombre_saludo, email, fecha_nacimiento, recibe_felicitacion').eq('estado', 'activo').not('fecha_nacimiento', 'is', null)
+    ]);
+    const tarjeta = $('#t-felicitaciones');
+    if (pl.error || !pl.data) {
+      plantilla = null;
+      $('#fel-estado').innerHTML = '<div class="mensaje info">Para activar las felicitaciones, ejecuta primero <strong>db/fase4.sql</strong> en Supabase.</div>';
+      $('#f-plantilla').classList.add('oculto');
+      tarjeta.querySelector('.dos-col').classList.add('oculto');
+      return;
+    }
+    plantilla = pl.data;
+    $('#f-plantilla').classList.remove('oculto');
+    tarjeta.querySelector('.dos-col').classList.remove('oculto');
+    const f = $('#f-plantilla');
+    f.elements.asunto.value = plantilla.asunto;
+    f.elements.cuerpo.value = plantilla.cuerpo;
+    $('#fel-estado').innerHTML = plantilla.activa
+      ? `<div class="mensaje ok"><strong>Activa.</strong> Aprobada el ${fechaHora(plantilla.aprobada_en)}: se envía sola cada mañana.</div>`
+      : `<div class="mensaje info"><strong>Pausada.</strong> No se envía ningún correo hasta que pulses «Aprobar y activar».${plantilla.aprobada_en ? '' : ' Revisa el texto y envíate una prueba antes.'}</div>`;
+    $('#b-fel-aprobar').classList.toggle('oculto', plantilla.activa);
+    $('#b-fel-pausar').classList.toggle('oculto', !plantilla.activa);
+
+    const proximos = (cli.data || []).map((c) => ({ c, d: proximoCumple(c.fecha_nacimiento) })).filter((x) => x.d != null && x.d <= 30).sort((a, b) => a.d - b.d);
+    $('#l-cumples').innerHTML = proximos.map(({ c, d }) => {
+      const problema = !c.email ? 'sin email' : c.recibe_felicitacion === false ? 'no quiere felicitación' : null;
+      return `<li><div><strong>${esc(c.razon_social)}</strong><div class="meta">${fechaES(c.fecha_nacimiento).slice(0, 5)} · se le saluda como «${esc(Saludo.nombreSaludo(c))}»</div></div>
+        <span class="etiqueta ${problema ? 'baja' : d === 0 ? 'aviso' : ''}">${problema || (d === 0 ? 'hoy' : `en ${d} días`)}</span></li>`;
+    }).join('') || '<li>Nadie cumple años en los próximos 30 días.</li>';
+    const nombres = new Map((clientes || []).map((c) => [c.id, c.razon_social]));
+    $('#l-envios').innerHTML = (env.data || []).map((e) => `<li><div><strong>${esc(nombres.get(e.cliente_id) || 'Cliente')}</strong><div class="meta">${fechaHora(e.enviado_en)}${e.estado === 'error' ? ' · ' + esc(e.detalle) : ''}</div></div>
+      <span class="etiqueta ${e.estado === 'enviado' ? 'activo' : 'baja'}">${e.estado}</span></li>`).join('') || '<li>Todavía no se ha enviado ninguna felicitación.</li>';
+  }
+
+  const textoCambiado = () => plantilla && ($('#f-plantilla').elements.asunto.value !== plantilla.asunto || $('#f-plantilla').elements.cuerpo.value !== plantilla.cuerpo);
+  async function guardarPlantilla(extra = {}) {
+    const f = $('#f-plantilla');
+    const { error } = await sb.from('plantillas_correo').update({ asunto: f.elements.asunto.value.trim(), cuerpo: f.elements.cuerpo.value.trim(), ...extra }).eq('tipo', 'cumpleanos');
+    if (error) throw error;
+  }
+  $('#f-plantilla').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const estaba = plantilla.activa && textoCambiado();
+      await guardarPlantilla();
+      aviso('#app-msg', 'ok', estaba ? 'Texto guardado. Como lo has cambiado, los envíos quedan pausados hasta que lo vuelvas a aprobar.' : 'Texto guardado.');
+      await cargarFelicitaciones();
+    } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+  });
+  $('#b-fel-aprobar').addEventListener('click', async () => {
+    try {
+      await guardarPlantilla({ activa: true, aprobada_por: miId, aprobada_en: new Date().toISOString() });
+      aviso('#app-msg', 'ok', 'Felicitaciones aprobadas y activadas. Saldrán solas cada mañana (cuando Brevo y el aviso diario estén configurados).');
+      await cargarFelicitaciones();
+    } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+  });
+  $('#b-fel-pausar').addEventListener('click', async () => {
+    const { error } = await sb.from('plantillas_correo').update({ activa: false }).eq('tipo', 'cumpleanos');
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    aviso('#app-msg', 'ok', 'Envíos pausados.');
+    await cargarFelicitaciones();
+  });
+  $('#b-fel-prueba').addEventListener('click', async (ev) => {
+    const b = ev.target; b.disabled = true;
+    try {
+      if (textoCambiado()) await guardarPlantilla();
+      const r = await llamarFuncion('felicitaciones', { modo: 'prueba' });
+      aviso('#app-msg', 'ok', `Prueba enviada a ${r.enviado_a}. Revisa tu bandeja (y la carpeta de spam).`);
+      await cargarFelicitaciones();
+    } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+    b.disabled = false;
   });
 
   // ===========================================================================
@@ -700,6 +903,7 @@
 
   async function cargarAlertas() {
     if (!clientes.length) await cargarClientes();
+    await cargarFelicitaciones();
     const limite = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
     const [obl, tar] = await Promise.all([
       sb.from('obligaciones').select('cliente_id, modelo, ejercicio, periodo, fecha_limite').eq('estado', 'pendiente').lte('fecha_limite', limite).order('fecha_limite'),
@@ -715,7 +919,7 @@
       const dc = diasHasta(certificados.get(c.id));
       if (dc != null && dc <= 60) add(c, dc, 'Certificado digital', dc < 0 ? `Caducado el ${fechaES(certificados.get(c.id))}.` : `Caduca el ${fechaES(certificados.get(c.id))}.`);
       const db = proximoCumple(c.fecha_nacimiento);
-      if (db != null && db <= 30) add(c, db, 'Cumpleaños', db === 0 ? '¡Hoy es su cumpleaños!' : `Cumple años el ${fechaES(c.fecha_nacimiento).slice(0, 5)}. El correo de felicitación automático llegará con el portal (Fase 4).`);
+      if (db != null && db <= 30) add(c, db, 'Cumpleaños', db === 0 ? '¡Hoy es su cumpleaños!' : `Cumple años el ${fechaES(c.fecha_nacimiento).slice(0, 5)}. ${textoFelicitacion(c)}`);
     }
     (obl.data || []).forEach((o) => { const c = activos.get(o.cliente_id); if (c) add(c, diasHasta(o.fecha_limite), 'Obligación fiscal', `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}: vence el ${fechaES(o.fecha_limite)}.`); });
     (tar.data || []).forEach((t) => { const c = activos.get(t.cliente_id); if (c) add(c, diasHasta(t.fecha), 'Tarea vencida', `${t.accion} (prioridad ${t.prioridad || 'media'}).`); });

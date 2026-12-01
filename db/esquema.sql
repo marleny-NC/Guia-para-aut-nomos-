@@ -50,6 +50,8 @@ create table clientes (
   web                  text,
   fuente_contacto      text,                  -- networking, referido...
   servicio_contratado  text,
+  modelos_habituales   text[],                -- p. ej. {303,130,349}
+  frecuencia_pago      text,
   fin_tarifa_plana     date,
   fecha_baja           date,
   motivo_baja          text,
@@ -317,6 +319,27 @@ create table ejecuciones_motor (
   errores          jsonb
 );
 
+-- Noticias de actualidad (contable, fiscal, financiera, ayudas) para el portal.
+-- Entran como borrador (manuales o del motor) y solo se publican tras aprobación.
+create table noticias (
+  id                  uuid primary key default gen_random_uuid(),
+  titulo              text not null,
+  resumen             text not null,         -- lenguaje sencillo
+  categoria           text not null,         -- contable, fiscal, financiera, ayudas, laboral
+  fuente_id           text references fuentes(id),
+  fuente_url          text,
+  fuente_fecha        date,
+  novedad_id          uuid references novedades(id),
+  -- a quién afecta (null = a todos)
+  formas_juridicas    forma_juridica[],
+  comunidades         text[],
+  cnaes               text[],
+  estado              estado_publicacion not null default 'borrador',
+  aprobada_por        uuid references usuarios(id),
+  publicada_en        timestamptz,
+  creada_en           timestamptz not null default now()
+);
+
 -- -----------------------------------------------------------------------------
 -- RGPD: registro de accesos (solo inserción)
 -- -----------------------------------------------------------------------------
@@ -337,7 +360,9 @@ revoke update, delete on registro_accesos from public, authenticated, anon;
 -- -----------------------------------------------------------------------------
 create or replace function es_asesora() returns boolean
   language sql stable security definer set search_path = public as $$
+  -- Exige además sesión con doble factor (aal2): sin el código del móvil no hay acceso.
   select exists (select 1 from usuarios where id = auth.uid() and rol = 'asesora')
+     and coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
 $$;
 
 create or replace function mi_cliente() returns uuid
@@ -352,7 +377,7 @@ begin
     'clientes','contactos','actividades','tareas','documentos','proyecciones','suscripciones','certificados_digitales','notas',
     'obligaciones','importaciones','saldos_cuentas','estados_financieros',
     'ratios','acciones_mejora','propuestas','novedades','fuentes',
-    'ejecuciones_motor','registro_accesos','usuarios','modelos_fiscales'
+    'ejecuciones_motor','registro_accesos','noticias','usuarios','modelos_fiscales'
   ] loop
     execute format('alter table %I enable row level security', t);
     execute format('create policy asesora_todo on %I for all using (es_asesora()) with check (es_asesora())', t);
@@ -376,9 +401,177 @@ create policy cliente_sube  on documentos for insert
   with check (cliente_id = mi_cliente() and subido_por = auth.uid());
 create policy cliente_lee on acciones_mejora     for select
   using (cliente_id = mi_cliente() and estado = 'publicada');
+-- Noticias: publicadas y dirigidas a su perfil (forma jurídica, comunidad, CNAE).
+create policy cliente_lee on noticias for select using (
+  estado = 'publicada' and exists (
+    select 1 from clientes c where c.id = mi_cliente()
+      and (noticias.formas_juridicas is null or c.forma_juridica = any(noticias.formas_juridicas))
+      and (noticias.comunidades is null or c.comunidad_autonoma = any(noticias.comunidades))
+      and (noticias.cnaes is null or exists (
+             select 1 from actividades a where a.cliente_id = c.id and a.fecha_baja is null
+               and a.cnae = any(noticias.cnaes)))
+  )
+);
 -- REGLA OBLIGATORIA: el cliente nunca ve una propuesta en borrador.
 create policy cliente_lee on propuestas          for select
   using (cliente_id = mi_cliente() and estado = 'aprobada');
 -- tareas, notas, contactos, suscripciones, importaciones, saldos y motor: solo asesora.
 -- El Servicio 2 escribe con una clave de servicio propia y solo puede crear
 -- propuestas en estado 'borrador' (se refuerza en la Fase 6 con un trigger).
+
+-- -----------------------------------------------------------------------------
+-- Registro de accesos automático para cambios en datos de clientes
+-- (las lecturas del portal se registran llamando a registrar_acceso()).
+-- -----------------------------------------------------------------------------
+create or replace function auditar_cambio() returns trigger
+  language plpgsql security definer set search_path = public as $$
+declare fila jsonb := to_jsonb(coalesce(new, old));
+begin
+  insert into registro_accesos (usuario_id, accion, tabla, registro_id, cliente_id)
+  values (auth.uid(), lower(tg_op), tg_table_name, fila->>'id',
+          coalesce((fila->>'cliente_id')::uuid,
+                   case when tg_table_name = 'clientes' then (fila->>'id')::uuid end));
+  return coalesce(new, old);
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'clientes','contactos','actividades','tareas','documentos','suscripciones',
+    'certificados_digitales','notas','obligaciones','importaciones',
+    'estados_financieros','proyecciones','propuestas','usuarios'
+  ] loop
+    execute format('create trigger auditar after insert or update or delete on %I
+                    for each row execute function auditar_cambio()', t);
+  end loop;
+end $$;
+
+create or replace function registrar_acceso(p_accion text, p_tabla text, p_cliente uuid)
+  returns void language sql security definer set search_path = public as $$
+  insert into registro_accesos (usuario_id, accion, tabla, cliente_id)
+  values (auth.uid(), p_accion, p_tabla, p_cliente)
+$$;
+
+-- actualizado_en automático
+create or replace function tocar_actualizado() returns trigger language plpgsql as $$
+begin new.actualizado_en := now(); return new; end $$;
+create trigger tocar before update on clientes for each row execute function tocar_actualizado();
+
+-- -----------------------------------------------------------------------------
+-- Cifrado de campos sensibles (NIF, dirección, teléfonos, notas)
+-- La clave vive en Supabase Vault (secreto 'clave_datos'), nunca en el código.
+-- -----------------------------------------------------------------------------
+create or replace function clave_datos() returns text
+  language sql stable security definer set search_path = public, extensions as $$
+  select decrypted_secret from vault.decrypted_secrets where name = 'clave_datos'
+$$;
+revoke execute on function clave_datos() from public, anon, authenticated;
+
+create or replace function cifrar(texto text) returns bytea
+  language sql stable security definer set search_path = public, extensions as $$
+  select case when texto is null or btrim(texto) = '' then null
+              else pgp_sym_encrypt(btrim(texto), clave_datos()) end
+$$;
+
+create or replace function descifrar(dato bytea) returns text
+  language plpgsql stable security definer set search_path = public, extensions as $$
+begin
+  if dato is null then return null; end if;
+  if not es_asesora() then raise exception 'Sin permiso para ver datos cifrados'; end if;
+  return pgp_sym_decrypt(dato, clave_datos());
+end $$;
+
+create or replace function huella_nif(nif text) returns text
+  language sql immutable set search_path = public, extensions as $$
+  select encode(digest(upper(regexp_replace(nif, '[^0-9A-Za-z]', '', 'g')), 'sha256'), 'hex')
+$$;
+
+-- Vista de trabajo del CRM (solo asesora: descifrar() lo impide a otros).
+create or replace view clientes_crm with (security_invoker = true) as
+  select c.*, descifrar(c.nif_cifrado) as nif, descifrar(c.direccion_cifrada) as direccion,
+         descifrar(c.telefono_cifrado) as telefono
+  from clientes c;
+
+-- Guardar un cliente desde el CRM con los campos sensibles en claro: se cifran aquí.
+create or replace function guardar_cliente(datos jsonb, p_id uuid default null)
+  returns uuid language plpgsql security invoker set search_path = public as $$
+declare v_id uuid;
+begin
+  if not es_asesora() then raise exception 'Solo la asesora puede editar clientes'; end if;
+  if p_id is null then
+    insert into clientes (razon_social, forma_juridica) values (datos->>'razon_social',
+      coalesce((datos->>'forma_juridica')::forma_juridica, 'autonomo')) returning id into v_id;
+  else v_id := p_id; end if;
+  update clientes set
+    razon_social        = coalesce(datos->>'razon_social', razon_social),
+    forma_juridica      = coalesce((datos->>'forma_juridica')::forma_juridica, forma_juridica),
+    nif_cifrado         = case when datos ? 'nif' then cifrar(datos->>'nif') else nif_cifrado end,
+    nif_hash            = case when datos ? 'nif' then nullif(huella_nif(coalesce(datos->>'nif','')), huella_nif('')) else nif_hash end,
+    direccion_cifrada   = case when datos ? 'direccion' then cifrar(datos->>'direccion') else direccion_cifrada end,
+    telefono_cifrado    = case when datos ? 'telefono' then cifrar(datos->>'telefono') else telefono_cifrado end,
+    email               = case when datos ? 'email' then nullif(datos->>'email','') else email end,
+    codigo_postal       = case when datos ? 'codigo_postal' then nullif(datos->>'codigo_postal','') else codigo_postal end,
+    municipio           = case when datos ? 'municipio' then nullif(datos->>'municipio','') else municipio end,
+    provincia           = case when datos ? 'provincia' then nullif(datos->>'provincia','') else provincia end,
+    comunidad_autonoma  = case when datos ? 'comunidad_autonoma' then nullif(datos->>'comunidad_autonoma','') else comunidad_autonoma end,
+    pais                = coalesce(nullif(datos->>'pais',''), pais),
+    epigrafe_iae        = case when datos ? 'epigrafe_iae' then nullif(datos->>'epigrafe_iae','') else epigrafe_iae end,
+    cnae                = case when datos ? 'cnae' then nullif(datos->>'cnae','') else cnae end,
+    regimen_iva         = case when datos ? 'regimen_iva' then nullif(datos->>'regimen_iva','') else regimen_iva end,
+    regimen_directo     = case when datos ? 'regimen_directo' then nullif(datos->>'regimen_directo','') else regimen_directo end,
+    num_trabajadores    = coalesce((nullif(datos->>'num_trabajadores',''))::int, num_trabajadores),
+    facturacion_anual   = case when datos ? 'facturacion_anual' then (nullif(datos->>'facturacion_anual',''))::numeric else facturacion_anual end,
+    fecha_nacimiento    = case when datos ? 'fecha_nacimiento' then (nullif(datos->>'fecha_nacimiento',''))::date else fecha_nacimiento end,
+    fecha_alta          = coalesce((nullif(datos->>'fecha_alta',''))::date, fecha_alta),
+    fin_tarifa_plana    = case when datos ? 'fin_tarifa_plana' then (nullif(datos->>'fin_tarifa_plana',''))::date else fin_tarifa_plana end,
+    sector              = case when datos ? 'sector' then nullif(datos->>'sector','') else sector end,
+    web                 = case when datos ? 'web' then nullif(datos->>'web','') else web end,
+    fuente_contacto     = case when datos ? 'fuente_contacto' then nullif(datos->>'fuente_contacto','') else fuente_contacto end,
+    servicio_contratado = case when datos ? 'servicio_contratado' then nullif(datos->>'servicio_contratado','') else servicio_contratado end,
+    modelos_habituales  = case when datos ? 'modelos_habituales' then array(select jsonb_array_elements_text(datos->'modelos_habituales')) else modelos_habituales end,
+    frecuencia_pago     = case when datos ? 'frecuencia_pago' then nullif(datos->>'frecuencia_pago','') else frecuencia_pago end,
+    estado              = coalesce((nullif(datos->>'estado',''))::estado_cliente, estado),
+    fecha_baja          = case when datos ? 'fecha_baja' then (nullif(datos->>'fecha_baja',''))::date else fecha_baja end,
+    motivo_baja         = case when datos ? 'motivo_baja' then nullif(datos->>'motivo_baja','') else motivo_baja end
+  where id = v_id;
+  return v_id;
+end $$;
+
+create or replace function guardar_nota(p_cliente uuid, p_texto text) returns uuid
+  language plpgsql security invoker set search_path = public as $$
+declare v uuid;
+begin
+  if not es_asesora() then raise exception 'Solo la asesora'; end if;
+  insert into notas (cliente_id, texto_cifrado) values (p_cliente, cifrar(p_texto)) returning id into v;
+  return v;
+end $$;
+
+create or replace view notas_crm with (security_invoker = true) as
+  select id, cliente_id, descifrar(texto_cifrado) as texto, creado_en from notas;
+
+create or replace function buscar_cliente_por_nif(p_nif text) returns uuid
+  language sql stable security invoker set search_path = public as $$
+  select id from clientes where nif_hash = huella_nif(p_nif)
+$$;
+
+-- -----------------------------------------------------------------------------
+-- Catálogo inicial de modelos (plazos generales AEAT; revisar cada ejercicio)
+-- -----------------------------------------------------------------------------
+insert into modelos_fiscales (codigo, nombre, periodicidad, regla_plazo) values
+  ('303', 'IVA. Autoliquidación', 'trimestral', '1-20 abr, jul, oct; 1-30 ene'),
+  ('130', 'IRPF. Pago fraccionado estimación directa', 'trimestral', '1-20 abr, jul, oct; 1-30 ene'),
+  ('131', 'IRPF. Pago fraccionado estimación objetiva', 'trimestral', '1-20 abr, jul, oct; 1-30 ene'),
+  ('111', 'Retenciones trabajo y profesionales', 'trimestral', '1-20 abr, jul, oct; 1-20 ene'),
+  ('115', 'Retenciones arrendamientos urbanos', 'trimestral', '1-20 abr, jul, oct; 1-20 ene'),
+  ('123', 'Retenciones capital mobiliario', 'trimestral', '1-20 abr, jul, oct; 1-20 ene'),
+  ('349', 'Operaciones intracomunitarias', 'trimestral', '1-20 abr, jul, oct; 1-30 ene'),
+  ('202', 'IS. Pago fraccionado', 'cuatrimestral', '1-20 abr, oct, dic'),
+  ('200', 'Impuesto sobre Sociedades', 'anual', '25 días naturales tras 6 meses del cierre'),
+  ('390', 'IVA. Resumen anual', 'anual', '1-30 ene'),
+  ('190', 'Retenciones. Resumen anual', 'anual', '1-31 ene'),
+  ('180', 'Arrendamientos. Resumen anual', 'anual', '1-31 ene'),
+  ('347', 'Operaciones con terceros', 'anual', '1-28 feb'),
+  ('100', 'IRPF. Declaración de la renta', 'anual', 'abril-30 jun'),
+  ('CCAA', 'Cuentas anuales (Registro Mercantil)', 'anual', '1 mes tras aprobación (máx. 30 jul)')
+on conflict (codigo) do nothing;

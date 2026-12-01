@@ -1,0 +1,29 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["assets/motor-fiscal.js"]
+
+# API pública de cálculo
+[[redirects]]
+  from = "/api/calcular"
+  to = "/.netlify/functions/calcular"
+  status = 200
+
+[[redirects]]
+  from = "/api/parametros"
+  to = "/.netlify/functions/calcular/parametros"
+  status = 200
+
+[[redirects]]
+  from = "/api/ia"
+  to = "/.netlify/functions/ia"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

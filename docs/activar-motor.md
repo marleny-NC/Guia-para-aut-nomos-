@@ -1,6 +1,6 @@
 # Activar la Fase 6: noticias y estrategias automáticas
 
-El motor es un pequeño programa que se ejecuta solo dos veces al día, a las 8:30 y a las 14:30 (una hora más tarde en verano). Lee las publicaciones oficiales nuevas, se queda con las que afectan a autónomos y empresas y las publica en el portal de cada cliente al que afectan, según su forma jurídica, su comunidad y su CNAE.
+El motor es un pequeño programa que se ejecuta solo una vez al día, a las 9:00 (a las 10:00 en verano). Lee las publicaciones oficiales nuevas, se queda con las que afectan a autónomos y empresas y las publica en el portal de cada cliente al que afectan, según su forma jurídica, su comunidad y su CNAE.
 
 **Funciona gratis por defecto.** Sin IA, el motor clasifica las publicaciones por palabras clave. El cliente ve el título oficial, simplificado, y el enlace a la fuente. No hay ningún coste: todo corre dentro del plan de Supabase que ya tienes.
 

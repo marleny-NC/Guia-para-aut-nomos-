@@ -67,3 +67,18 @@ alter table ejecuciones_motor
   add column if not exists modo                text,
   add column if not exists noticias_publicadas integer default 0,
   add column if not exists revisadas           integer default 0;
+
+-- Permisos (los proyectos nuevos de Supabase no siempre los dan por defecto)
+grant select, insert, update, delete on ajustes_motor to authenticated;
+-- El servidor (funciones alta-cliente, motor-noticias, felicitaciones…) usa el rol
+-- service_role. Algunos proyectos nuevos de Supabase no le dan permisos sobre las
+-- tablas propias y falla con «permission denied». Se lo damos, también para las
+-- tablas que se creen más adelante.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
+revoke update, delete, truncate on registro_accesos from service_role;   -- el registro no se toca

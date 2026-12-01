@@ -176,3 +176,13 @@ insert into propuestas (cliente_id, novedad_id, titulo, motivo, fuente_url, fuen
   on conflict (novedad_id, cliente_id) do nothing returning id;
 insert into noticias (titulo, resumen, categoria, novedad_id, origen) values ('A','r','fiscal',:'nov','motor') on conflict (novedad_id) do nothing;
 insert into noticias (titulo, resumen, categoria, novedad_id, origen) values ('B','r','fiscal',:'nov','motor') on conflict (novedad_id) do nothing returning id;
+
+\echo '--- servidor (service_role): puede dar de alta usuarios y leer ajustes, pero no borrar el registro (t; luego 1 fallo)'
+insert into auth.users values ('00000000-0000-0000-0000-00000000000d','cliente3@x');   -- lo crea Supabase Auth
+set role service_role;
+insert into usuarios (id, rol, cliente_id) values ('00000000-0000-0000-0000-00000000000d','cliente',:'c2');
+select count(*) = 1 as ajustes_legibles from ajustes_motor;
+\set ON_ERROR_STOP 0
+delete from registro_accesos;
+\set ON_ERROR_STOP 1
+reset role;

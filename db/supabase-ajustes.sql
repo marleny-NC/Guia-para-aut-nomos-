@@ -16,6 +16,19 @@ grant select, insert, update, delete on all tables in schema public to authentic
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
 
+--    El servidor (funciones alta-cliente, motor-noticias, felicitaciones…) usa el rol
+--    service_role. Algunos proyectos nuevos de Supabase no le dan permisos sobre las
+--    tablas propias y falla con «permission denied». Se lo damos, también para las
+--    tablas que se creen más adelante.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
+revoke update, delete, truncate on registro_accesos from service_role;   -- el registro no se toca
+
 --    Los visitantes sin sesión (rol anon) no pueden tocar nada.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon;

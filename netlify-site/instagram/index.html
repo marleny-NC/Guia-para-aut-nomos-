@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Negocios con Claridad · Marleny Gómez</title>
+<meta name="description" content="Asesoría fiscal y financiera en Valencia para autónomos, S.L. y personas que emprenden. Diagnóstico gratuito, recursos de la comunidad y Auditoría Fiscal de Cierre 2026.">
+<meta property="og:title" content="Negocios con Claridad · Marleny Gómez">
+<meta property="og:description" content="Diagnóstico gratuito en 1 minuto, recursos para autónomos y S.L. y Auditoría Fiscal de Cierre 2026.">
+<meta property="og:image" content="https://negociosconclaridad.netlify.app/instagram/comunidad.jpg">
+<meta name="theme-color" content="#0b1a30">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0b1a30;--navy2:#112240;--navy3:#18305a;--gold:#d4af37;--gold2:#f3d06b;--ink:#1e293b;--muted:#5b6b82;--bg:#f4f6f9;--line:#e2e8f0;--ok:#1f8a5b;--bad:#b33a3a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6}
+img{max-width:100%;display:block}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+h1,h2,h3{margin:0;line-height:1.15}
+p{margin:0}
+.eyebrow{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#8a6a12}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:10px;font-weight:700;font-size:1rem;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn-gold{background:linear-gradient(135deg,#d4af37,#b89225);color:var(--navy);box-shadow:0 4px 14px rgba(212,175,55,.3)}
+.btn-ghost{border-color:rgba(212,175,55,.7);color:var(--gold2);background:transparent}
+.btn-navy{background:var(--navy);color:var(--gold2)}
+.btn-line{background:#fff;border-color:var(--line);color:var(--navy)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+/* HERO */
+.hero{background:var(--navy);color:#eef1f6;padding:28px 0 40px;border-bottom:4px solid var(--gold);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 79px,rgba(212,175,55,.06) 79px 80px);pointer-events:none}
+.hero .wrap{position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+.logo{width:44px;height:44px;border-radius:10px;border:2px solid var(--gold);background:var(--navy2);display:grid;place-items:center;color:var(--gold);font-weight:700;font-size:1.4rem}
+.brand b{display:block;color:var(--gold);letter-spacing:.08em;font-size:.95rem}
+.brand small{color:#b9c4d6;font-size:.8rem}
+.hero-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:36px;align-items:center}
+.hero h1{font-size:clamp(2.2rem,6vw,3.6rem);font-weight:700;color:#fff}
+.hero h1 em{font-style:normal;color:var(--gold)}
+.hero .sub{color:#c3cddd;font-size:1.08rem;margin-top:16px;max-width:52ch}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.proof{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-size:.88rem;color:#dfe5ee}
+.proof span{display:flex;align-items:center;gap:8px}
+.proof i{width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
+.hero-photo{border-radius:16px;overflow:hidden;border:1px solid rgba(212,175,55,.5);background:var(--navy2)}
+.hero-photo img{aspect-ratio:16/10;object-fit:cover;object-position:50% 75%;width:100%}
+.hero-photo figcaption{padding:12px 16px;font-size:.85rem;color:#c3cddd}
+.hero-photo figcaption b{color:var(--gold)}
+
+/* SECTIONS */
+section{padding:56px 0}
+.head{display:grid;gap:10px;margin-bottom:28px;max-width:680px}
+.head h2{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(1.9rem,4.5vw,2.6rem);color:var(--navy)}
+.head p{color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:14px;padding:22px;display:grid;gap:10px;align-content:start;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}
+a.card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(11,26,48,.08)}
+.card .ico{font-size:1.6rem}
+.card h3{font-size:1.1rem;color:var(--navy)}
+.card p{color:var(--muted);font-size:.95rem}
+.card .go{font-weight:700;font-size:.9rem;color:#8a6a12}
+
+/* DIAGNÓSTICO */
+.diag{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.diag-grid{display:grid;grid-template-columns:1fr 1.3fr;gap:36px;align-items:start}
+.checks{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
+.checks li{display:flex;gap:10px;color:var(--muted)}
+.checks li::before{content:"";flex-shrink:0;width:8px;height:8px;margin-top:9px;background:var(--gold);transform:rotate(45deg)}
+form{background:var(--bg);border:1px solid var(--gold);border-radius:16px;padding:22px;display:grid;gap:18px}
+.fld{display:grid;gap:6px;border:0;margin:0;padding:0;min-width:0}
+.fld>label,.fld legend{font-weight:700;font-size:.97rem;color:var(--navy);padding:0;margin-bottom:6px}
+.fld input[type=text],.fld input[type=email],.fld input[type=tel],.fld select,.fld textarea{width:100%;font:500 16px 'Plus Jakarta Sans',sans-serif;padding:12px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);min-height:48px}
+.fld textarea{min-height:84px;resize:vertical}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,175,55,.2)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;width:100%;height:100%}
+.opt span{display:inline-flex;align-items:center;min-height:44px;padding:9px 15px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-size:.94rem;cursor:pointer}
+.opt input:checked+span{border-color:var(--gold);background:#fbf3d9;font-weight:700;color:var(--navy)}
+.opt input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:.86rem;color:var(--muted)}
+.consent input{width:22px;height:22px;margin-top:1px;accent-color:#d4af37;flex-shrink:0}
+.err{color:var(--bad);font-size:.92rem;font-weight:600;min-height:1.2em}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.result{border:1px solid var(--gold);background:var(--navy);color:#eef1f6;border-radius:16px;padding:26px;display:grid;gap:14px}
+.result .tag{justify-self:start;font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:6px 12px;border-radius:999px;background:rgba(212,175,55,.18);color:var(--gold2)}
+.result h3{font-family:'Cormorant Garamond',Georgia,serif;font-size:1.9rem;color:#fff}
+.result p{color:#c3cddd}
+.result .ctas{display:flex;flex-wrap:wrap;gap:10px}
+.result small{color:#93a1b8}
+
+/* OFERTA */
+.offer{background:var(--navy);color:#eef1f6}
+.offer .head h2{color:#fff}
+.offer .head p{color:#b9c4d6}
+.offer .eyebrow{color:var(--gold)}
+.offers{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}
+.of{border-radius:16px;padding:28px;display:grid;gap:14px;align-content:start}
+.of.main{background:linear-gradient(160deg,#132c52,#0b1a30);border:1px solid var(--gold)}
+.of.alt{background:var(--navy2);border:1px solid #25406a}
+.of h3{font-family:'Cormorant Garamond',Georgia,serif;font-size:1.8rem;color:#fff}
+.of p{color:#b9c4d6}
+.of ul{margin:0;padding:0;list-style:none;display:grid;gap:9px}
+.of li{display:flex;gap:10px;color:#dfe5ee;font-size:.96rem}
+.of li::before{content:"";flex-shrink:0;width:8px;height:8px;margin-top:9px;background:var(--gold);transform:rotate(45deg)}
+.of .ctas{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.badge{justify-self:start;font-size:.74rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+
+/* SOBRE */
+.about{display:grid;grid-template-columns:1fr 1.2fr;gap:32px;align-items:center}
+.about img{border-radius:16px;border:1px solid var(--line);aspect-ratio:16/10;object-fit:cover;width:100%}
+.about .txt{display:grid;gap:14px}
+.about p{color:var(--muted)}
+.contact{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+
+footer{background:#081426;color:#8f9bb0;font-size:.84rem;padding:26px 0 calc(26px + env(safe-area-inset-bottom))}
+footer .wrap{display:grid;gap:6px}
+
+.sticky{display:none}
+@media (max-width:860px){
+  .hero-grid,.diag-grid,.offers,.about{grid-template-columns:1fr}
+  .cards{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  section{padding:44px 0}
+  .cards,.row2{grid-template-columns:1fr}
+  .hero .ctas .btn{flex:1 1 100%}
+  form{padding:16px}
+  .of{padding:22px}
+  .sticky{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--navy);border-top:1px solid rgba(212,175,55,.5);transition:transform .2s}
+  .sticky .btn{flex:1;min-height:46px;padding:10px;font-size:.92rem}
+  .sticky.hide{transform:translateY(110%)}
+  footer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero" id="inicio">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo serif">NC</div>
+      <div><b>NEGOCIOS CON CLARIDAD</b><small>Marleny Gómez · Asesoría fiscal y financiera · Valencia</small></div>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow" style="color:var(--gold)">Para autónomos, S.L. y personas que emprenden</p>
+        <h1 class="serif" style="margin-top:12px">Paguen lo justo y entiendan <em>sus números</em></h1>
+        <p class="sub">Cierren 2026 con estrategia, no con prisas. Aquí tienen nuestros recursos gratuitos, la comunidad y un diagnóstico de 1 minuto para saber qué necesita su negocio antes del 31 de diciembre.</p>
+        <div class="ctas">
+          <a class="btn btn-gold" href="#diagnostico">Hacer mi diagnóstico gratis</a>
+          <a class="btn btn-ghost" href="#auditoria">Auditoría de Cierre 2026</a>
+        </div>
+        <div class="proof">
+          <span><i></i>Taller VIP en Santander WorkCafé</span>
+          <span><i></i>6 simuladores gratuitos</span>
+          <span><i></i>Atención 1 a 1</span>
+        </div>
+      </div>
+      <figure class="hero-photo" style="margin:0">
+        <img src="comunidad.jpg" alt="Grupo de empresarios de la comunidad Negocios con Claridad en el taller de Cierre Fiscal 2026 en el Santander WorkCafé de Valencia" width="1600" height="1200" fetchpriority="high">
+        <figcaption><b>Comunidad Negocios con Claridad</b> · Taller de Estrategia Fiscal y Cierre 2026, Valencia</figcaption>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="recursos">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Recursos gratuitos de la comunidad</p>
+      <h2>Lo que estamos compartiendo con nuestra comunidad</h2>
+      <p>Herramientas y plantillas que usamos en el taller de Cierre 2026. Úsenlas libremente.</p>
+    </div>
+    <div class="cards">
+      <a class="card" href="/" data-track="simuladores">
+        <span class="ico" aria-hidden="true">📊</span>
+        <h3>Web App de simuladores</h3>
+        <p>Metan sus números y vean su margen, su EBITDA, su caja real y una previsión para 2027.</p>
+        <span class="go">Abrir los simuladores →</span>
+      </a>
+      <a class="card" href="/recursos/hoja-de-ruta-autonomos-2026.pdf" target="_blank" rel="noopener">
+        <span class="ico" aria-hidden="true">🧾</span>
+        <h3>Hoja de ruta para autónomos</h3>
+        <p>Gastos deducibles en IRPF e IVA, requisitos para blindarlos y plan de cierre 2026.</p>
+        <span class="go">Descargar PDF →</span>
+      </a>
+      <a class="card" href="/recursos/hoja-de-ruta-sociedades-2026.pdf" target="_blank" rel="noopener">
+        <span class="ico" aria-hidden="true">🏢</span>
+        <h3>Hoja de ruta para S.L.</h3>
+        <p>Impuesto sobre Sociedades, retribución del socio, reserva de capitalización y blindaje.</p>
+        <span class="go">Descargar PDF →</span>
+      </a>
+      <a class="card" href="/guia-ayudas-autonomos/">
+        <span class="ico" aria-hidden="true">🧭</span>
+        <h3>Guía de ayudas para nuevos autónomos</h3>
+        <p>Ayudas y subvenciones para empezar en Valencia y Alicante, explicadas paso a paso.</p>
+        <span class="go">Ver la guía →</span>
+      </a>
+      <a class="card" href="https://www.instagram.com/asesoracontablefinanciera/" target="_blank" rel="noopener">
+        <span class="ico" aria-hidden="true">📱</span>
+        <h3>Contenido semanal en Instagram</h3>
+        <p>Reels y carruseles sobre impuestos, gastos y finanzas para su negocio.</p>
+        <span class="go">@asesoracontablefinanciera →</span>
+      </a>
+      <a class="card" href="#diagnostico">
+        <span class="ico" aria-hidden="true">✅</span>
+        <h3>Diagnóstico de 1 minuto</h3>
+        <p>Les decimos si les conviene la Auditoría de Cierre o empezar por la Academia.</p>
+        <span class="go">Empezar →</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="diagnostico" class="diag">
+  <div class="wrap diag-grid">
+    <div>
+      <div class="head" style="margin-bottom:0">
+        <p class="eyebrow">Diagnóstico gratuito · 1 minuto</p>
+        <h2>¿Qué necesita su negocio antes del 31 de diciembre?</h2>
+        <p>Respondan seis preguntas y les diremos qué les conviene más. Marleny revisa personalmente cada respuesta y les escribe.</p>
+      </div>
+      <ul class="checks">
+        <li>Para autónomos, sociedades limitadas y personas que están emprendiendo en España.</li>
+        <li>Sin compromiso y sin spam: solo les escribimos sobre su caso.</li>
+        <li>Si su cierre es urgente, priorizamos su respuesta.</li>
+      </ul>
+    </div>
+
+    <div>
+      <form name="diagnostico" id="leadForm" method="POST" action="/instagram/" data-netlify="true" netlify-honeypot="empresa-web" novalidate>
+        <input type="hidden" name="form-name" value="diagnostico">
+        <input type="hidden" name="subject" id="lf-subject" value="Nuevo diagnóstico desde Instagram">
+        <input type="hidden" name="temperatura" id="lf-temp" value="">
+        <input type="hidden" name="puntuacion" id="lf-score" value="">
+        <input type="hidden" name="recomendacion" id="lf-reco" value="">
+        <input type="hidden" name="origen" id="lf-origen" value="instagram">
+        <p class="hp" aria-hidden="true"><label>No rellenar <input name="empresa-web" tabindex="-1" autocomplete="off"></label></p>
+
+        <div class="row2">
+          <div class="fld"><label for="lf-nombre">Nombre</label><input id="lf-nombre" name="nombre" type="text" autocomplete="name" required maxlength="80"></div>
+          <div class="fld"><label for="lf-email">Correo electrónico</label><input id="lf-email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="120"></div>
+        </div>
+        <div class="fld"><label for="lf-tel">WhatsApp <span style="font-weight:400;color:var(--muted)">(opcional, para responderles antes)</span></label><input id="lf-tel" name="whatsapp" type="tel" autocomplete="tel" inputmode="tel" maxlength="30"></div>
+
+        <fieldset class="fld"><legend>1. ¿Cuál es su situación?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="perfil" value="Autónomo/a" data-p="2"><span>Autónomo/a</span></label>
+            <label class="opt"><input type="radio" name="perfil" value="Sociedad Limitada (S.L.)" data-p="3"><span>Tengo una S.L.</span></label>
+            <label class="opt"><input type="radio" name="perfil" value="Emprendiendo" data-p="1"><span>Estoy emprendiendo</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="fld"><legend>2. Facturación aproximada al año</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="facturacion" value="Menos de 30.000 €" data-p="0"><span>Menos de 30.000 €</span></label>
+            <label class="opt"><input type="radio" name="facturacion" value="30.000 – 85.000 €" data-p="1"><span>30.000 – 85.000 €</span></label>
+            <label class="opt"><input type="radio" name="facturacion" value="85.000 – 250.000 €" data-p="2"><span>85.000 – 250.000 €</span></label>
+            <label class="opt"><input type="radio" name="facturacion" value="Más de 250.000 €" data-p="3"><span>Más de 250.000 €</span></label>
+          </div>
+        </fieldset>
+
+        <div class="fld"><label for="lf-preo">3. ¿Qué les preocupa más ahora mismo?</label>
+          <select id="lf-preo" name="preocupacion">
+            <option value="">Elijan una opción</option>
+            <option>Pagar demasiados impuestos</option>
+            <option>Saber qué gastos puedo deducir</option>
+            <option>Cómo retirar dinero de mi S.L. pagando menos</option>
+            <option>Ordenar mis números y mi caja</option>
+            <option>Pasar de autónomo a S.L.</option>
+            <option>Empezar bien mi negocio</option>
+            <option>Otra</option>
+          </select>
+        </div>
+
+        <fieldset class="fld"><legend>4. ¿Qué les interesa?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="interes" value="Auditoría Fiscal de Cierre 2026 (1 a 1)" data-p="3"><span>Auditoría de Cierre 1 a 1</span></label>
+            <label class="opt"><input type="radio" name="interes" value="Academia" data-p="1"><span>La Academia</span></label>
+            <label class="opt"><input type="radio" name="interes" value="Las dos" data-p="3"><span>Las dos</span></label>
+            <label class="opt"><input type="radio" name="interes" value="Solo información por ahora" data-p="0"><span>Solo información</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="fld"><legend>5. ¿Cuándo quieren resolverlo?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="plazo" value="Antes del 31 de diciembre" data-p="2"><span>Antes del 31 de diciembre</span></label>
+            <label class="opt"><input type="radio" name="plazo" value="En el primer trimestre de 2027" data-p="1"><span>Primer trimestre de 2027</span></label>
+            <label class="opt"><input type="radio" name="plazo" value="Solo estoy explorando" data-p="0"><span>Solo estoy explorando</span></label>
+          </div>
+        </fieldset>
+
+        <div class="fld"><label for="lf-nota">6. ¿Algo más que debamos saber? <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
+          <textarea id="lf-nota" name="comentario" maxlength="500" placeholder="Por ejemplo: sector, número de empleados o una duda concreta"></textarea>
+        </div>
+
+        <label class="consent"><input type="checkbox" id="lf-ok" name="consentimiento" value="Acepta"><span>Acepto que Negocios con Claridad use estos datos solo para responder a mi consulta. Pueden pedir su borrado cuando quieran escribiendo a marleny@negociosconclaridad.com.</span></label>
+        <p class="err" id="lf-err" role="alert"></p>
+        <button class="btn btn-gold" type="submit" id="lf-btn">Ver mi recomendación</button>
+      </form>
+
+      <div class="result" id="leadResult" hidden tabindex="-1">
+        <span class="tag" id="lr-tag"></span>
+        <h3 id="lr-title"></h3>
+        <p id="lr-text"></p>
+        <div class="ctas">
+          <a class="btn btn-gold" id="lr-main" href="#" target="_blank" rel="noopener"></a>
+          <a class="btn btn-ghost" href="/">Probar los simuladores</a>
+        </div>
+        <small id="lr-note">Hemos recibido sus respuestas. Marleny les escribirá en menos de 48 horas laborables.</small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="auditoria" class="offer">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Su siguiente paso</p>
+      <h2>Dos formas de trabajar con nosotros</h2>
+      <p>Si necesitan resultados antes del cierre, la Auditoría. Si quieren aprender a dominar sus números, la Academia.</p>
+    </div>
+    <div class="offers">
+      <div class="of main">
+        <span class="badge">Plazas limitadas hasta el 31 de diciembre</span>
+        <h3>Auditoría Fiscal de Cierre 2026 · 1 a 1</h3>
+        <p>Una sesión individual con Marleny Gómez para revisar su caso cuando todavía hay margen para actuar.</p>
+        <ul>
+          <li>Revisión de márgenes y gastos deducibles de su actividad.</li>
+          <li>Optimización fiscal: planes de pensiones de empleo, reservas, amortizaciones y deducciones.</li>
+          <li>Blindaje de contratos y operaciones vinculadas para 2027.</li>
+          <li>Hoja de ruta de caja a 90 días y presupuesto 2027.</li>
+        </ul>
+        <div class="ctas">
+          <a class="btn btn-gold" href="https://wa.me/34674522710?text=Hola%20Marleny%2C%20vengo%20de%20Instagram%20y%20quiero%20reservar%20mi%20Auditor%C3%ADa%20Fiscal%20de%20Cierre%202026" target="_blank" rel="noopener">Reservar mi Auditoría</a>
+          <a class="btn btn-ghost" href="#diagnostico">¿Es para mí? Diagnóstico</a>
+        </div>
+      </div>
+      <div class="of alt">
+        <span class="badge">Formación continua</span>
+        <h3>Academia Negocios con Claridad</h3>
+        <p>Los contenidos del taller, ampliados en formato curso, para aprender a su ritmo a leer y controlar sus números.</p>
+        <ul>
+          <li>Fiscalidad práctica para autónomos y sociedades.</li>
+          <li>Caja, márgenes y presupuesto sin ser contable.</li>
+          <li>Plantillas y herramientas descargables.</li>
+        </ul>
+        <div class="ctas">
+          <a class="btn btn-gold" href="https://wa.me/34674522710?text=Hola%20Marleny%2C%20vengo%20de%20Instagram%20y%20quiero%20entrar%20en%20la%20lista%20de%20espera%20de%20la%20Academia" target="_blank" rel="noopener">Unirme a la lista de espera</a>
+          <a class="btn btn-ghost" href="https://negociosconclaridad.com" target="_blank" rel="noopener">Conocer la Academia</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sobre">
+  <div class="wrap about">
+    <img src="marleny.jpg" alt="Marleny Gómez presentando la estrategia fiscal y financiera 2026 a un grupo de empresarios" width="744" height="429" loading="lazy">
+    <div class="txt">
+      <p class="eyebrow">Quién está detrás</p>
+      <h2 class="serif" style="font-size:clamp(1.9rem,4.5vw,2.6rem);color:var(--navy)">Marleny Gómez</h2>
+      <p>CEO de Negocios con Claridad, asesoría fiscal y financiera en Valencia. Ayudo a autónomos, sociedades y personas que emprenden a pagar lo justo, entender sus números y tomar decisiones con datos, con un trato cercano y 1 a 1.</p>
+      <div class="contact">
+        <a class="btn btn-navy" href="https://wa.me/34674522710" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn btn-line" href="mailto:marleny@negociosconclaridad.com">Correo</a>
+        <a class="btn btn-line" href="https://www.instagram.com/asesoracontablefinanciera/" target="_blank" rel="noopener">Instagram</a>
+        <a class="btn btn-line" href="https://negociosconclaridad.com" target="_blank" rel="noopener">Web</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Negocios con Claridad · Asesoría Fiscal y Financiera · Valencia · +34 674 522 710</span>
+    <span>Contenido informativo basado en la normativa vigente a diciembre de 2026. No sustituye el asesoramiento individual.</span>
+  </div>
+</footer>
+
+<div class="sticky" id="sticky">
+  <a class="btn btn-gold" href="#diagnostico">Diagnóstico gratis</a>
+  <a class="btn btn-ghost" href="#auditoria">Auditoría y Academia</a>
+</div>
+
+<script>
+(function(){
+  var f=document.getElementById('leadForm'),res=document.getElementById('leadResult'),err=document.getElementById('lf-err'),btn=document.getElementById('lf-btn');
+  var WA='34674522710';
+  try{var u=new URLSearchParams(location.search);var src=u.get('utm_source')||u.get('origen');if(src)document.getElementById('lf-origen').value=src.slice(0,40);}catch(e){}
+  function pick(n){return f.querySelector('input[name="'+n+'"]:checked');}
+  function val(id){return document.getElementById(id).value.trim();}
+  f.addEventListener('submit',function(e){
+    e.preventDefault();err.textContent='';
+    var nombre=val('lf-nombre'),email=val('lf-email'),preo=val('lf-preo');
+    var p=pick('perfil'),fa=pick('facturacion'),i=pick('interes'),u=pick('plazo');
+    if(!nombre){err.textContent='Escriban su nombre, por favor.';return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){err.textContent='Revisen el correo electrónico.';return;}
+    if(!p||!fa||!preo||!i||!u){err.textContent='Respondan las preguntas 1 a 5 para darles una recomendación.';return;}
+    if(!document.getElementById('lf-ok').checked){err.textContent='Necesitamos su consentimiento para poder responderles.';return;}
+
+    var score=[p,fa,i,u].reduce(function(a,x){return a+(+x.dataset.p);},0);
+    var temp=score>=8?'CALIENTE':score>=5?'TIBIO':'FRÍO';
+    var quiereAcademia=i.value==='Academia'||(p.value==='Emprendiendo'&&i.value!=='Auditoría Fiscal de Cierre 2026 (1 a 1)'&&i.value!=='Las dos');
+    var reco=(temp==='CALIENTE'||(!quiereAcademia&&temp==='TIBIO'))?'Auditoría Fiscal de Cierre 2026':'Academia';
+    document.getElementById('lf-temp').value=temp;
+    document.getElementById('lf-score').value=score+'/11';
+    document.getElementById('lf-reco').value=reco;
+    var emoji=temp==='CALIENTE'?'🔥':temp==='TIBIO'?'🌤️':'❄️';
+    document.getElementById('lf-subject').value=emoji+' Lead '+temp+' ('+score+'/11) · '+nombre+' · '+reco;
+
+    var title,text,main,mainTxt;
+    var waBase='https://wa.me/'+WA+'?text=';
+    if(temp==='CALIENTE'){
+      title='Su caso pide la Auditoría Fiscal de Cierre 2026';
+      text='Por su perfil y su volumen, todavía están a tiempo de ahorrar antes del 31 de diciembre. Marleny les propondrá fecha para su sesión 1 a 1. Si lo prefieren, escríbanle ya por WhatsApp.';
+      mainTxt='Reservar por WhatsApp ahora';
+      main=waBase+encodeURIComponent('Hola Marleny, soy '+nombre+'. Acabo de hacer el diagnóstico y quiero reservar mi Auditoría Fiscal de Cierre 2026.');
+    }else if(reco==='Auditoría Fiscal de Cierre 2026'){
+      title='Les conviene revisar su cierre con nosotros';
+      text='Hay margen para optimizar. Marleny les dirá si la Auditoría de Cierre les compensa este año.';
+      mainTxt='Preguntar por WhatsApp';
+      main=waBase+encodeURIComponent('Hola Marleny, soy '+nombre+'. Acabo de hacer el diagnóstico y quiero saber si me compensa la Auditoría de Cierre 2026.');
+    }else if(temp==='TIBIO'){
+      title='La Academia es un gran punto de partida';
+      text='Aprenderán a controlar sus números a su ritmo. Les avisaremos en cuanto abra la lista de espera.';
+      mainTxt='Unirme a la lista de espera';
+      main=waBase+encodeURIComponent('Hola Marleny, soy '+nombre+'. Acabo de hacer el diagnóstico y quiero entrar en la lista de espera de la Academia.');
+    }else{
+      title='Empiecen por la Academia y nuestros recursos gratuitos';
+      text='Mientras tanto, prueben los simuladores y descarguen la hoja de ruta de su perfil. Les avisaremos de la próxima formación.';
+      mainTxt='Descargar mi hoja de ruta';
+      main=p.value==='Sociedad Limitada (S.L.)'?'/recursos/hoja-de-ruta-sociedades-2026.pdf':'/recursos/hoja-de-ruta-autonomos-2026.pdf';
+    }
+    document.getElementById('lr-tag').textContent=temp==='CALIENTE'?'Prioridad alta':temp==='TIBIO'?'Buen momento para actuar':'Para empezar con buen pie';
+    document.getElementById('lr-title').textContent=title;
+    document.getElementById('lr-text').textContent=text;
+    var m=document.getElementById('lr-main');m.textContent=mainTxt;m.href=main;
+
+    btn.disabled=true;btn.textContent='Enviando…';
+    fetch('/instagram/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()})
+      .then(function(r){if(!r.ok)throw new Error(r.status);show(true);})
+      .catch(function(){show(false);});
+    function show(ok){
+      if(!ok){
+        document.getElementById('lr-note').textContent='No hemos podido guardar sus respuestas automáticamente. Pulsen el botón de WhatsApp para enviárnoslas, por favor.';
+        var msg=['Hola Marleny, acabo de hacer el diagnóstico.','Nombre: '+nombre,'Correo: '+email,'Situación: '+p.value,'Facturación: '+fa.value,'Preocupación: '+preo,'Interés: '+i.value,'Plazo: '+u.value,'Resultado: '+temp+' ('+score+'/11)'].join('\n');
+        m.href=waBase+encodeURIComponent(msg);m.textContent='Enviar mis respuestas por WhatsApp';
+      }
+      f.hidden=true;res.hidden=false;res.focus({preventScroll:true});res.scrollIntoView({block:'start',behavior:'smooth'});
+    }
+  });
+
+  var sc=document.getElementById('sticky'),vis=new Set();
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){e.isIntersecting?vis.add(e.target):vis.delete(e.target);});sc.classList.toggle('hide',vis.size>0);},{threshold:.12});
+    ['inicio','diagnostico','auditoria'].forEach(function(id){io.observe(document.getElementById(id));});
+  }
+})();
+</script>
+</body>
+</html>

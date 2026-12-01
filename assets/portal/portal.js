@@ -182,7 +182,12 @@
   // ===========================================================================
   // NAVEGACIÓN
   // ===========================================================================
-  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, fiscalidad: cargarFiscalidad, documentos: cargarDocumentos, asistente: () => {}, cuenta: cargarCuenta };
+  // Asistente de preguntas: apagado por decisión de la asesora (2026-12-01) para no
+  // tener costes. Para encenderlo, poner true y seguir docs/activar-portal.md, paso 5.
+  const ASISTENTE_ACTIVO = false;
+  if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); }
+  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, fiscalidad: cargarFiscalidad, documentos: cargarDocumentos, cuenta: cargarCuenta };
+  if (ASISTENTE_ACTIVO) CARGAR.asistente = () => {};
   async function irA(vista) {
     Object.keys(CARGAR).forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
     $$('#menu button').forEach((b) => b.classList.toggle('activo', b.dataset.vista === vista));
@@ -470,9 +475,11 @@
       espera.textContent = e.message;
     } finally { $('#f-chat button').disabled = false; }
   }
+  if (ASISTENTE_ACTIVO) {
   $('#f-chat').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#chat-pregunta').value; $('#chat-pregunta').value = ''; preguntar(t); });
   $('#chat-pregunta').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('#f-chat').requestSubmit(); } });
   $('#chat-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) preguntar(ev.target.textContent); });
+  }
 
   // ===========================================================================
   // MI CUENTA

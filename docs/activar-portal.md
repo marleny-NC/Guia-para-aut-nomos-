@@ -32,14 +32,17 @@ Supabase → **Edge Functions → Deploy a new function → Via Editor**. Repite
 | Nombre | Archivo | «Verify JWT» |
 |---|---|---|
 | `alta-cliente` | `supabase/functions/alta-cliente/index.ts` | activado (por defecto) |
-| `asistente` | `supabase/functions/asistente/index.ts` | activado (por defecto) |
+| `asistente` | `supabase/functions/asistente/index.ts` | no hace falta: el asistente está desactivado |
 | `felicitaciones` | `supabase/functions/felicitaciones/index.ts` | **desactivado**: la protege su propia clave |
 
 No hace falta copiar ninguna clave de Supabase: las funciones reciben solas las que necesitan.
 
 Con `alta-cliente` publicada ya puedes dar acceso: en el CRM, abre la ficha del cliente → pestaña **Portal** → **Dar acceso**. Te aparece un enlace para enviárselo por correo o WhatsApp. El cliente lo abre, elige su contraseña y entra.
 
-## 5. Asistente de IA (10 minutos)
+## 5. Asistente de IA (desactivado: sáltate este paso)
+
+Decidiste no ofrecer el asistente de preguntas para no tener costes, así que no aparece en el portal y no hace falta publicar la función `asistente` ni crear la cuenta de Anthropic. Si algún día lo quieres, se enciende cambiando una línea (`ASISTENTE_ACTIVO` en `assets/portal/portal.js`) y siguiendo estos pasos:
+
 
 1. Entra en https://console.anthropic.com, crea la cuenta del despacho y añade un método de pago.
 2. En **Limits**, pon un límite de gasto mensual bajo (por ejemplo 5 €). Con el modelo más económico (Claude Haiku 5.5), cada pregunta cuesta en torno a una décima de céntimo.
@@ -85,7 +88,6 @@ No sale ningún correo hasta que lo apruebes. Si cambias el texto, vuelve a qued
 - **Mis números**: los 45 indicadores con semáforo, una explicación sencilla, la fórmula y la fuente. Solo los periodos que hayas aprobado.
 - **Fiscalidad**: su estrategia fiscal (las propuestas que apruebes en la pestaña «Fiscalidad» de su ficha) y las noticias que le afectan según su forma jurídica, su comunidad y su CNAE, con filtro por tema. Siempre con fuente oficial y fecha.
 - **Documentos**: puede enviarte facturas, extractos y nóminas. Tú los ves en la pestaña Portal y los marcas como revisados.
-- **Asistente**: preguntas y escenarios («¿y si vendo un 10 % más?») sobre sus propios números.
 - **Mi cuenta**: cambiar la contraseña y activar el doble factor (recomendado, no obligatorio).
 
 ## Seguridad

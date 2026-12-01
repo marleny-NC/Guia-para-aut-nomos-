@@ -6,5 +6,5 @@
  */
 window.NCC_CONFIG = {
   SUPABASE_URL: 'https://akljwhvuqfnafracwkbn.supabase.co',
-  SUPABASE_ANON_KEY: 'PEGA_AQUI_LA_CLAVE_ANON_PUBLIC'
+  SUPABASE_ANON_KEY: 'sb_publishable_MvLDpGDLahxtQ7FFP9-J9A_p8AgadgE'
 };

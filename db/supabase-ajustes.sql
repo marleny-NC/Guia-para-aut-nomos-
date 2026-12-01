@@ -9,7 +9,14 @@
 select vault.create_secret(encode(extensions.gen_random_bytes(32), 'base64'), 'clave_datos',
                            'Clave de cifrado de NIF, direcciones, teléfonos y notas');
 
--- 2) Los visitantes sin sesión (rol anon) no pueden tocar nada.
+-- 2) Permisos de los usuarios con sesión (las reglas por fila deciden QUÉ filas ven).
+--    Algunos proyectos nuevos de Supabase no los conceden por defecto.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+
+--    Los visitantes sin sesión (rol anon) no pueden tocar nada.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon;
 revoke execute on function clave_datos() from authenticated;

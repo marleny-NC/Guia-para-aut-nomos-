@@ -28,7 +28,7 @@
     const m = (e && (e.message || e.error_description)) || String(e);
     if (/Invalid login credentials/i.test(m)) return 'Email o contraseña incorrectos.';
     if (/Invalid TOTP|invalid.*code/i.test(m)) return 'El código no es correcto o ha caducado. Prueba con el siguiente.';
-    if (/row-level security|permission denied/i.test(m)) return 'No tienes permiso para esta acción.';
+    if (/row-level security|permission denied/i.test(m)) return 'No tienes permiso para esta acción (' + m + ').';
     return m;
   }
 
@@ -102,7 +102,9 @@
   async function entrar(session) {
     const { data: yo, error } = await sb.from('usuarios').select('rol').eq('id', session.user.id).maybeSingle();
     if (error || !yo || yo.rol !== 'asesora') {
-      aviso('#acceso-msg', 'ko', 'Este acceso es solo para la asesora. Los clientes entran por su portal.');
+      aviso('#acceso-msg', 'ko', error
+        ? 'No se pudo comprobar tu usuario: ' + errorTexto(error) + (error.code ? ' (código ' + error.code + ')' : '')
+        : 'Este acceso es solo para la asesora. Los clientes entran por su portal.');
       await sb.auth.signOut();
       mostrarPaso('#f-login');
       return;

@@ -21,7 +21,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'pgc2007-v1';
+  const VERSION = 'pgc2007-v2';
   const TOLERANCIA = 1; // euros de diferencia admitidos por redondeos
 
   const FUENTE = {
@@ -29,8 +29,15 @@
     bde: 'Banco de España, Central de Balances: definiciones de ratios',
     morosidad: 'Ley 3/2004 de lucha contra la morosidad, art. 4 (BOE-A-2004-21614): plazo máximo legal de pago de 60 días',
     lsc: 'Ley de Sociedades de Capital, RDLeg 1/2010, art. 363.1.e (BOE-A-2010-10544)',
-    despacho: 'Umbral orientativo del despacho (no es una norma)'
+    despacho: 'Umbral orientativo del despacho (no es una norma)',
+    // Bibliografía de la asesora (copias en la carpeta del proyecto: referencias/analisis-financiero)
+    cef: (pag) => `Llorente Olier, J. I., Análisis de estados económico-financieros (CEF), p. ${pag}`,
+    upf: (pag) => `De Falguera, J., Análisis de empresas (UPF Barcelona School of Management, sobre Amat, Análisis integral de empresas), p. ${pag}`,
+    uoc3: (pag) => `Campa Planas, F., Análisis de la cuenta de pérdidas y ganancias (UOC, PID_00200309), p. ${pag}`,
+    uoc6: (pag) => `Campa Planas, F., Análisis de la rentabilidad de la empresa (UOC, PID_00215008), p. ${pag}`,
+    amat: 'Amat, O. y Soldevila, P., Contabilidad y gestión de costes, cap. 2 (umbral de rentabilidad)'
   };
+
 
   // ---------------------------------------------------------------------------
   // 1. LECTURA DE LA EXPORTACIÓN DE SUMAS Y SALDOS
@@ -156,7 +163,7 @@
   const PARTIDA = {
     anc: ['A', 'Activo no corriente'], existencias: ['A', 'Existencias'], clientes: ['A', 'Clientes por ventas y prestación de servicios'],
     deudores_otros: ['A', 'Otros deudores'], ifcp: ['A', 'Inversiones financieras a corto plazo'],
-    otros_ac: ['A', 'Periodificaciones y activos mantenidos para la venta'], tesoreria: ['A', 'Efectivo y otros activos líquidos'],
+    otros_ac: ['A', 'Periodificaciones a corto plazo'], anc_venta: ['A', 'Activos no corrientes mantenidos para la venta'], tesoreria: ['A', 'Efectivo y otros activos líquidos'],
     capital: ['N', 'Capital'], pn_otros: ['N', 'Reservas y otras partidas de patrimonio neto'],
     pnc_fin: ['P', 'Deudas financieras a largo plazo'], pnc_otros: ['P', 'Otros pasivos a largo plazo'],
     pc_fin: ['P', 'Deudas financieras a corto plazo'], proveedores: ['P', 'Proveedores y acreedores comerciales'],
@@ -187,8 +194,8 @@
     ['50', 'pc_fin'], ['51', 'pc_fin'], ['52', 'pc_fin'], ['523', 'pc_otros'], ['526', 'pc_otros'], ['529', 'pc_otros'],
     ['53', 'ifcp'], ['54', 'ifcp'], ['550', 'pn_otros'], ['556', 'pc_otros'], ['557', 'pn_otros'], ['558', 'deudores_otros'],
     ['560', 'pc_otros'], ['561', 'pc_otros'], ['565', 'ifcp'], ['566', 'ifcp'], ['567', 'otros_ac'], ['568', 'pc_otros'], ['569', 'pc_otros'],
-    ['57', 'tesoreria'], ['58', 'otros_ac'], ['585', 'pc_otros'], ['586', 'pc_otros'], ['587', 'pc_otros'], ['588', 'pc_otros'], ['589', 'pc_otros'],
-    ['59', 'ifcp'], ['599', 'otros_ac'],
+    ['57', 'tesoreria'], ['58', 'anc_venta'], ['585', 'pc_otros'], ['586', 'pc_otros'], ['587', 'pc_otros'], ['588', 'pc_otros'], ['589', 'pc_otros'],
+    ['59', 'ifcp'], ['599', 'anc_venta'],
     // Grupo 6: compras y gastos
     ['60', 'aprov'], ['61', 'aprov'], ['62', 'otros_gastos_expl'], ['63', 'otros_gastos_expl'],
     ['630', 'impuesto'], ['633', 'impuesto'], ['638', 'impuesto'], ['64', 'personal'], ['65', 'otros_gastos_expl'],
@@ -211,6 +218,12 @@
     ['553', 'deudores_otros', 'pc_otros'], ['554', 'deudores_otros', 'pc_otros'], ['555', 'deudores_otros', 'pc_otros'],
     ['559', 'ifcp', 'pc_otros'], ['4709', 'deudores_otros', 'pc_otros']];
 
+  // Ingresos y gastos de explotación que no son cobros ni pagos (EBITDA estricto, CEF p. 213):
+  // trabajos para el inmovilizado, subvenciones traspasadas, excesos de provisiones y
+  // deterioros de existencias y créditos comerciales (y sus reversiones).
+  const NO_CAJA = ['73', '746', '795', '693', '793', '694', '695', '794'];
+  const esNoCaja = (c) => NO_CAJA.some((p) => c.startsWith(p));
+
   function partidaDe(cuenta, saldo) {
     for (const [p, deudor, acreedor] of SEGUN_SALDO) if (cuenta.startsWith(p)) return saldo >= 0 ? deudor : acreedor;
     for (const [p, partida] of MAPA) if (cuenta.startsWith(p)) return partida;
@@ -226,7 +239,7 @@
   function agrupar(cuentas) {
     const p = Object.fromEntries(Object.keys(PARTIDA).map((k) => [k, 0]));
     const sinClasificar = [];
-    let sumaDebe = 0, sumaHaber = 0, sumaSaldos = 0, hayDebeHaber = false;
+    let sumaDebe = 0, sumaHaber = 0, sumaSaldos = 0, hayDebeHaber = false, noCaja = 0;
     for (const c of cuentas) {
       const s = Number(c.saldo) || 0;
       sumaSaldos += s;
@@ -237,6 +250,7 @@
         partida = /^[67]/.test(c.cuenta) ? (s > 0 ? 'otros_gastos_expl' : 'otros_ing_expl') : (s > 0 ? 'deudores_otros' : 'pc_otros');
         sinClasificar.push({ cuenta: c.cuenta, descripcion: c.descripcion || '', saldo: s, enviada_a: PARTIDA[partida][1] });
       }
+      if (esNoCaja(String(c.cuenta))) noCaja -= s;
       // Activo: saldo deudor suma. Patrimonio neto, pasivo y resultados: saldo acreedor suma.
       p[partida] += PARTIDA[partida][0] === 'A' ? s : -s;
     }
@@ -253,7 +267,7 @@
     g.deterioro_enajenaciones_inmovilizado = p.det_inmov; // resultado: negativo = pérdida
     g.otros_resultados_explotacion = p.otros_expl;
     g.resultado_explotacion = red(p.incn + p.aprov + p.otros_ing_expl + p.personal + p.otros_gastos_expl + p.amort + p.det_inmov + p.otros_expl);
-    g.ebitda = red(g.resultado_explotacion - p.amort - p.det_inmov);
+    g.ebitda = red(g.resultado_explotacion - p.amort - p.det_inmov - noCaja);
     g.ingresos_financieros = p.ing_fin;
     g.gastos_financieros = red(-p.gast_fin);
     g.otros_resultados_financieros = p.otros_fin;
@@ -269,8 +283,9 @@
     g.deudores = red(p.clientes + p.deudores_otros);
     g.inversiones_financieras_cp = p.ifcp;
     g.otros_activos_corrientes = p.otros_ac;
+    g.activos_mantenidos_venta = p.anc_venta;
     g.tesoreria = p.tesoreria;
-    g.activo_corriente = red(p.existencias + p.clientes + p.deudores_otros + p.ifcp + p.otros_ac + p.tesoreria);
+    g.activo_corriente = red(p.existencias + p.clientes + p.deudores_otros + p.ifcp + p.otros_ac + p.anc_venta + p.tesoreria);
     g.activo_total = red(g.activo_no_corriente + g.activo_corriente);
     g.capital_social = p.capital;
     g.patrimonio_neto = red(p.capital + p.pn_otros + g.resultado_ejercicio);
@@ -278,6 +293,7 @@
     g.proveedores_comerciales = p.proveedores;
     g.pasivo_corriente = red(p.pc_fin + p.proveedores + p.pc_otros);
     g.deuda_financiera = red(p.pnc_fin + p.pc_fin);
+    g.deuda_financiera_cp = p.pc_fin;
     g.pasivo_total = red(g.pasivo_no_corriente + g.pasivo_corriente);
 
     const diferencia = red(g.activo_total - g.patrimonio_neto - g.pasivo_total);
@@ -299,107 +315,230 @@
   const div = (a, b) => (b && isFinite(a) && isFinite(b) ? a / b : null);
   const tramo = (v, rojoHasta, ambarHasta) => (v == null ? null : v < rojoHasta ? 'rojo' : v < ambarHasta ? 'ambar' : 'verde');
   const tramoInverso = (v, verdeHasta, ambarHasta) => (v == null ? null : v <= verdeHasta ? 'verde' : v <= ambarHasta ? 'ambar' : 'rojo');
+  const F = FUENTE;
+
+  /** Necesidades operativas de fondos: activo corriente operativo − pasivo corriente operativo (CEF p. 352-354). */
+  const nof = (g) => (g.activo_corriente - (g.inversiones_financieras_cp || 0)) - (g.pasivo_corriente - (g.deuda_financiera_cp || 0));
 
   /**
    * agregados: salida de agrupar().agregados (o una fila de estados_financieros).
-   * opciones: { dias, forma_juridica, anterior: agregados del periodo anterior, dias_anterior }
-   * Devuelve [{clave, nombre, valor, unidad, semaforo, formula, explicacion, fuente, umbral, anterior, variacion}]
+   * opciones: { dias, iva (0,21 por defecto), forma_juridica, tiene_balance,
+   *             anterior: agregados del periodo anterior, dias_anterior }
+   * Devuelve [{grupo, clave, nombre, valor, unidad, semaforo, formula, explicacion, fuente, umbral, anterior, variacion}]
    */
   function calcular(g, opciones = {}) {
     const dias = opciones.dias || 365;
-    const anual = 365 / dias; // las rentabilidades de un trimestre se pasan a base anual
-    const conBalance = opciones.tiene_balance !== false && (g.activo_total || g.pasivo_total || g.patrimonio_neto);
+    const anual = 365 / dias; // los datos de un trimestre se pasan a base anual cuando se comparan con el balance
+    const iva = opciones.iva == null ? 0.21 : Number(opciones.iva);
+    const conBalance = opciones.tiene_balance !== false && Boolean(g.activo_total || g.pasivo_total || g.patrimonio_neto);
     const ventas = g.importe_neto_cifra_negocios;
+    const a = opciones.anterior || null;
+    const comparables = a && (!opciones.dias_anterior || Math.abs(opciones.dias_anterior - dias) <= 5);
+    // Saldos medios de balance cuando hay balance anterior (CEF p. 383); si no, saldos finales.
+    const media = (k) => (a && a[k] != null ? ((Number(g[k]) || 0) + (Number(a[k]) || 0)) / 2 : Number(g[k]) || 0);
+    const sufijoMedia = a ? ' (saldo medio entre los dos balances)' : ' (saldo final; con el balance anterior se usa el saldo medio)';
     const lista = [];
+    let grupo = '';
     const r = (clave, nombre, valor, unidad, semaforo, formula, explicacion, fuente, umbral) =>
-      lista.push({ clave, nombre, valor: valor == null || !isFinite(valor) ? null : Math.round(valor * 10000) / 10000, unidad, semaforo, formula, explicacion, fuente, umbral });
+      lista.push({ grupo, clave, nombre, valor: valor == null || !isFinite(valor) ? null : Math.round(valor * 10000) / 10000, unidad, semaforo, formula, explicacion, fuente, umbral });
+    const anu = (v) => (v == null ? null : v * anual);
+    const txtAnual = anual !== 1 ? ' × 365 ÷ días del periodo' : '';
 
-    // Márgenes (cuenta de pérdidas y ganancias)
-    const mb = div(ventas - g.aprovisionamientos, ventas);
-    r('margen_bruto', 'Margen bruto', mb, '%', null, '(Cifra de negocios − Aprovisionamientos) ÷ Cifra de negocios',
-      'De cada 100 € que vendes, lo que queda después de pagar la mercancía y materiales.', FUENTE.pgc);
-    r('ebitda', 'EBITDA (resultado bruto de explotación)', g.ebitda, '€', g.ebitda == null ? null : g.ebitda < 0 ? 'rojo' : 'verde',
-      'Resultado de explotación + Amortizaciones + Deterioro y resultado por enajenación del inmovilizado',
-      'Lo que genera el negocio con su actividad antes de amortizaciones, intereses e impuestos.', FUENTE.bde);
+    // ---------------- Márgenes y resultados ----------------
+    grupo = 'Márgenes y resultados';
+    r('margen_bruto', 'Margen bruto', div(ventas - g.aprovisionamientos, ventas), '%', null, '(Cifra de negocios − Aprovisionamientos) ÷ Cifra de negocios',
+      'De cada 100 € que vendes, lo que queda después de pagar la mercancía y materiales.', F.cef('240-241') + '; ' + F.pgc);
+    r('ebitda', 'EBITDA', g.ebitda, '€', g.ebitda == null ? null : g.ebitda < 0 ? 'rojo' : 'verde',
+      'Resultado de explotación + Amortizaciones + Deterioros y resultados del inmovilizado + Otros gastos que no son pagos − Ingresos que no son cobros (trabajos para el inmovilizado, subvenciones traspasadas, excesos de provisiones)',
+      'Lo que genera la actividad antes de amortizaciones, intereses e impuestos, sin contar apuntes que no mueven dinero.', F.cef('213-214'), 'Rojo si es negativo');
     r('margen_ebitda', 'Margen EBITDA', div(g.ebitda, ventas), '%', tramo(div(g.ebitda, ventas), 0, 0.10), 'EBITDA ÷ Cifra de negocios',
-      'Qué parte de las ventas se convierte en beneficio de la actividad, antes de amortizar e intereses.', FUENTE.bde, 'Rojo < 0 %, ámbar < 10 %');
-    r('margen_explotacion', 'Margen de explotación', div(g.resultado_explotacion, ventas), '%', tramo(div(g.resultado_explotacion, ventas), 0, 0.05),
-      'Resultado de explotación ÷ Cifra de negocios', 'Beneficio de la actividad por cada euro vendido.', FUENTE.pgc, 'Rojo < 0 %, ámbar < 5 %');
-    r('margen_neto', 'Margen neto', div(g.resultado_ejercicio, ventas), '%', tramo(div(g.resultado_ejercicio, ventas), 0, 0.05),
-      'Resultado del ejercicio ÷ Cifra de negocios', 'Beneficio final, después de intereses e impuestos, por cada euro vendido.', FUENTE.pgc, 'Rojo < 0 %, ámbar < 5 %');
+      'Qué parte de las ventas se convierte en resultado de la actividad antes de amortizar e intereses.', F.cef(241), 'Rojo < 0 %, ámbar < 10 % (orientativo del despacho)');
+    r('margen_explotacion', 'Margen de explotación (BAII ÷ ventas)', div(g.resultado_explotacion, ventas), '%', tramo(div(g.resultado_explotacion, ventas), 0, 0.05),
+      'Resultado de explotación ÷ Cifra de negocios', 'Beneficio de la actividad por cada euro vendido, sin contar cómo se financia el negocio.', F.cef(241) + '; ' + F.uoc6(13), 'Rojo < 0 %, ámbar < 5 % (orientativo del despacho)');
+    r('margen_neto', 'Margen neto', div(g.resultado_ejercicio, ventas), '%', tramo(div(g.resultado_ejercicio, ventas), 0, 0.03),
+      'Resultado del ejercicio ÷ Cifra de negocios', 'Beneficio final, después de intereses e impuestos, por cada euro vendido.', F.cef(242) + '; ' + F.upf(54), 'Rojo < 0 %, ámbar < 3 % (en el libro, las empresas de éxito del sector informático superan el 3 %)');
     r('peso_personal', 'Peso de los gastos de personal', div(g.gastos_personal, ventas), '%', null, 'Gastos de personal ÷ Cifra de negocios',
-      'Cuánto de cada euro vendido se destina a sueldos y Seguridad Social.', FUENTE.bde);
+      'Cuánto de cada euro vendido se destina a sueldos y Seguridad Social.', F.cef(241));
+    const gfv = div(g.gastos_financieros, ventas);
+    r('gastos_financieros_ventas', 'Gastos financieros sobre ventas', gfv, '%', tramoInverso(gfv, 0.03, 0.05), 'Gastos financieros ÷ Cifra de negocios',
+      'Cuánto de cada euro vendido se va en intereses.', F.upf('22 y 54'), 'Verde < 3 % (ideal del libro), ámbar ≤ 5 %');
+    // Punto muerto: sin contabilidad de costes, se toman como variables los aprovisionamientos.
+    const cv = g.aprovisionamientos, cf = g.gastos_personal + g.otros_gastos_explotacion + g.amortizaciones;
+    const pe = ventas > 0 && cv < ventas ? cf / (1 - cv / ventas) : null;
+    r('punto_equilibrio', 'Punto de equilibrio (umbral de rentabilidad)', pe, '€', pe == null ? null : ventas >= pe ? 'verde' : 'rojo',
+      'Costes fijos ÷ (1 − Costes variables ÷ Ventas). Estimación: variables = aprovisionamientos; fijos = personal + otros gastos de explotación + amortizaciones',
+      'Las ventas del periodo necesarias para no ganar ni perder. Es una estimación: si el cliente tiene otros costes variables (comisiones, transportes…), el punto real es más alto.',
+      F.uoc3(35) + '; ' + F.amat, 'Rojo si las ventas no llegan al punto de equilibrio');
+    const ms = pe != null ? div(ventas - pe, ventas) : null;
+    r('margen_seguridad', 'Margen de seguridad', ms, '%', tramo(ms, 0, 0.10), '(Ventas − Punto de equilibrio) ÷ Ventas',
+      'Cuánto podrían caer las ventas antes de entrar en pérdidas.', F.uoc3(35), 'Rojo < 0 %, ámbar < 10 % (orientativo del despacho)');
 
     if (conBalance) {
-      // Rentabilidad
-      const roa = div(g.resultado_explotacion, g.activo_total);
-      r('roa', 'Rentabilidad económica (ROA)' + (anual !== 1 ? ' anualizada' : ''), roa == null ? null : roa * anual, '%', tramo(roa == null ? null : roa * anual, 0, 0.05),
-        'Resultado de explotación ÷ Activo total' + (anual !== 1 ? ' × 365 ÷ días del periodo' : ''),
-        'Lo que rinden todos los bienes y derechos del negocio, se financien como se financien.', FUENTE.bde, 'Rojo < 0 %, ámbar < 5 %');
-      const roe = g.patrimonio_neto > 0 ? div(g.resultado_ejercicio, g.patrimonio_neto) : null;
-      r('roe', 'Rentabilidad financiera (ROE)' + (anual !== 1 ? ' anualizada' : ''), roe == null ? null : roe * anual, '%', tramo(roe == null ? null : roe * anual, 0, 0.05),
-        'Resultado del ejercicio ÷ Patrimonio neto' + (anual !== 1 ? ' × 365 ÷ días del periodo' : '') + ' (solo si el patrimonio neto es positivo)',
-        'Lo que rinde el dinero que han puesto los propietarios.', FUENTE.bde, 'Rojo < 0 %, ámbar < 5 %');
+      // ---------------- Rentabilidad ----------------
+      grupo = 'Rentabilidad';
+      const re = anu(div(g.resultado_explotacion, g.activo_total));
+      r('roa', 'Rentabilidad económica (ROA)' + (anual !== 1 ? ' anualizada' : ''), re, '%', tramo(re, 0, 0.05),
+        'Resultado de explotación (BAII) ÷ Activo total' + txtAnual, 'Lo que rinden todos los bienes y derechos del negocio, se financien como se financien.',
+        F.uoc6(13) + '; ' + F.bde, 'Rojo < 0 %, ámbar < 5 % (orientativo del despacho; compárala con su sector)');
+      const rf = g.patrimonio_neto > 0 ? anu(div(g.resultado_ejercicio, g.patrimonio_neto)) : null;
+      r('roe', 'Rentabilidad financiera (ROE)' + (anual !== 1 ? ' anualizada' : ''), rf, '%', tramo(rf, 0, 0.05),
+        'Resultado del ejercicio ÷ Patrimonio neto' + txtAnual + ' (solo si el patrimonio neto es positivo)', 'Lo que rinde el dinero que han puesto los propietarios.',
+        F.uoc6(15), 'Rojo < 0 %, ámbar < 5 % (orientativo del despacho)');
+      r('rotacion_activo', 'Rotación del activo', anu(div(ventas, g.activo_total)), 'x', null, 'Cifra de negocios ÷ Activo total' + txtAnual,
+        'Cuántos euros se venden al año por cada euro invertido en el negocio. ROA = margen × rotación.', F.uoc6(13) + '; ' + F.upf(53));
+      const apal = g.patrimonio_neto > 0 && g.resultado_explotacion ? (g.activo_total / g.patrimonio_neto) * (g.resultado_antes_impuestos / g.resultado_explotacion) : null;
+      r('apalancamiento_financiero', 'Apalancamiento financiero', apal, 'x', apal == null ? null : apal > 1 ? 'verde' : apal < 1 ? 'rojo' : 'ambar',
+        '(Activo ÷ Patrimonio neto) × (Resultado antes de impuestos ÷ Resultado de explotación)',
+        'Si es mayor que 1, endeudarse está mejorando la rentabilidad de los propietarios; si es menor, la está empeorando.', F.uoc6('16-18'), 'Verde > 1, rojo < 1');
+      r('efecto_fiscal', 'Efecto fiscal', g.resultado_antes_impuestos > 0 ? g.resultado_ejercicio / g.resultado_antes_impuestos : null, 'x', null,
+        'Resultado del ejercicio ÷ Resultado antes de impuestos', 'Qué parte del beneficio queda después del impuesto (1 − tipo efectivo).', F.uoc6(16) + '; ' + F.cef(242));
+      const costeDeuda = media('deuda_financiera') > 0 ? anu(g.gastos_financieros / media('deuda_financiera')) : null;
+      r('coste_deuda', 'Coste medio de la deuda financiera', costeDeuda, '%', null, 'Gastos financieros ÷ Deuda financiera' + sufijoMedia + txtAnual,
+        'El tipo de interés medio que se está pagando a bancos y financieras.', F.cef(242) + '; ' + F.upf(22));
+      const dif = re != null && costeDeuda != null ? re - costeDeuda : null;
+      r('diferencial_rentabilidad', 'Rentabilidad económica − coste de la deuda', dif, '%', dif == null ? null : dif >= 0 ? 'verde' : 'rojo',
+        'ROA − Coste medio de la deuda', 'Si es positivo, cada euro prestado rinde más de lo que cuesta.', F.uoc6(18), 'Rojo si es negativo');
 
-      // Liquidez
+      // ---------------- Liquidez ----------------
+      grupo = 'Liquidez';
       const liq = div(g.activo_corriente, g.pasivo_corriente);
       r('liquidez', 'Liquidez general', liq, 'x', tramo(liq, 1, 1.5), 'Activo corriente ÷ Pasivo corriente',
-        'Por cada euro que hay que pagar en menos de un año, cuántos euros hay para cobrar o vender en ese plazo.', FUENTE.bde, 'Rojo < 1, ámbar < 1,5');
-      const acida = div(g.activo_corriente - g.existencias, g.pasivo_corriente);
-      r('prueba_acida', 'Prueba ácida', acida, 'x', tramo(acida, 0.7, 1), '(Activo corriente − Existencias) ÷ Pasivo corriente',
-        'Lo mismo que la liquidez, pero sin contar el almacén, que tarda más en convertirse en dinero.', FUENTE.bde, 'Rojo < 0,7, ámbar < 1');
-      const disp = div(g.tesoreria, g.pasivo_corriente);
-      r('disponibilidad', 'Disponibilidad inmediata', disp, 'x', tramo(disp, 0.1, 0.2), 'Tesorería ÷ Pasivo corriente',
-        'Qué parte de las deudas a corto se podría pagar hoy con el dinero del banco.', FUENTE.bde, 'Rojo < 0,1, ámbar < 0,2');
+        'Por cada euro que hay que pagar en menos de un año, cuántos euros hay para cobrar o vender en ese plazo. Muy por encima de 2 puede indicar dinero ocioso.',
+        F.cef(342) + '; ' + F.upf(22), 'Rojo < 1, ámbar < 1,5 (ideal del libro: 1,5 a 2)');
+      const acida = div(g.activo_corriente - g.existencias - (g.activos_mantenidos_venta || 0), g.pasivo_corriente);
+      r('prueba_acida', 'Test ácido (tesorería)', acida, 'x', tramo(acida, 0.7, 1), '(Activo corriente − Existencias − Activos no corrientes mantenidos para la venta) ÷ Pasivo corriente',
+        'Lo mismo que la liquidez, pero sin contar el almacén ni lo que está a la venta, que tardan más en convertirse en dinero.',
+        F.cef('342-343') + '; ' + F.upf(22), 'Rojo < 0,7, ámbar < 1 (ideal del libro: 1)');
+      const disp = div(g.tesoreria + (g.inversiones_financieras_cp || 0), g.pasivo_corriente);
+      r('disponibilidad', 'Disponibilidad inmediata', disp, 'x', tramo(disp, 0.1, 0.3), '(Tesorería + Inversiones financieras a corto) ÷ Pasivo corriente',
+        'Qué parte de las deudas a corto se podría pagar hoy con el dinero del banco y depósitos.', F.cef(160) + '; ' + F.upf(22), 'Rojo < 0,1, ámbar < 0,3 (ideal del libro: 0,3)');
       const fm = g.activo_corriente - g.pasivo_corriente;
       r('fondo_maniobra', 'Fondo de maniobra', fm, '€', fm < 0 ? 'rojo' : 'verde', 'Activo corriente − Pasivo corriente',
-        'El colchón que queda tras atender las deudas a corto con lo que se cobra a corto. Si es negativo, hay tensión de caja.', FUENTE.pgc, 'Rojo si es negativo');
+        'El colchón que queda tras atender las deudas a corto con lo que se cobra a corto. Si es negativo, hay tensión de caja.', F.cef(353) + '; ' + F.upf(38), 'Rojo si es negativo');
+      const fmpc = div(fm, g.pasivo_corriente);
+      r('fondo_maniobra_pc', 'Fondo de maniobra sobre pasivo corriente', fmpc, 'x', tramo(fmpc, 0, 0.5), 'Fondo de maniobra ÷ Pasivo corriente',
+        'El tamaño del colchón en relación con las deudas a corto.', F.upf(22), 'Rojo < 0, ámbar < 0,5 (ideal del libro: 0,5 a 1)');
+      const nofv = nof(g);
+      r('nof', 'Necesidades operativas de fondos (fondo de maniobra necesario)', nofv, '€', null,
+        '(Activo corriente − Inversiones financieras a corto) − (Pasivo corriente − Deudas con bancos a corto)',
+        'El dinero que la actividad necesita tener inmovilizado en almacén y clientes, descontado lo que financian proveedores, Hacienda y Seguridad Social.',
+        F.cef('348-354') + '; ' + F.upf(39));
+      const exc = fm - nofv;
+      r('fm_menos_nof', 'Fondo de maniobra − necesidades operativas', exc, '€', exc < 0 ? 'rojo' : 'verde', 'Fondo de maniobra − NOF',
+        'Si es negativo (déficit), la actividad se está sosteniendo con crédito bancario a corto; si es positivo, con recursos estables.',
+        F.cef('357-358'), 'Rojo si hay déficit');
 
-      // Endeudamiento y solvencia
+      // ---------------- Endeudamiento y solvencia ----------------
+      grupo = 'Endeudamiento y solvencia';
       const end = div(g.pasivo_total, g.patrimonio_neto + g.pasivo_total);
-      r('endeudamiento', 'Endeudamiento', end, '%', tramoInverso(end, 0.6, 0.75), 'Pasivo total ÷ (Patrimonio neto + Pasivo total)',
-        'Qué parte del negocio se financia con deudas y no con dinero propio.', FUENTE.bde, 'Verde ≤ 60 %, ámbar ≤ 75 %');
-      const solv = div(g.activo_total, g.pasivo_total);
-      r('solvencia', 'Solvencia (garantía)', solv, 'x', tramo(solv, 1, 1.5), 'Activo total ÷ Pasivo total',
-        'Cuántas veces cubren los bienes del negocio todas sus deudas.', FUENTE.bde, 'Rojo < 1, ámbar < 1,5');
+      r('endeudamiento', 'Endeudamiento', end, '%', tramoInverso(end, 0.6, 0.7), 'Pasivo exigible ÷ (Patrimonio neto + Pasivo exigible)',
+        'Qué parte del negocio se financia con deudas y no con dinero propio. Por debajo de 40 % el libro habla de exceso de capitales propios.',
+        F.cef(159) + '; ' + F.upf('22 y 54'), 'Verde ≤ 60 %, ámbar ≤ 70 % (ideal del libro: 40-60 %)');
+      const aut = div(g.patrimonio_neto, g.pasivo_total);
+      r('autonomia', 'Autonomía financiera', aut, 'x', tramo(aut, 0.43, 0.67), 'Patrimonio neto ÷ Pasivo exigible',
+        'Cuántos euros propios hay por cada euro de deuda.', F.cef(160) + '; ' + F.upf(22), 'Rojo < 0,43, ámbar < 0,67 (equivalen a endeudamiento del 70 % y 60 %; ideal del libro 0,7-1,5)');
+      const gar = div(g.activo_total, g.pasivo_total);
+      r('solvencia', 'Garantía (solvencia)', gar, 'x', tramo(gar, 1, 1.5), 'Activo total ÷ Pasivo exigible',
+        'Cuántas veces cubren los bienes del negocio todas sus deudas. Por debajo de 1 hay más deudas que bienes.',
+        F.cef(344) + '; ' + F.upf(22), 'Rojo < 1 (libro), ámbar < 1,5 (orientativo del despacho)');
+      const cal = div(g.pasivo_corriente, g.pasivo_total);
+      r('calidad_deuda', 'Calidad de la deuda', cal, '%', tramoInverso(cal, 0.6, 0.8), 'Pasivo corriente ÷ Pasivo exigible',
+        'Qué parte de la deuda vence en menos de un año. Cuanto menor, más cómoda es la deuda.', F.upf('22 y 54'), 'Verde ≤ 60 % (referencia del libro para empresas de éxito del sector informático), ámbar ≤ 80 % (orientativo del despacho)');
+      const cob = g.activo_no_corriente > 0 ? (g.patrimonio_neto + g.pasivo_no_corriente) / g.activo_no_corriente : null;
+      r('cobertura_inmovilizado', 'Cobertura del inmovilizado', cob, 'x', cob == null ? null : cob < 1 ? 'rojo' : 'verde',
+        '(Patrimonio neto + Pasivo no corriente) ÷ Activo no corriente', 'Si es mayor que 1, el inmovilizado está financiado con recursos estables y sobra para el circulante.',
+        F.cef(344), 'Rojo < 1');
+      const cobInt = g.gastos_financieros > 0 ? g.resultado_explotacion / g.gastos_financieros : null;
+      r('cobertura_intereses', 'Cobertura de gastos financieros', cobInt, 'x', tramo(cobInt, 1.5, 3), 'Resultado de explotación (BAII) ÷ Gastos financieros',
+        'Cuántas veces cubre el resultado de la actividad los intereses.', F.cef(242) + '; ' + F.upf(22), 'Rojo < 1,5, ámbar < 3 (orientativo del despacho; el libro: «elevado»)');
       const dfn = g.deuda_financiera - g.tesoreria - (g.inversiones_financieras_cp || 0);
       const dfnEbitda = g.ebitda > 0 ? dfn / (g.ebitda * anual) : null;
-      r('deuda_neta_ebitda', 'Deuda financiera neta ÷ EBITDA', dfnEbitda, 'x',
-        g.ebitda > 0 ? tramoInverso(dfnEbitda, 3, 4.5) : (dfn > 0 ? 'rojo' : null),
+      r('deuda_neta_ebitda', 'Deuda financiera neta ÷ EBITDA', dfnEbitda, 'x', g.ebitda > 0 ? tramoInverso(dfnEbitda, 3, 4.5) : (dfn > 0 ? 'rojo' : null),
         '(Deudas con bancos y financieras − Tesorería − Inversiones financieras a corto) ÷ EBITDA anual',
-        'Cuántos años de resultado bruto harían falta para devolver la deuda bancaria neta.', FUENTE.bde, 'Verde ≤ 3, ámbar ≤ 4,5; rojo si hay deuda y el EBITDA no es positivo');
-      r('coste_deuda', 'Coste medio de la deuda financiera', g.deuda_financiera > 0 ? (g.gastos_financieros / g.deuda_financiera) * anual : null, '%', null,
-        'Gastos financieros ÷ Deuda financiera (anualizado)', 'El tipo de interés medio que se está pagando.', FUENTE.bde);
+        'Cuántos años de resultado bruto harían falta para devolver la deuda bancaria neta.', F.bde + '; ' + F.uoc6(15) + ' (deuda financiera neta)',
+        'Verde ≤ 3, ámbar ≤ 4,5 (orientativo del despacho); rojo si hay deuda y el EBITDA no es positivo');
 
-      // Ciclo de cobros y pagos
-      const pmc = ventas > 0 ? (g.clientes_comerciales / ventas) * dias : null;
-      r('periodo_cobro', 'Periodo medio de cobro', pmc, 'días', tramoInverso(pmc, 60, 90), 'Clientes ÷ Cifra de negocios × días del periodo',
-        'Días que tardan de media los clientes en pagar. Los saldos de clientes incluyen IVA y las ventas no, así que el dato sale algo alto.',
-        FUENTE.morosidad, 'Verde ≤ 60 días, ámbar ≤ 90');
+      // ---------------- Ciclo de explotación ----------------
+      grupo = 'Ciclo de explotación';
+      const pma = g.aprovisionamientos > 0 && media('existencias') > 0 ? (media('existencias') / g.aprovisionamientos) * dias : null;
+      r('periodo_almacen', 'Periodo medio de almacenamiento', pma, 'días', null, 'Existencias' + sufijoMedia + ' ÷ Aprovisionamientos × días',
+        'Días que pasa de media la mercancía en el almacén hasta que se consume o vende.', F.cef('382-384'));
+      r('rotacion_existencias', 'Rotación de existencias', pma ? 365 / pma : null, 'x', null, 'Aprovisionamientos ÷ Existencias (anual)',
+        'Cuántas veces al año se renueva el almacén.', F.upf(22));
+      const pmc = ventas > 0 ? (media('clientes_comerciales') / (ventas * (1 + iva))) * dias : null;
+      r('periodo_cobro', 'Periodo medio de cobro', pmc, 'días', tramoInverso(pmc, 60, 90),
+        `Clientes${sufijoMedia} ÷ (Cifra de negocios × ${(1 + iva).toLocaleString('es-ES')}) × días`,
+        'Días que tardan de media los clientes en pagar. Las ventas se multiplican por el IVA porque el saldo de clientes lo incluye.',
+        F.cef(382) + '; ' + F.upf(22) + '; ' + F.morosidad, 'Verde ≤ 60 días (plazo legal), ámbar ≤ 90');
       const compras = g.aprovisionamientos + g.otros_gastos_explotacion;
-      const pmp = compras > 0 ? (g.proveedores_comerciales / compras) * dias : null;
-      r('periodo_pago', 'Periodo medio de pago', pmp, 'días', tramoInverso(pmp, 60, 90), 'Proveedores y acreedores ÷ (Aprovisionamientos + Otros gastos de explotación) × días',
-        'Días que se tarda de media en pagar a proveedores. Es una aproximación de balance, no el cálculo oficial de la memoria (Resolución ICAC de 29-1-2016).',
-        FUENTE.morosidad, 'Verde ≤ 60 días, ámbar ≤ 90');
+      const pmp = compras > 0 ? (media('proveedores_comerciales') / (compras * (1 + iva))) * dias : null;
+      r('periodo_pago', 'Periodo medio de pago', pmp, 'días', tramoInverso(pmp, 60, 90),
+        `Proveedores y acreedores${sufijoMedia} ÷ ((Aprovisionamientos + Otros gastos de explotación) × ${(1 + iva).toLocaleString('es-ES')}) × días`,
+        'Días que se tarda de media en pagar a proveedores. El libro usa solo las compras; aquí se suman los servicios porque el saldo incluye a los acreedores (cuenta 41). No es el cálculo oficial de la memoria (Resolución ICAC de 29-1-2016).',
+        F.cef(382) + '; ' + F.upf(22) + '; ' + F.morosidad, 'Verde ≤ 60 días (plazo legal), ámbar ≤ 90');
+      const madur = pmc != null ? (pma || 0) + pmc : null;
+      r('ciclo_maduracion', 'Ciclo de maduración', madur, 'días', null, 'Periodo de almacenamiento + Periodo de cobro',
+        'Días que pasan desde que entra la mercancía hasta que se cobra la venta.', F.upf(38) + '; ' + F.cef(379));
+      const caja = madur != null && pmp != null ? madur - pmp : null;
+      r('ciclo_caja', 'Ciclo de caja', caja, 'días', null, 'Almacenamiento + Cobro − Pago',
+        'Días que el negocio tiene que financiar por su cuenta entre que paga a proveedores y cobra a clientes. Si es negativo, los proveedores financian la actividad.',
+        F.cef(379) + '; ' + F.upf(53));
     }
 
-    // Crecimiento frente al periodo anterior (solo si los periodos son comparables)
-    const a = opciones.anterior;
-    const comparables = a && (!opciones.dias_anterior || Math.abs(opciones.dias_anterior - dias) <= 5);
-    if (a && comparables) {
+    // ---------------- Autofinanciación y flujos ----------------
+    grupo = 'Autofinanciación y flujos de caja';
+    const cfl = g.resultado_ejercicio + g.amortizaciones;
+    r('cash_flow', 'Cash flow (autofinanciación generada)', cfl, '€', cfl < 0 ? 'rojo' : 'verde', 'Resultado del ejercicio + Amortizaciones',
+      'Recursos que genera el negocio en el periodo para devolver deudas, invertir o repartir.', F.upf('47 y 53'), 'Rojo si es negativo');
+    const cfv = div(cfl, ventas);
+    r('cash_flow_ventas', 'Cash flow sobre ventas', cfv, '%', tramo(cfv, 0, 0.05), 'Cash flow ÷ Cifra de negocios',
+      'Recursos generados por cada euro vendido.', F.upf(54), 'Rojo < 0 %, ámbar < 5 % (en el libro, las empresas de éxito del sector informático superan el 5 %)');
+    if (conBalance) r('cash_flow_activo', 'Cash flow sobre activo', anu(div(cfl, g.activo_total)), '%', null, 'Cash flow ÷ Activo total' + txtAnual,
+      'Recursos generados por cada euro invertido.', F.upf(53));
+    if (conBalance && a && a.activo_corriente != null && a.deuda_financiera_cp != null) {
+      const bai = g.resultado_antes_impuestos;
+      const t = bai > 0 ? Math.min(Math.max(g.impuesto_beneficios / bai, 0), 1) : 0;
+      const dAnc = g.activo_no_corriente - (Number(a.activo_no_corriente) || 0);
+      const dNof = nof(g) - nof(Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Number(v) || 0])));
+      const fcl = g.resultado_explotacion * (1 - t) + g.amortizaciones - (dAnc + g.amortizaciones) - dNof;
+      r('flujo_caja_libre', 'Flujo de caja libre (estimado)', fcl, '€', null,
+        'BAII × (1 − tipo efectivo) + Amortizaciones − Inversión en inmovilizado − Aumento de NOF. Inversión en inmovilizado = variación del activo no corriente neto + amortizaciones',
+        'El dinero que deja la actividad después de invertir en inmovilizado y en circulante; con él se pagan deudas e intereses y se reparten dividendos.',
+        F.cef('222-223'));
+    }
+
+    // ---------------- Crecimiento ----------------
+    if (comparables) {
+      grupo = 'Crecimiento';
       const crec = (act, ant) => (ant && ant > 0 ? act / ant - 1 : null);
-      const cv = crec(ventas, a.importe_neto_cifra_negocios);
-      r('crecimiento_ventas', 'Crecimiento de las ventas', cv, '%', cv == null ? null : cv < 0 ? 'rojo' : 'verde',
-        '(Cifra de negocios actual ÷ Cifra de negocios anterior) − 1', 'Cuánto han subido o bajado las ventas respecto al periodo anterior.', FUENTE.pgc, 'Rojo si bajan');
-      r('crecimiento_ebitda', 'Crecimiento del EBITDA', crec(g.ebitda, a.ebitda), '%', null, '(EBITDA actual ÷ EBITDA anterior) − 1',
-        'Cuánto ha mejorado o empeorado el resultado de la actividad. Solo se calcula si el EBITDA anterior era positivo.', FUENTE.pgc);
-      if (conBalance) r('crecimiento_activo', 'Crecimiento del activo', crec(g.activo_total, a.activo_total), '%', null,
-        '(Activo total actual ÷ Activo total anterior) − 1', 'Cuánto ha crecido el tamaño del negocio.', FUENTE.pgc);
+      const cvta = crec(ventas, Number(a.importe_neto_cifra_negocios));
+      r('crecimiento_ventas', 'Evolución de las ventas', cvta, '%', cvta == null ? null : cvta < 0 ? 'rojo' : 'verde',
+        '(Ventas del periodo − Ventas del periodo anterior) ÷ Ventas del periodo anterior', 'Cuánto han subido o bajado las ventas.', F.cef(240), 'Rojo si bajan');
+      r('crecimiento_ebitda', 'Evolución del EBITDA', crec(g.ebitda, Number(a.ebitda)), '%', null, '(EBITDA actual − EBITDA anterior) ÷ EBITDA anterior',
+        'Cuánto ha mejorado o empeorado el resultado de la actividad. Solo si el EBITDA anterior era positivo.', F.cef(241));
+      if (conBalance) r('crecimiento_activo', 'Evolución del activo', crec(g.activo_total, Number(a.activo_total)), '%', null,
+        '(Activo actual − Activo anterior) ÷ Activo anterior', 'Cuánto ha crecido el tamaño del negocio.', F.cef(159));
+      const dv = ventas - Number(a.importe_neto_cifra_negocios);
+      const ao = dv ? (g.resultado_explotacion - Number(a.resultado_explotacion)) / dv : null;
+      r('apalancamiento_operativo', 'Apalancamiento operativo', ao, '%', null, 'Variación del resultado de explotación ÷ Variación de las ventas',
+        'Qué parte del aumento (o caída) de ventas ha llegado al resultado. Alto = los costes fijos se están diluyendo.', F.uoc3('36-37'));
     }
 
-    // Comparativa ratio a ratio
-    if (a && comparables) {
-      const previos = new Map(calcular(a, { dias: opciones.dias_anterior || dias, forma_juridica: opciones.forma_juridica }).map((x) => [x.clave, x.valor]));
+    // ---------------- Riesgo ----------------
+    if (conBalance && g.patrimonio_neto > 0 && g.activo_total > 0 && g.pasivo_corriente > 0) {
+      grupo = 'Riesgo de insolvencia';
+      const bn = g.resultado_ejercicio * anual;
+      const z = -3.9 + 1.28 * (g.activo_corriente / g.pasivo_corriente) + 6.1 * (g.patrimonio_neto / (g.patrimonio_neto + g.pasivo_total))
+        + 6.5 * (bn / g.activo_total) + 4.8 * (bn / g.patrimonio_neto);
+      r('z_amat', 'Indicador Z para empresas españolas', z, 'x', z < 0 ? 'rojo' : 'verde',
+        '−3,9 + 1,28 × Activo corriente ÷ Pasivo corriente + 6,1 × Patrimonio neto ÷ (PN + Pasivo) + 6,5 × Beneficio neto ÷ Activo + 4,8 × Beneficio neto ÷ Patrimonio neto',
+        'Indicador estadístico de riesgo: negativo anticipa posibles problemas graves si no se toman medidas. Es orientativo, no un diagnóstico.',
+        F.upf(23) + ' (Amat, Análisis integral de empresas, apdo. 8.4)', 'Rojo si es negativo');
+    }
+
+    // Comparativa ratio a ratio con el periodo anterior
+    if (comparables) {
+      const previos = new Map(calcular(a, { dias: opciones.dias_anterior || dias, iva, forma_juridica: opciones.forma_juridica }).map((x) => [x.clave, x.valor]));
       lista.forEach((x) => {
         x.anterior = previos.has(x.clave) ? previos.get(x.clave) : null;
         x.variacion = x.valor != null && x.anterior != null ? Math.round((x.valor - x.anterior) * 10000) / 10000 : null;

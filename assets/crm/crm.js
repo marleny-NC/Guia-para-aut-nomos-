@@ -489,7 +489,7 @@
   const fmtVar = (v, u) => (v == null ? '' : (v > 0 ? '+' : '') + (u === '%' ? (v * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' pt' : fmt(v, u)));
   const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
   const CAMPOS_EF = ['activo_no_corriente', 'existencias', 'clientes_comerciales', 'deudores', 'inversiones_financieras_cp', 'otros_activos_corrientes',
-    'tesoreria', 'activo_corriente', 'activo_total', 'capital_social', 'patrimonio_neto', 'pasivo_no_corriente', 'proveedores_comerciales',
+    'tesoreria', 'activos_mantenidos_venta', 'deuda_financiera_cp', 'activo_corriente', 'activo_total', 'capital_social', 'patrimonio_neto', 'pasivo_no_corriente', 'proveedores_comerciales',
     'deuda_financiera', 'pasivo_corriente', 'pasivo_total', 'importe_neto_cifra_negocios', 'aprovisionamientos', 'otros_ingresos_explotacion',
     'gastos_personal', 'otros_gastos_explotacion', 'amortizaciones', 'deterioro_enajenaciones_inmovilizado', 'otros_resultados_explotacion',
     'resultado_explotacion', 'ebitda', 'ingresos_financieros', 'gastos_financieros', 'otros_resultados_financieros', 'resultado_financiero',
@@ -521,8 +521,8 @@
     return p ? { fila: p, agregados: desdeFila(p), dias: diasEntre(p.fecha_inicio, p.fecha_cierre) } : null;
   }
 
-  function pintarAnalisis(destino, { agregados: g, cuadre, sin_clasificar = [], avisos = [], tiene_balance, dias, anterior, titulo }) {
-    const ratios = Ratios.calcular(g, { dias, tiene_balance, forma_juridica: actual.forma_juridica, anterior: anterior && anterior.agregados, dias_anterior: anterior && anterior.dias });
+  function pintarAnalisis(destino, { agregados: g, cuadre, sin_clasificar = [], avisos = [], tiene_balance, dias, iva, anterior, titulo }) {
+    const ratios = Ratios.calcular(g, { dias, iva, tiene_balance, forma_juridica: actual.forma_juridica, anterior: anterior && anterior.agregados, dias_anterior: anterior && anterior.dias });
     const alertas = tiene_balance ? Ratios.alertasLegales(g, actual.forma_juridica) : [];
     const sem = (s) => (s ? `<span class="sem ${s}" title="${s}"></span>` : '<span class="sem"></span>');
     const fila = (t, v, fuerte) => `<tr${fuerte ? ' class="total"' : ''}><td>${t}</td><td class="num">${fmt(v, '€')}</td></tr>`;
@@ -536,7 +536,8 @@
     if (cuadre && !cuadre.cuadra) { $(destino).innerHTML = html; return null; }
     if (anterior) html += `<p class="campo ayuda">Comparado con el periodo ${esc(anterior.fila.periodo)}.</p>`;
     html += `<div class="tabla-scroll"><table class="ratios"><thead><tr><th></th><th>Indicador</th><th class="num">Valor</th>${anterior ? '<th class="num">Anterior</th><th class="num">Variación</th>' : ''}</tr></thead><tbody>` +
-      ratios.map((x) => `<tr><td>${sem(x.semaforo)}</td><td><details><summary>${esc(x.nombre)}</summary>
+      ratios.map((x, i) => (i === 0 || ratios[i - 1].grupo !== x.grupo ? `<tr class="grupo"><td colspan="${anterior ? 5 : 3}">${esc(x.grupo)}</td></tr>` : '') +
+        `<tr><td>${sem(x.semaforo)}</td><td><details><summary>${esc(x.nombre)}</summary>
         <div class="meta">${esc(x.explicacion)}</div><div class="meta"><strong>Fórmula:</strong> ${esc(x.formula)}</div>
         ${x.umbral ? `<div class="meta"><strong>Semáforo:</strong> ${esc(x.umbral)}</div>` : ''}<div class="meta"><strong>Fuente:</strong> ${esc(x.fuente)}</div></details></td>
         <td class="num"><strong>${fmt(x.valor, x.unidad)}</strong></td>${anterior ? `<td class="num">${fmt(x.anterior, x.unidad)}</td><td class="num">${fmtVar(x.variacion, x.unidad)}</td>` : ''}</tr>`).join('') +
@@ -568,6 +569,7 @@
     else if (d === `${y}-01-01` && finMes && ['03', '06', '09'].includes(m)) n = `${y}-${Number(m) / 3}T`;
     $('#fi-periodo').value = n;
   }
+  const ivaElegido = () => { if (String($('#fi-iva').value).trim() === '') return 0.21; const v = Number(String($('#fi-iva').value).replace(',', '.')); return isFinite(v) && v >= 0 && v <= 30 ? v / 100 : 0.21; };
   $('#fi-desde').addEventListener('change', nombrePeriodo);
   $('#fi-hasta').addEventListener('change', nombrePeriodo);
 
@@ -596,7 +598,7 @@
       const grupo = Ratios.agrupar(leido.cuentas);
       const anterior = anteriorDe(desde, hasta);
       const ratios = pintarAnalisis('#fi-resultado', { ...grupo, avisos: [`Leídas ${leido.cuentas.length} cuentas de la hoja «${leido.hoja}».`, ...leido.avisos],
-        dias: diasEntre(desde, hasta), anterior, titulo: `Vista previa · ${$('#fi-periodo').value} (sin guardar)` });
+        dias: diasEntre(desde, hasta), iva: ivaElegido(), anterior, titulo: `Vista previa · ${$('#fi-periodo').value} (sin guardar)` });
       if (ratios) {
         calculo = { leido, grupo, ratios, desde, hasta };
         $('#fi-acciones').classList.remove('oculto');
@@ -609,11 +611,14 @@
     const periodo = $('#fi-periodo').value.trim();
     if (!periodo) return aviso('#app-msg', 'ko', 'Pon un nombre al periodo (por ejemplo 2025 o 2026-3T).');
     const b = ev.target; b.disabled = true;
-    const { leido, grupo, ratios, desde, hasta } = calculo;
+    const { leido, grupo, desde, hasta } = calculo;
+    const ant = anteriorDe(desde, hasta);
+    const ratios = Ratios.calcular(grupo.agregados, { dias: diasEntre(desde, hasta), iva: ivaElegido(), tiene_balance: grupo.tiene_balance,
+      forma_juridica: actual.forma_juridica, anterior: ant && ant.agregados, dias_anterior: ant && ant.dias });
     const { error } = await sb.rpc('guardar_estado_financiero', {
       p_cliente: actual.id, p_periodo: periodo, p_fecha_inicio: desde, p_fecha_cierre: hasta, p_origen: 'excel',
       p_cuentas: leido.cuentas.map(({ cuenta, descripcion, debe, haber, saldo }) => ({ cuenta, descripcion, debe, haber, saldo })),
-      p_agregados: { ...grupo.agregados, tiene_balance: grupo.tiene_balance },
+      p_agregados: { ...grupo.agregados, tiene_balance: grupo.tiene_balance, iva_medio: ivaElegido() },
       p_cuadre: { ...grupo.cuadre, sin_clasificar: grupo.sin_clasificar },
       p_ratios: ratios.map(({ clave, valor, anterior, semaforo }) => ({ clave, valor, anterior: anterior == null ? null : anterior, semaforo })),
       p_version: Ratios.VERSION
@@ -630,7 +635,7 @@
       const p = periodos.find((x) => x.id === d.verEf);
       const inicio = p.fecha_inicio || `${p.fecha_cierre.slice(0, 4)}-01-01`;
       pintarAnalisis('#fi-detalle', { agregados: desdeFila(p), cuadre: p.cuadre, sin_clasificar: (p.cuadre && p.cuadre.sin_clasificar) || [],
-        tiene_balance: p.tiene_balance !== false, dias: diasEntre(inicio, p.fecha_cierre), anterior: anteriorDe(inicio, p.fecha_cierre),
+        tiene_balance: p.tiene_balance !== false, dias: diasEntre(inicio, p.fecha_cierre), iva: p.iva_medio == null ? 0.21 : Number(p.iva_medio), anterior: anteriorDe(inicio, p.fecha_cierre),
         titulo: `Periodo ${p.periodo}` });
       $('#fi-detalle').scrollIntoView({ behavior: 'smooth' });
       return;

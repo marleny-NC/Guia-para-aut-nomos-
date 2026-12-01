@@ -86,7 +86,29 @@ test('ratios coinciden con el cálculo a mano', () => {
     margen_bruto: 0.5859, margen_ebitda: 0.1909, margen_explotacion: 0.1505, margen_neto: 0.1023,
     roa: 0.2591, roe: 0.4821, liquidez: 1.5455, prueba_acida: 1.2424, disponibilidad: 0.5455,
     fondo_maniobra: 9000, endeudamiento: 0.6348, solvencia: 1.5753, deuda_neta_ebitda: 0.873,
-    coste_deuda: 0.0588, periodo_cobro: 40.5556, periodo_pago: 51.6162
+    coste_deuda: 0.0588,
+    // Cobro y pago con el IVA homogeneizado (CEF p. 382): ventas y compras × 1,21
+    periodo_cobro: 33.517,      // 11.000 ÷ (99.000 × 1,21) × 365
+    periodo_pago: 42.658,       // 7.000 ÷ (49.500 × 1,21) × 365
+    // Indicadores añadidos tras revisar la bibliografía
+    gastos_financieros_ventas: 0.0152,   // 1.500 ÷ 99.000
+    punto_equilibrio: 75274.1379,        // 44.100 ÷ (1 − 41.000 ÷ 99.000)
+    margen_seguridad: 0.2397,
+    rotacion_activo: 1.7217,             // 99.000 ÷ 57.500
+    apalancamiento_financiero: 2.4808,   // (57.500 ÷ 21.000) × (13.500 ÷ 14.900)
+    efecto_fiscal: 0.75,                 // 10.125 ÷ 13.500
+    fondo_maniobra_pc: 0.5455,           // 9.000 ÷ 16.500
+    nof: 14500,                          // 25.500 − (16.500 − 5.500)
+    fm_menos_nof: -5500,
+    autonomia: 0.5753,                   // 21.000 ÷ 36.500
+    calidad_deuda: 0.4521,               // 16.500 ÷ 36.500
+    cobertura_inmovilizado: 1.2813,      // (21.000 + 20.000) ÷ 32.000
+    cobertura_intereses: 9.9333,         // 14.900 ÷ 1.500
+    periodo_almacen: 44.5122,            // 5.000 ÷ 41.000 × 365
+    ciclo_caja: 35.3712,                 // 44,51 + 33,52 − 42,66
+    cash_flow: 14125,                    // 10.125 + 4.000
+    cash_flow_ventas: 0.1427,
+    z_amat: 3.7649                       // −3,9 + 1,28×1,5455 + 6,1×0,3652 + 6,5×0,1761 + 4,8×0,4821
   };
   for (const [k, e] of Object.entries(esperado)) assert.equal(v[k].valor, e, k);
   assert.equal(v.endeudamiento.semaforo, 'ambar');
@@ -172,4 +194,37 @@ test('sin balance (solo cuenta de resultados): solo márgenes', () => {
   const claves = R.calcular(r.agregados, { tiene_balance: false }).map((x) => x.clave);
   assert.ok(claves.includes('margen_neto'));
   assert.ok(!claves.includes('liquidez'));
+});
+
+test('EBITDA estricto: descuenta ingresos que no son cobros y suma deterioros (CEF p. 213)', () => {
+  const extra = [['746', 'Subvenciones traspasadas', -2000], ['7951', 'Exceso de provisiones', -500], ['694', 'Deterioro de créditos comerciales', 300], ['113', 'Reservas (contrapartida)', 2200]];
+  const { agregados: g, cuadre } = R.agrupar([...SALDOS, ...extra].map(([c, d, s]) => ({ cuenta: c, descripcion: d, saldo: s })));
+  assert.equal(cuadre.cuadra, true);
+  assert.equal(g.resultado_explotacion, 14900 + 2000 + 500 - 300);
+  assert.equal(g.ebitda, 18900);   // las tres partidas no mueven dinero: el EBITDA no cambia
+});
+
+test('saldos medios, flujo de caja libre y apalancamiento operativo con el periodo anterior', () => {
+  const { agregados: g } = R.agrupar(SALDOS.map(([c, d, s]) => ({ cuenta: c, descripcion: d, saldo: s })));
+  const a = { ...g, importe_neto_cifra_negocios: 90000, resultado_explotacion: 12000, clientes_comerciales: 9000, activo_no_corriente: 30000,
+    activo_corriente: 22000, pasivo_corriente: 16000, deuda_financiera_cp: 5000, inversiones_financieras_cp: 0 };
+  const v = Object.fromEntries(R.calcular(g, { dias: 365, anterior: a, dias_anterior: 365 }).map((x) => [x.clave, x.valor]));
+  assert.equal(v.periodo_cobro, Math.round(((11000 + 9000) / 2 / (99000 * 1.21)) * 365 * 10000) / 10000);
+  assert.equal(v.apalancamiento_operativo, Math.round(((14900 - 12000) / 9000) * 10000) / 10000);
+  // FCL = 14.900 × (1 − 0,25) + 4.000 − (2.000 + 4.000) − (14.500 − 11.000)
+  assert.equal(v.flujo_caja_libre, 14900 * 0.75 + 4000 - 6000 - 3500);
+});
+
+test('activos mantenidos para la venta: fuera del test ácido (CEF p. 342)', () => {
+  const extra = [['580', 'Inmovilizado mantenido para la venta', 1000], ['113', 'Reservas (contrapartida)', -1000]];
+  const { agregados: g } = R.agrupar([...SALDOS, ...extra].map(([c, d, s]) => ({ cuenta: c, descripcion: d, saldo: s })));
+  assert.equal(g.activos_mantenidos_venta, 1000);
+  const v = Object.fromEntries(R.calcular(g, {}).map((x) => [x.clave, x.valor]));
+  assert.equal(v.liquidez, Math.round((26500 / 16500) * 10000) / 10000);
+  assert.equal(v.prueba_acida, Math.round((20500 / 16500) * 10000) / 10000);
+});
+
+test('todos los indicadores llevan grupo, fórmula, explicación y fuente', () => {
+  const { agregados } = R.agrupar(SALDOS.map(([c, d, s]) => ({ cuenta: c, descripcion: d, saldo: s })));
+  for (const x of R.calcular(agregados, {})) assert.ok(x.grupo && x.formula && x.explicacion && x.fuente, x.clave);
 });

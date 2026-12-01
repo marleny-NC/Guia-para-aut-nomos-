@@ -159,7 +159,7 @@
         </div>
 
         <div id="p-finanzas" class="pestana oculto">
-          <p>Sube el listado de <strong>sumas y saldos</strong> exportado de Shine (Excel o CSV) del periodo. Lo clasifico según el Plan General de Contabilidad,
+          <p>Sube el listado de <strong>sumas y saldos</strong> exportado de Shine (Excel o CSV) del periodo y, si quieres, también la <strong>cuenta de pérdidas y ganancias</strong>. Lo clasifico según el Plan General de Contabilidad,
             compruebo que el balance cuadra y calculo márgenes, rentabilidad, liquidez, endeudamiento y plazos de cobro y pago. Nada se guarda hasta que pulses
             <strong>Guardar</strong>, y el cliente no lo verá hasta que lo apruebes.</p>
           <div class="en-linea">
@@ -167,7 +167,8 @@
             <div class="campo"><label for="fi-hasta">Hasta (fecha de cierre)</label><input type="date" id="fi-hasta"></div>
             <div class="campo"><label for="fi-periodo">Nombre del periodo</label><input id="fi-periodo" placeholder="2025 o 2026-3T"></div>
             <div class="campo"><label for="fi-iva">IVA medio de ventas y compras (%)</label><input id="fi-iva" type="number" min="0" max="30" step="0.5" value="21"><div class="ayuda">Para calcular bien los días de cobro y pago (0 si exporta o está exento).</div></div>
-            <div class="campo"><label for="fi-archivo">Archivo de sumas y saldos</label><input type="file" id="fi-archivo" accept=".xlsx,.xls,.csv"></div>
+            <div class="campo"><label for="fi-pyg">1. Pérdidas y ganancias de Shine (opcional)</label><input type="file" id="fi-pyg" accept=".xlsx,.xls,.csv"><div class="ayuda">Trae las fechas y clasifica las cuentas igual que Shine.</div></div>
+            <div class="campo"><label for="fi-archivo">2. Sumas y saldos</label><input type="file" id="fi-archivo" accept=".xlsx,.xls,.csv"></div>
           </div>
           <div id="fi-resultado"></div>
           <div class="fila-botones oculto" id="fi-acciones" style="margin-top:12px"><button class="btn btn-oro" id="fi-guardar">Guardar como borrador</button></div>

@@ -86,15 +86,27 @@
     if (h < 0) return { cuentas: [], avisos: ['No encuentro la fila de títulos (debe tener una columna «Cuenta» y otra de «Saldo» o «Debe/Haber»).'], metodo: null };
     const cab = filas[h].map(norm);
     const col = (re, excluir) => cab.findIndex((x, i) => re.test(x) && !(excluir || []).includes(i));
-    const cDesc = col(/descrip|nombre|titulo|concepto/);
+    let cDesc = col(/descrip|nombre|titulo|concepto/);
     const cCuenta = col(/cuenta|codigo|^cta/, [cDesc]);
-    const cSD = col(/saldo.*deud/);
-    const cSA = col(/saldo.*acre/);
+    // Shine: «Deudor» y «Acreedor» (saldos) sin la palabra «saldo»
+    const cSD = col(/saldo.*deud|^deudor$/);
+    const cSA = col(/saldo.*acre|^acreedor$/);
     const cSaldo = (() => { const f = col(/saldo.*(final|actual|cierre)/); return f >= 0 ? f : col(/^saldo$|^saldo\s*\(|^saldo total/); })();
     const cSaldoIni = col(/saldo.*(inicial|anterior|apertura)/);
     const cDebe = col(/debe/, [cSD, cSA, cSaldo, cSaldoIni]);
     const cHaber = col(/haber/, [cSD, cSA, cSaldo, cSaldoIni]);
     const cDH = col(/^d\/h$|^signo$|^dh$/);
+
+    // Sin título de descripción (Shine deja la columna sin nombre): la columna con más textos.
+    if (cDesc < 0) {
+      const datos = filas.slice(h + 1, h + 41);
+      let mejor = 0;
+      for (let c = 0; c < cab.length + 3; c++) {
+        if (c === cCuenta) continue;
+        const n = datos.filter((f) => f && typeof f[c] === 'string' && /[a-záéíóúñ]{3}/i.test(f[c])).length;
+        if (n > mejor) { mejor = n; cDesc = c; }
+      }
+    }
 
     let metodo;
     if (cSD >= 0 && cSA >= 0) metodo = 'saldo_deudor_acreedor';
@@ -224,7 +236,11 @@
   const NO_CAJA = ['73', '746', '795', '693', '793', '694', '695', '794'];
   const esNoCaja = (c) => NO_CAJA.some((p) => c.startsWith(p));
 
-  function partidaDe(cuenta, saldo) {
+  function partidaDe(cuenta, saldo, asignacion) {
+    if (asignacion && /^[67]/.test(cuenta)) {
+      const k = Object.keys(asignacion).filter((p) => cuenta.startsWith(p)).sort((a, b) => b.length - a.length)[0];
+      if (k && EPIGRAFE_PYG[asignacion[k]]) return EPIGRAFE_PYG[asignacion[k]];
+    }
     for (const [p, deudor, acreedor] of SEGUN_SALDO) if (cuenta.startsWith(p)) return saldo >= 0 ? deudor : acreedor;
     for (const [p, partida] of MAPA) if (cuenta.startsWith(p)) return partida;
     return null;
@@ -232,11 +248,65 @@
 
   const red = (n) => Math.round(n * 100) / 100;
 
+  // Epígrafes del modelo de PyG del PGC / PGC PYMES → partidas del motor.
+  const EPIGRAFE_PYG = { 1: 'incn', 2: 'otros_expl', 3: 'otros_expl', 4: 'aprov', 5: 'otros_ing_expl', 6: 'personal',
+    7: 'otros_gastos_expl', 8: 'amort', 9: 'otros_expl', 10: 'otros_expl', 11: 'det_inmov', 12: 'otros_expl',
+    13: 'ing_fin', 14: 'gast_fin', 15: 'otros_fin', 16: 'otros_fin', 17: 'otros_fin', 18: 'otros_fin', 19: 'impuesto' };
+
+  /**
+   * Lee la cuenta de pérdidas y ganancias exportada de Shine (modelo PYMES o normal):
+   * líneas «1. Importe neto de la cifra de negocios» seguidas de «705 PRESTACIONES…».
+   * Sirve para clasificar cada cuenta exactamente como la ha clasificado la asesora en
+   * Shine (p. ej. arrendamientos dentro de la cifra de negocios cuando son la actividad
+   * principal) y para comprobar que el resultado coincide con las sumas y saldos.
+   */
+  function leerPyG(filas) {
+    const asignacion = {}, importes = {}, totales = {};
+    let epigrafe = null, desde = null, hasta = null;
+    const fecha = (d, m, a) => `${a}-${m}-${d}`;
+    for (const f of filas) {
+      for (const c of f || []) {
+        const m = String(c == null ? '' : c).match(/del\s+(\d{2})\/(\d{2})\/(\d{4})\s+al\s+(\d{2})\/(\d{2})\/(\d{4})/i);
+        if (m) { desde = fecha(m[1], m[2], m[3]); hasta = fecha(m[4], m[5], m[6]); }
+      }
+      const etiqueta = String((f || [])[0] == null ? '' : f[0]).trim();
+      const valor = (f || []).slice(1).find((x) => typeof x === 'number' || (typeof x === 'string' && /^-?[\d.,]+$/.test(x.trim())));
+      const v = valor == null ? 0 : importe(valor);
+      let m;
+      if ((m = etiqueta.match(/^([A-D])\)\s/))) { totales[m[1]] = v; epigrafe = null; }
+      else if ((m = etiqueta.match(/^(\d{1,2})\.\s/))) epigrafe = Number(m[1]);
+      else if ((m = etiqueta.match(/^(\d{3,10})\s+\S/)) && epigrafe) { asignacion[m[1]] = epigrafe; importes[m[1]] = red((importes[m[1]] || 0) + v); }
+    }
+    const n = Object.keys(asignacion).length;
+    return {
+      asignacion, importes, desde, hasta,
+      resultado_explotacion: totales.A ?? null, resultado_antes_impuestos: totales.C ?? null, resultado_ejercicio: totales.D ?? null,
+      avisos: n ? [] : ['No he encontrado líneas de cuentas en la cuenta de pérdidas y ganancias (esperaba «1. Importe neto…» seguido de «705 …»).']
+    };
+  }
+
+  /** Compara la PyG de Shine con las cuentas 6 y 7 de las sumas y saldos, cuenta a cuenta. */
+  function compararConPyG(cuentas, pyg) {
+    const sumas = {};
+    for (const c of cuentas) {
+      if (!/^[67]/.test(c.cuenta)) continue;
+      const k = Object.keys(pyg.importes).filter((p) => c.cuenta.startsWith(p)).sort((a, b) => b.length - a.length)[0] || c.cuenta.slice(0, 3);
+      sumas[k] = (sumas[k] || 0) - (Number(c.saldo) || 0); // en la PyG los ingresos van en positivo
+    }
+    const claves = new Set([...Object.keys(sumas), ...Object.keys(pyg.importes)]);
+    const diferencias = [];
+    for (const k of claves) {
+      const a = red(sumas[k] || 0), b = red(pyg.importes[k] || 0);
+      if (Math.abs(a - b) > 0.01) diferencias.push({ cuenta: k, sumas_y_saldos: a, pyg: b, diferencia: red(a - b) });
+    }
+    return diferencias.sort((x, y) => x.cuenta.localeCompare(y.cuenta));
+  }
+
   /**
    * cuentas: [{cuenta, saldo, debe?, haber?}] (saldo = debe − haber).
    * Devuelve { agregados, partidas, cuadre, sin_clasificar, tiene_balance, tiene_pyg }.
    */
-  function agrupar(cuentas) {
+  function agrupar(cuentas, opciones = {}) {
     const p = Object.fromEntries(Object.keys(PARTIDA).map((k) => [k, 0]));
     const sinClasificar = [];
     let sumaDebe = 0, sumaHaber = 0, sumaSaldos = 0, hayDebeHaber = false, noCaja = 0;
@@ -244,7 +314,7 @@
       const s = Number(c.saldo) || 0;
       sumaSaldos += s;
       if (c.debe || c.haber) { hayDebeHaber = true; sumaDebe += Number(c.debe) || 0; sumaHaber += Number(c.haber) || 0; }
-      let partida = partidaDe(String(c.cuenta), s);
+      let partida = partidaDe(String(c.cuenta), s, opciones.asignacion);
       if (!partida) {
         if (!s) continue;
         partida = /^[67]/.test(c.cuenta) ? (s > 0 ? 'otros_gastos_expl' : 'otros_ing_expl') : (s > 0 ? 'deudores_otros' : 'pc_otros');
@@ -566,5 +636,5 @@
 
   const eur = (n) => Number(n).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 
-  return { VERSION, FUENTE, PARTIDA, leerSumasYSaldos, agrupar, calcular, alertasLegales, _util: { importe, codigoCuenta, partidaDe } };
+  return { VERSION, FUENTE, PARTIDA, leerSumasYSaldos, leerPyG, compararConPyG, agrupar, calcular, alertasLegales, _util: { importe, codigoCuenta, partidaDe } };
 });

@@ -228,3 +228,55 @@ test('todos los indicadores llevan grupo, fórmula, explicación y fuente', () =
   const { agregados } = R.agrupar(SALDOS.map(([c, d, s]) => ({ cuenta: c, descripcion: d, saldo: s })));
   for (const x of R.calcular(agregados, {})) assert.ok(x.grupo && x.formula && x.explicacion && x.fuente, x.clave);
 });
+
+// ---------- Formato de exportación de Shine (datos ficticios con la misma disposición) ----------
+const SHINE_SYS = [
+  ['Balance de sumas y saldos', null, null, null, null, null, null],
+  [null, null, null, '     ________________Datos acumulados__________', null, null, null],
+  ['Subcuenta', null, null, '     Debe', '     Haber', '    Deudor', '   Acreedor'],
+  [null, null, null, null, null, null, null],
+  ['1000001', 'SOCIO FICTICIO', null, null, 10000, null, 10000],
+  ['5720001', 'BANCO FICTICIO', null, 60000, 21000, 39000, null],
+  ['6290000', 'OTROS SERVICIOS', null, 5000, null, 5000, null],
+  ['7050000', 'PRESTACIONES DE SERVICIOS', null, null, 20000, null, 20000],
+  ['7520000', 'INGRESOS POR ARRENDAMIENTOS', null, null, 14000, null, 14000],
+  [null, null, 'TOTALES:', 65000, 65000, 44000, 44000]
+];
+const SHINE_PYG = [
+  [null, null, null, null, null, 'Periodo:  Ejercicio 2026'],
+  [null, null, null, null, null, 'Del 01/01/2026 al 31/12/2026'],
+  ['Pérdidas y ganancias PYMES', null],
+  ['1. Importe neto de la cifra de negocios', 34000], ['     705 PRESTACIONES DE SERVICIOS', 20000], ['     752 INGRESOS POR ARRENDAMIENTOS', 14000],
+  ['', 0], ['5. Otros ingresos de explotación', 0],
+  ['7. Otros gastos de explotación', -5000], ['     629 OTROS SERVICIOS', -5000],
+  ['A) RESULTADO DE EXPLOTACION', 29000], ['C) RESULTADO ANTES DE IMPUESTOS', 29000], ['D) RESULTADO DEL EJERCICIO', 29000]
+];
+
+test('Shine: sumas y saldos con columnas Deudor/Acreedor y descripción sin título', () => {
+  const { cuentas, metodo } = R.leerSumasYSaldos(SHINE_SYS);
+  assert.equal(metodo, 'saldo_deudor_acreedor');
+  assert.equal(cuentas.length, 5);
+  assert.equal(cuentas.find((c) => c.cuenta === '5720001').descripcion, 'BANCO FICTICIO');
+  assert.equal(cuentas.find((c) => c.cuenta === '7520000').saldo, -14000);
+  assert.equal(R.agrupar(cuentas).cuadre.cuadra, true);
+});
+
+test('Shine: la PyG trae las fechas y clasifica los arrendamientos como cifra de negocios', () => {
+  const pyg = R.leerPyG(SHINE_PYG);
+  assert.equal(pyg.desde, '2026-01-01');
+  assert.equal(pyg.hasta, '2026-12-31');
+  assert.equal(pyg.resultado_ejercicio, 29000);
+  assert.deepEqual(pyg.asignacion, { 705: 1, 752: 1, 629: 7 });
+  const { cuentas } = R.leerSumasYSaldos(SHINE_SYS);
+  assert.deepEqual(R.compararConPyG(cuentas, pyg), []);
+  const sinPyg = R.agrupar(cuentas).agregados, conPyg = R.agrupar(cuentas, { asignacion: pyg.asignacion }).agregados;
+  assert.equal(sinPyg.importe_neto_cifra_negocios, 20000);      // PGC por defecto: 752 es «otros ingresos»
+  assert.equal(conPyg.importe_neto_cifra_negocios, 34000);      // como en Shine
+  assert.equal(conPyg.resultado_ejercicio, pyg.resultado_ejercicio);
+});
+
+test('Shine: avisa si la PyG y las sumas y saldos no son del mismo momento', () => {
+  const pyg = R.leerPyG(SHINE_PYG.map((f) => (String(f[0]).includes('705') ? [f[0], 20500] : f)));
+  const { cuentas } = R.leerSumasYSaldos(SHINE_SYS);
+  assert.deepEqual(R.compararConPyG(cuentas, pyg), [{ cuenta: '705', sumas_y_saldos: 20000, pyg: 20500, diferencia: -500 }]);
+});

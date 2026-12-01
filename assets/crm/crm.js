@@ -494,7 +494,8 @@
     'gastos_personal', 'otros_gastos_explotacion', 'amortizaciones', 'deterioro_enajenaciones_inmovilizado', 'otros_resultados_explotacion',
     'resultado_explotacion', 'ebitda', 'ingresos_financieros', 'gastos_financieros', 'otros_resultados_financieros', 'resultado_financiero',
     'resultado_antes_impuestos', 'impuesto_beneficios', 'resultado_ejercicio'];
-  const desdeFila = (f) => Object.fromEntries(CAMPOS_EF.map((k) => [k, NUM(f[k]) || 0]));
+  // deuda_financiera_cp queda vacía en periodos guardados antes de existir: así el flujo de caja libre no se estima con datos incompletos.
+  const desdeFila = (f) => Object.fromEntries(CAMPOS_EF.map((k) => [k, k === 'deuda_financiera_cp' && f[k] == null ? null : NUM(f[k]) || 0]));
 
   let periodos = [];   // estados_financieros guardados del cliente abierto
   let calculo = null;  // análisis pendiente de guardar
@@ -504,6 +505,8 @@
     aviso('#fi-resultado', '', '');
     $('#fi-acciones').classList.add('oculto');
     $('#fi-archivo').value = '';
+    $('#fi-pyg').value = '';
+    pygLeida = null;
     const r = await sb.from('estados_financieros').select('*').eq('cliente_id', actual.id).order('fecha_cierre', { ascending: false });
     periodos = r.data || [];
     $('#fi-periodos').innerHTML = periodos.map((p) => `<li><div><strong>${esc(p.periodo)}</strong>
@@ -585,26 +588,61 @@
     return mejor;
   }
 
-  $('#fi-archivo').addEventListener('change', async (ev) => {
+  async function hojas(archivo) {
+    const wb = /\.csv$/i.test(archivo.name)
+      ? XLSX.read((await archivo.text()).replace(/^\uFEFF?sep=.\r?\n/, ''), { type: 'string', raw: true })
+      : XLSX.read(await archivo.arrayBuffer(), { cellDates: true });
+    return wb.SheetNames.map((n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }));
+  }
+
+  // Si se sube la PyG de Shine: rellena las fechas y se usa para clasificar las cuentas como en Shine.
+  let pygLeida = null;
+  $('#fi-pyg').addEventListener('change', async (ev) => {
+    pygLeida = null;
     const archivo = ev.target.files[0];
+    if (archivo) {
+      try {
+        const lecturas = (await hojas(archivo)).map(Ratios.leerPyG);
+        pygLeida = lecturas.sort((a, b) => Object.keys(b.asignacion).length - Object.keys(a.asignacion).length)[0];
+        if (!Object.keys(pygLeida.asignacion).length) { aviso('#fi-resultado', 'ko', pygLeida.avisos[0]); pygLeida = null; return; }
+        if (pygLeida.desde && !$('#fi-desde').value) $('#fi-desde').value = pygLeida.desde;
+        if (pygLeida.hasta && !$('#fi-hasta').value) $('#fi-hasta').value = pygLeida.hasta;
+        nombrePeriodo();
+      } catch (e) { return aviso('#fi-resultado', 'ko', 'No he podido leer la cuenta de pérdidas y ganancias: ' + errorTexto(e)); }
+    }
+    if ($('#fi-archivo').files[0]) analizar();
+  });
+  $('#fi-archivo').addEventListener('change', analizar);
+
+  async function analizar() {
+    const archivo = $('#fi-archivo').files[0];
     calculo = null;
     $('#fi-acciones').classList.add('oculto');
     if (!archivo) return;
     const desde = $('#fi-desde').value, hasta = $('#fi-hasta').value;
-    if (!desde || !hasta || desde > hasta) { ev.target.value = ''; return aviso('#fi-resultado', 'ko', 'Indica primero las fechas del periodo (desde y hasta).'); }
+    if (!desde || !hasta || desde > hasta) { $('#fi-archivo').value = ''; return aviso('#fi-resultado', 'ko', 'Indica primero las fechas del periodo (desde y hasta), o sube antes la cuenta de pérdidas y ganancias de Shine, que las trae.'); }
     try {
       const leido = await leerArchivo(archivo);
       if (!leido.cuentas.length) return aviso('#fi-resultado', 'ko', leido.avisos[0] || 'No he encontrado cuentas en el archivo.');
-      const grupo = Ratios.agrupar(leido.cuentas);
+      const avisos = [`Leídas ${leido.cuentas.length} cuentas de la hoja «${leido.hoja}».`, ...leido.avisos];
+      if (pygLeida) {
+        const dif = Ratios.compararConPyG(leido.cuentas, pygLeida);
+        avisos.push(dif.length
+          ? `La cuenta de pérdidas y ganancias de Shine no coincide con las sumas y saldos en ${dif.length} cuenta(s): ` +
+            dif.map((d) => `${d.cuenta} (sumas y saldos ${fmt(d.sumas_y_saldos, '€')}, PyG ${fmt(d.pyg, '€')})`).join('; ') +
+            '. ¿Se exportaron en momentos distintos? Los ratios se calculan con las sumas y saldos.'
+          : 'La cuenta de pérdidas y ganancias de Shine coincide cuenta a cuenta con las sumas y saldos. Las cuentas se clasifican como en Shine.');
+      }
+      const grupo = Ratios.agrupar(leido.cuentas, { asignacion: pygLeida && pygLeida.asignacion });
       const anterior = anteriorDe(desde, hasta);
-      const ratios = pintarAnalisis('#fi-resultado', { ...grupo, avisos: [`Leídas ${leido.cuentas.length} cuentas de la hoja «${leido.hoja}».`, ...leido.avisos],
+      const ratios = pintarAnalisis('#fi-resultado', { ...grupo, avisos,
         dias: diasEntre(desde, hasta), iva: ivaElegido(), anterior, titulo: `Vista previa · ${$('#fi-periodo').value} (sin guardar)` });
       if (ratios) {
         calculo = { leido, grupo, ratios, desde, hasta };
         $('#fi-acciones').classList.remove('oculto');
       }
     } catch (e) { aviso('#fi-resultado', 'ko', 'No he podido leer el archivo: ' + errorTexto(e)); }
-  });
+  }
 
   $('#fi-guardar').addEventListener('click', async (ev) => {
     if (!calculo) return;

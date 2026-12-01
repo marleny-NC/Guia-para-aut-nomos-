@@ -1,4 +1,4 @@
-# Cómo activar el CRM (Fase 2)
+# Cómo activar el CRM (Fases 2 y 3)
 
 Tiempo estimado: 15 minutos. No hace falta saber programar: son copiar y pegar.
 
@@ -24,6 +24,17 @@ Abre `https://negociosconclaridad.netlify.app/crm/`. La primera vez te pedirá e
 
 ## 4. Importar el Excel
 Menú **Importar Excel** → elige el archivo → revisa la vista previa y los avisos → **Importar**. Puedes repetirlo cuando actualices el Excel: los clientes con el mismo NIF se actualizan, no se duplican.
+
+## 5. Activar la Fase 3 (ratios y alertas)
+
+1. En Supabase → **SQL Editor** → **New query**, pega el contenido de `db/fase3.sql` y pulsa **Run**. Se puede ejecutar dos veces sin problema.
+2. Sube a Netlify el ZIP nuevo (`crm-negociosconclaridad.zip`) igual que la primera vez.
+3. En la ficha de un cliente, pestaña **Finanzas**: indica las fechas del periodo y elige el listado de **sumas y saldos** exportado de Shine (Excel o CSV).
+   - Si el balance no cuadra, no se calcula nada ni se guarda nada.
+   - Lo guardado queda en **borrador**; el cliente solo lo verá cuando pulses «Aprobar para el cliente» (y cuando exista su portal, Fase 4).
+4. Menú **Alertas**: obligaciones que vencen en 30 días, fin de tarifa plana (90 días), certificados (60 días), tareas vencidas y cumpleaños.
+
+Fuentes de las fórmulas: PGC (RD 1514/2007) y PGC de PYMES (RD 1515/2007) para clasificar las cuentas; Banco de España (Central de Balances) para las definiciones de ratios; Ley 3/2004 (plazo máximo de pago de 60 días) para los semáforos de cobro y pago; art. 363.1.e de la Ley de Sociedades de Capital para el aviso de causa de disolución. El resto de umbrales de los semáforos son orientativos del despacho.
 
 ## Seguridad incluida
 - Solo entra la asesora y solo con doble factor (la base de datos lo exige, no solo la pantalla).

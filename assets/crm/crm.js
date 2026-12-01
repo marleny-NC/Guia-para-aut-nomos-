@@ -1,5 +1,5 @@
 /*
- * CRM interno · Negocios con Claridad (Servicio 1, Fase 2)
+ * CRM interno · Negocios con Claridad (Servicio 1, Fases 2 y 3)
  * Solo para la asesora: login con contraseña + doble factor obligatorio.
  * Toda la seguridad real está en la base de datos (reglas por fila); esta
  * pantalla solo muestra lo que la base de datos permite.
@@ -126,7 +126,7 @@
   // NAVEGACIÓN
   // ===========================================================================
   function irA(vista) {
-    ['clientes', 'ficha', 'importar', 'noticias'].forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
+    ['clientes', 'ficha', 'importar', 'noticias', 'alertas'].forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
     $$('header nav button[data-vista]').forEach((b) => b.classList.toggle('activo', b.dataset.vista === (vista === 'ficha' ? 'clientes' : vista)));
     aviso('#app-msg', '', '');
     window.scrollTo(0, 0);
@@ -135,6 +135,7 @@
     irA(b.dataset.vista);
     if (b.dataset.vista === 'clientes') cargarClientes();
     if (b.dataset.vista === 'noticias') cargarNoticias();
+    if (b.dataset.vista === 'alertas') cargarAlertas();
   }));
 
   function prepararSelects() {
@@ -278,6 +279,7 @@
       sb.from('notas_crm').select('*').eq('cliente_id', id).order('creado_en', { ascending: false }),
       sb.from('modelos_fiscales').select('codigo, nombre').order('codigo')
     ]);
+    cargarFinanzas();
     $('#l-actividades').innerHTML = (act.data || []).map((a) => `<li><div><strong>${esc([a.epigrafe_iae && 'IAE ' + a.epigrafe_iae, a.cnae && 'CNAE ' + a.cnae].filter(Boolean).join(' · '))}</strong> ${a.principal ? '<span class="etiqueta activo">principal</span>' : ''}
       <div class="meta">${esc(a.descripcion || '')}${a.fecha_alta ? ' · alta ' + fechaES(a.fecha_alta) : ''}${a.fecha_baja ? ' · baja ' + fechaES(a.fecha_baja) : ''}</div></div>
       ${a.fecha_baja ? '' : `<button class="btn" data-baja-act="${esc(a.id)}">Dar de baja</button>`}</li>`).join('') || '<li>Sin actividades registradas.</li>';
@@ -472,6 +474,217 @@
     if (r.error) return aviso('#app-msg', 'ko', errorTexto(r.error));
     cargarNoticias();
   });
+
+  // ===========================================================================
+  // FINANZAS (Fase 3): sumas y saldos → partidas del PGC → ratios
+  // ===========================================================================
+  const NUM = (v) => (v == null ? null : Number(v));
+  const fmt = (v, u) => {
+    if (v == null) return '—';
+    if (u === '%') return (v * 100).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' %';
+    if (u === '€') return Number(v).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    if (u === 'días') return Math.round(v) + ' días';
+    return Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  };
+  const fmtVar = (v, u) => (v == null ? '' : (v > 0 ? '+' : '') + (u === '%' ? (v * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' pt' : fmt(v, u)));
+  const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+  const CAMPOS_EF = ['activo_no_corriente', 'existencias', 'clientes_comerciales', 'deudores', 'inversiones_financieras_cp', 'otros_activos_corrientes',
+    'tesoreria', 'activo_corriente', 'activo_total', 'capital_social', 'patrimonio_neto', 'pasivo_no_corriente', 'proveedores_comerciales',
+    'deuda_financiera', 'pasivo_corriente', 'pasivo_total', 'importe_neto_cifra_negocios', 'aprovisionamientos', 'otros_ingresos_explotacion',
+    'gastos_personal', 'otros_gastos_explotacion', 'amortizaciones', 'deterioro_enajenaciones_inmovilizado', 'otros_resultados_explotacion',
+    'resultado_explotacion', 'ebitda', 'ingresos_financieros', 'gastos_financieros', 'otros_resultados_financieros', 'resultado_financiero',
+    'resultado_antes_impuestos', 'impuesto_beneficios', 'resultado_ejercicio'];
+  const desdeFila = (f) => Object.fromEntries(CAMPOS_EF.map((k) => [k, NUM(f[k]) || 0]));
+
+  let periodos = [];   // estados_financieros guardados del cliente abierto
+  let calculo = null;  // análisis pendiente de guardar
+
+  async function cargarFinanzas() {
+    calculo = null;
+    aviso('#fi-resultado', '', '');
+    $('#fi-acciones').classList.add('oculto');
+    $('#fi-archivo').value = '';
+    const r = await sb.from('estados_financieros').select('*').eq('cliente_id', actual.id).order('fecha_cierre', { ascending: false });
+    periodos = r.data || [];
+    $('#fi-periodos').innerHTML = periodos.map((p) => `<li><div><strong>${esc(p.periodo)}</strong>
+      <span class="etiqueta ${p.estado === 'publicada' ? 'activo' : 'borrador'}">${p.estado === 'publicada' ? 'publicado' : 'borrador'}</span>
+      <div class="meta">${p.fecha_inicio ? fechaES(p.fecha_inicio) + ' – ' : ''}${fechaES(p.fecha_cierre)} · ventas ${fmt(NUM(p.importe_neto_cifra_negocios), '€')} · resultado ${fmt(NUM(p.resultado_ejercicio), '€')}</div></div>
+      <div class="fila-botones"><button class="btn" data-ver-ef="${esc(p.id)}">Ver análisis</button>
+      ${p.estado === 'publicada' ? `<button class="btn" data-retirar-ef="${esc(p.id)}">Retirar</button>` : `<button class="btn btn-oro" data-publicar-ef="${esc(p.id)}">Aprobar para el cliente</button>`}</div></li>`).join('')
+      || '<li>Todavía no hay ningún periodo importado.</li>';
+    $('#fi-detalle').innerHTML = '';
+  }
+
+  function anteriorDe(fechaInicio, fechaCierre) {
+    const dias = diasEntre(fechaInicio, fechaCierre);
+    const p = periodos.find((x) => x.fecha_cierre < fechaCierre && x.fecha_inicio && Math.abs(diasEntre(x.fecha_inicio, x.fecha_cierre) - dias) <= 5);
+    return p ? { fila: p, agregados: desdeFila(p), dias: diasEntre(p.fecha_inicio, p.fecha_cierre) } : null;
+  }
+
+  function pintarAnalisis(destino, { agregados: g, cuadre, sin_clasificar = [], avisos = [], tiene_balance, dias, anterior, titulo }) {
+    const ratios = Ratios.calcular(g, { dias, tiene_balance, forma_juridica: actual.forma_juridica, anterior: anterior && anterior.agregados, dias_anterior: anterior && anterior.dias });
+    const alertas = tiene_balance ? Ratios.alertasLegales(g, actual.forma_juridica) : [];
+    const sem = (s) => (s ? `<span class="sem ${s}" title="${s}"></span>` : '<span class="sem"></span>');
+    const fila = (t, v, fuerte) => `<tr${fuerte ? ' class="total"' : ''}><td>${t}</td><td class="num">${fmt(v, '€')}</td></tr>`;
+    let html = `<h3 class="sub">${esc(titulo)}</h3>`;
+    if (cuadre) html += cuadre.cuadra
+      ? `<div class="mensaje ok">El balance cuadra: activo ${fmt(g.activo_total, '€')} = patrimonio neto ${fmt(g.patrimonio_neto, '€')} + pasivo ${fmt(g.pasivo_total, '€')}${cuadre.suma_debe != null ? ` · sumas debe y haber iguales (${fmt(cuadre.suma_debe, '€')})` : ''}.</div>`
+      : `<div class="mensaje ko"><strong>El balance no cuadra</strong> (diferencia de ${fmt(cuadre.diferencia_balance, '€')}${cuadre.suma_debe != null ? `; debe ${fmt(cuadre.suma_debe, '€')} y haber ${fmt(cuadre.suma_haber, '€')}` : ''}). No se calculan ratios ni se puede guardar: revisa que el archivo incluya todas las cuentas.</div>`;
+    if (sin_clasificar.length) html += `<div class="mensaje info">Cuentas que no están en el cuadro del PGC y he colocado por su saldo: ${sin_clasificar.map((c) => `${esc(c.cuenta)} ${esc(c.descripcion)} (${fmt(c.saldo, '€')} → ${esc(c.enviada_a)})`).join('; ')}.</div>`;
+    avisos.forEach((a) => { html += `<div class="mensaje info">${esc(a)}</div>`; });
+    alertas.forEach((a) => { html += `<div class="mensaje ${a.nivel === 'rojo' ? 'ko' : 'info'}"><strong>${esc(a.titulo)}.</strong> ${esc(a.texto)} <em>Fuente: ${esc(a.fuente)}.</em></div>`; });
+    if (cuadre && !cuadre.cuadra) { $(destino).innerHTML = html; return null; }
+    if (anterior) html += `<p class="campo ayuda">Comparado con el periodo ${esc(anterior.fila.periodo)}.</p>`;
+    html += `<div class="tabla-scroll"><table class="ratios"><thead><tr><th></th><th>Indicador</th><th class="num">Valor</th>${anterior ? '<th class="num">Anterior</th><th class="num">Variación</th>' : ''}</tr></thead><tbody>` +
+      ratios.map((x) => `<tr><td>${sem(x.semaforo)}</td><td><details><summary>${esc(x.nombre)}</summary>
+        <div class="meta">${esc(x.explicacion)}</div><div class="meta"><strong>Fórmula:</strong> ${esc(x.formula)}</div>
+        ${x.umbral ? `<div class="meta"><strong>Semáforo:</strong> ${esc(x.umbral)}</div>` : ''}<div class="meta"><strong>Fuente:</strong> ${esc(x.fuente)}</div></details></td>
+        <td class="num"><strong>${fmt(x.valor, x.unidad)}</strong></td>${anterior ? `<td class="num">${fmt(x.anterior, x.unidad)}</td><td class="num">${fmtVar(x.variacion, x.unidad)}</td>` : ''}</tr>`).join('') +
+      '</tbody></table></div>';
+    html += '<div class="dos-col">';
+    if (tiene_balance) html += `<div><h3 class="sub">Balance</h3><table class="cuentas">${fila('Activo no corriente', g.activo_no_corriente)}${fila('Existencias', g.existencias)}
+      ${fila('Clientes', g.clientes_comerciales)}${fila('Otros deudores', g.deudores - g.clientes_comerciales)}${fila('Inversiones financieras a corto', g.inversiones_financieras_cp)}
+      ${fila('Periodificaciones y otros', g.otros_activos_corrientes)}${fila('Tesorería', g.tesoreria)}${fila('Activo total', g.activo_total, 1)}
+      ${fila('Patrimonio neto', g.patrimonio_neto, 1)}${fila('· del que capital', g.capital_social)}${fila('Pasivo no corriente', g.pasivo_no_corriente)}
+      ${fila('Pasivo corriente', g.pasivo_corriente)}${fila('· proveedores y acreedores', g.proveedores_comerciales)}${fila('· deuda con bancos y financieras (total)', g.deuda_financiera)}
+      ${fila('Patrimonio neto y pasivo', g.patrimonio_neto + g.pasivo_total, 1)}</table></div>`;
+    html += `<div><h3 class="sub">Cuenta de pérdidas y ganancias</h3><table class="cuentas">${fila('Cifra de negocios', g.importe_neto_cifra_negocios, 1)}
+      ${fila('Aprovisionamientos', -g.aprovisionamientos)}${fila('Otros ingresos de explotación', g.otros_ingresos_explotacion)}${fila('Gastos de personal', -g.gastos_personal)}
+      ${fila('Otros gastos de explotación', -g.otros_gastos_explotacion)}${fila('Otros resultados de explotación', g.otros_resultados_explotacion)}${fila('EBITDA', g.ebitda, 1)}
+      ${fila('Amortización', -g.amortizaciones)}${fila('Deterioro y enajenaciones del inmovilizado', g.deterioro_enajenaciones_inmovilizado)}
+      ${fila('Resultado de explotación', g.resultado_explotacion, 1)}${fila('Resultado financiero', g.resultado_financiero)}${fila('Resultado antes de impuestos', g.resultado_antes_impuestos, 1)}
+      ${fila('Impuesto sobre beneficios', -g.impuesto_beneficios)}${fila('Resultado del ejercicio', g.resultado_ejercicio, 1)}</table></div></div>`;
+    $(destino).innerHTML = html;
+    return ratios;
+  }
+
+  function nombrePeriodo() {
+    const d = $('#fi-desde').value, h = $('#fi-hasta').value;
+    if (!h) return;
+    const [y, m, dd] = h.split('-');
+    const finMes = new Date(Number(y), Number(m), 0).getDate() === Number(dd);
+    let n = h.slice(0, 7);
+    if (d === `${y}-01-01` && m === '12' && dd === '31') n = y;
+    else if (d === `${y}-01-01` && finMes && ['03', '06', '09'].includes(m)) n = `${y}-${Number(m) / 3}T`;
+    $('#fi-periodo').value = n;
+  }
+  $('#fi-desde').addEventListener('change', nombrePeriodo);
+  $('#fi-hasta').addEventListener('change', nombrePeriodo);
+
+  async function leerArchivo(archivo) {
+    const wb = /\.csv$/i.test(archivo.name)
+      ? XLSX.read((await archivo.text()).replace(/^﻿?sep=.\r?\n/, ''), { type: 'string', raw: true })
+      : XLSX.read(await archivo.arrayBuffer(), { cellDates: true });
+    let mejor = null;
+    for (const n of wb.SheetNames) {
+      const leido = Ratios.leerSumasYSaldos(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }));
+      if (!mejor || leido.cuentas.length > mejor.cuentas.length) mejor = { ...leido, hoja: n };
+    }
+    return mejor;
+  }
+
+  $('#fi-archivo').addEventListener('change', async (ev) => {
+    const archivo = ev.target.files[0];
+    calculo = null;
+    $('#fi-acciones').classList.add('oculto');
+    if (!archivo) return;
+    const desde = $('#fi-desde').value, hasta = $('#fi-hasta').value;
+    if (!desde || !hasta || desde > hasta) { ev.target.value = ''; return aviso('#fi-resultado', 'ko', 'Indica primero las fechas del periodo (desde y hasta).'); }
+    try {
+      const leido = await leerArchivo(archivo);
+      if (!leido.cuentas.length) return aviso('#fi-resultado', 'ko', leido.avisos[0] || 'No he encontrado cuentas en el archivo.');
+      const grupo = Ratios.agrupar(leido.cuentas);
+      const anterior = anteriorDe(desde, hasta);
+      const ratios = pintarAnalisis('#fi-resultado', { ...grupo, avisos: [`Leídas ${leido.cuentas.length} cuentas de la hoja «${leido.hoja}».`, ...leido.avisos],
+        dias: diasEntre(desde, hasta), anterior, titulo: `Vista previa · ${$('#fi-periodo').value} (sin guardar)` });
+      if (ratios) {
+        calculo = { leido, grupo, ratios, desde, hasta };
+        $('#fi-acciones').classList.remove('oculto');
+      }
+    } catch (e) { aviso('#fi-resultado', 'ko', 'No he podido leer el archivo: ' + errorTexto(e)); }
+  });
+
+  $('#fi-guardar').addEventListener('click', async (ev) => {
+    if (!calculo) return;
+    const periodo = $('#fi-periodo').value.trim();
+    if (!periodo) return aviso('#app-msg', 'ko', 'Pon un nombre al periodo (por ejemplo 2025 o 2026-3T).');
+    const b = ev.target; b.disabled = true;
+    const { leido, grupo, ratios, desde, hasta } = calculo;
+    const { error } = await sb.rpc('guardar_estado_financiero', {
+      p_cliente: actual.id, p_periodo: periodo, p_fecha_inicio: desde, p_fecha_cierre: hasta, p_origen: 'excel',
+      p_cuentas: leido.cuentas.map(({ cuenta, descripcion, debe, haber, saldo }) => ({ cuenta, descripcion, debe, haber, saldo })),
+      p_agregados: { ...grupo.agregados, tiene_balance: grupo.tiene_balance },
+      p_cuadre: { ...grupo.cuadre, sin_clasificar: grupo.sin_clasificar },
+      p_ratios: ratios.map(({ clave, valor, anterior, semaforo }) => ({ clave, valor, anterior: anterior == null ? null : anterior, semaforo })),
+      p_version: Ratios.VERSION
+    });
+    b.disabled = false;
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    aviso('#app-msg', 'ok', `Periodo ${periodo} guardado como borrador. El cliente no lo verá hasta que pulses «Aprobar para el cliente».`);
+    await cargarFinanzas();
+  });
+
+  $('#fi-periodos').addEventListener('click', async (ev) => {
+    const d = ev.target.dataset;
+    if (d.verEf) {
+      const p = periodos.find((x) => x.id === d.verEf);
+      const inicio = p.fecha_inicio || `${p.fecha_cierre.slice(0, 4)}-01-01`;
+      pintarAnalisis('#fi-detalle', { agregados: desdeFila(p), cuadre: p.cuadre, sin_clasificar: (p.cuadre && p.cuadre.sin_clasificar) || [],
+        tiene_balance: p.tiene_balance !== false, dias: diasEntre(inicio, p.fecha_cierre), anterior: anteriorDe(inicio, p.fecha_cierre),
+        titulo: `Periodo ${p.periodo}` });
+      $('#fi-detalle').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    const id = d.publicarEf || d.retirarEf;
+    if (!id) return;
+    const { error } = await sb.from('estados_financieros').update({ estado: d.publicarEf ? 'publicada' : 'borrador' }).eq('id', id);
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    aviso('#app-msg', 'ok', d.publicarEf ? 'Aprobado. El cliente lo verá en su portal (Fase 4).' : 'Retirado: vuelve a ser borrador.');
+    cargarFinanzas();
+  });
+
+  // ===========================================================================
+  // ALERTAS: tarifa plana, certificados, obligaciones, tareas y cumpleaños
+  // ===========================================================================
+  function proximoCumple(fecha) {
+    if (!fecha) return null;
+    const [, m, d] = fecha.split('-').map(Number);
+    const h = new Date(hoy());
+    let c = new Date(Date.UTC(h.getUTCFullYear(), m - 1, d));
+    if (c < h) c = new Date(Date.UTC(h.getUTCFullYear() + 1, m - 1, d));
+    return Math.round((c - h) / 864e5);
+  }
+
+  async function cargarAlertas() {
+    if (!clientes.length) await cargarClientes();
+    const limite = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const [obl, tar] = await Promise.all([
+      sb.from('obligaciones').select('cliente_id, modelo, ejercicio, periodo, fecha_limite').eq('estado', 'pendiente').lte('fecha_limite', limite).order('fecha_limite'),
+      sb.from('tareas').select('cliente_id, accion, fecha, prioridad').eq('hecha', false).lte('fecha', hoy()).order('fecha')
+    ]);
+    if (obl.error || tar.error) return aviso('#app-msg', 'ko', errorTexto(obl.error || tar.error));
+    const activos = new Map(clientes.filter((c) => c.estado === 'activo').map((c) => [c.id, c]));
+    const filas = [];
+    const add = (cliente, dias, tipo, texto) => filas.push({ cliente, dias, tipo, texto });
+    for (const c of activos.values()) {
+      const dt = diasHasta(c.fin_tarifa_plana);
+      if (dt != null && dt <= 90 && dt >= -30) add(c, dt, 'Tarifa plana', `Termina el ${fechaES(c.fin_tarifa_plana)}. Si prevé rendimientos netos inferiores al salario mínimo, puede pedir 12 meses más de cuota reducida (art. 38 ter de la Ley 20/2007 del Trabajo Autónomo, redacción del RDL 13/2022). Comprueba requisitos y plazo vigentes.`);
+      const dc = diasHasta(certificados.get(c.id));
+      if (dc != null && dc <= 60) add(c, dc, 'Certificado digital', dc < 0 ? `Caducado el ${fechaES(certificados.get(c.id))}.` : `Caduca el ${fechaES(certificados.get(c.id))}.`);
+      const db = proximoCumple(c.fecha_nacimiento);
+      if (db != null && db <= 30) add(c, db, 'Cumpleaños', db === 0 ? '¡Hoy es su cumpleaños!' : `Cumple años el ${fechaES(c.fecha_nacimiento).slice(0, 5)}. El correo de felicitación automático llegará con el portal (Fase 4).`);
+    }
+    (obl.data || []).forEach((o) => { const c = activos.get(o.cliente_id); if (c) add(c, diasHasta(o.fecha_limite), 'Obligación fiscal', `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}: vence el ${fechaES(o.fecha_limite)}.`); });
+    (tar.data || []).forEach((t) => { const c = activos.get(t.cliente_id); if (c) add(c, diasHasta(t.fecha), 'Tarea vencida', `${t.accion} (prioridad ${t.prioridad || 'media'}).`); });
+    filas.sort((a, b) => a.dias - b.dias);
+    const cuenta = (t) => filas.filter((f) => f.tipo === t).length;
+    $('#alertas-kpis').innerHTML = ['Obligación fiscal', 'Tarifa plana', 'Certificado digital', 'Tarea vencida', 'Cumpleaños']
+      .map((t) => `<div class="kpi${cuenta(t) && t !== 'Cumpleaños' ? ' alerta' : ''}"><div class="t">${t}</div><div class="v">${cuenta(t)}</div></div>`).join('');
+    const cuando = (d) => (d < 0 ? `<span class="etiqueta baja">hace ${-d} días</span>` : d === 0 ? '<span class="etiqueta baja">hoy</span>' : `<span class="etiqueta ${d <= 15 ? 'aviso' : ''}">en ${d} días</span>`);
+    $('#t-alertas').innerHTML = filas.map((f) => `<tr class="clic" data-id="${esc(f.cliente.id)}"><td>${cuando(f.dias)}</td><td><span class="etiqueta">${esc(f.tipo)}</span></td>
+      <td><strong>${esc(f.cliente.razon_social)}</strong></td><td>${esc(f.texto)}</td></tr>`).join('') || '<tr><td colspan="4">No hay nada pendiente en los próximos 30 días.</td></tr>';
+  }
+  $('#t-alertas').addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-id]'); if (tr) abrirFicha(tr.dataset.id); });
 
   comprobarSesion();
 })();

@@ -49,6 +49,7 @@
     <div class="marca"><span class="logo">NC</span><h1>Negocios con Claridad</h1></div>
     <nav>
       <button data-vista="clientes" class="activo">Clientes</button>
+      <button data-vista="alertas">Alertas</button>
       <button data-vista="importar">Importar Excel</button>
       <button data-vista="noticias">Noticias</button>
       <button id="b-salir">Salir</button>
@@ -94,6 +95,7 @@
           <button data-p="datos" class="activo">Datos</button>
           <button data-p="actividades">Actividades IAE / CNAE</button>
           <button data-p="obligaciones">Obligaciones</button>
+          <button data-p="finanzas">Finanzas</button>
           <button data-p="tareas">Tareas</button>
           <button data-p="certificados">Certificado digital</button>
           <button data-p="notas">Notas privadas</button>
@@ -156,6 +158,23 @@
           </form>
         </div>
 
+        <div id="p-finanzas" class="pestana oculto">
+          <p>Sube el listado de <strong>sumas y saldos</strong> exportado de Shine (Excel o CSV) del periodo. Lo clasifico según el Plan General de Contabilidad,
+            compruebo que el balance cuadra y calculo márgenes, rentabilidad, liquidez, endeudamiento y plazos de cobro y pago. Nada se guarda hasta que pulses
+            <strong>Guardar</strong>, y el cliente no lo verá hasta que lo apruebes.</p>
+          <div class="en-linea">
+            <div class="campo"><label for="fi-desde">Desde</label><input type="date" id="fi-desde"></div>
+            <div class="campo"><label for="fi-hasta">Hasta (fecha de cierre)</label><input type="date" id="fi-hasta"></div>
+            <div class="campo"><label for="fi-periodo">Nombre del periodo</label><input id="fi-periodo" placeholder="2025 o 2026-3T"></div>
+            <div class="campo"><label for="fi-archivo">Archivo de sumas y saldos</label><input type="file" id="fi-archivo" accept=".xlsx,.xls,.csv"></div>
+          </div>
+          <div id="fi-resultado"></div>
+          <div class="fila-botones oculto" id="fi-acciones" style="margin-top:12px"><button class="btn btn-oro" id="fi-guardar">Guardar como borrador</button></div>
+          <h3 class="sub" style="margin-top:20px">Periodos guardados</h3>
+          <ul class="lista-simple" id="fi-periodos"></ul>
+          <div id="fi-detalle"></div>
+        </div>
+
         <div id="p-tareas" class="pestana oculto">
           <ul class="lista-simple" id="l-tareas"></ul>
           <form class="en-linea" id="f-tarea">
@@ -185,6 +204,16 @@
             <button class="btn btn-oro" type="submit">Guardar nota</button>
           </form>
         </div>
+      </div>
+    </section>
+
+    <!-- Alertas -->
+    <section id="vista-alertas" class="oculto">
+      <div class="kpis" id="alertas-kpis"></div>
+      <div class="tarjeta">
+        <h2>Alertas de los próximos 30 días</h2>
+        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
+        <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th></tr></thead><tbody id="t-alertas"></tbody></table></div>
       </div>
     </section>
 
@@ -232,6 +261,7 @@
 <script src="/assets/vendor/supabase-2.45.4.js"></script>
 <script src="/assets/vendor/xlsx-0.18.5.full.min.js"></script>
 <script src="/assets/crm/importar-excel.js"></script>
+<script src="/assets/crm/ratios.js"></script>
 <script src="/assets/crm/crm.js"></script>
 </body>
 </html>

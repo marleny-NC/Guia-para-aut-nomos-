@@ -55,3 +55,36 @@ select accion, tabla, count(*) from registro_accesos group by 1,2 order by 2,1;
 \set ON_ERROR_STOP 0
 set role authenticated;
 delete from registro_accesos;
+
+-- ============================ Fase 3 ============================
+reset role;
+\set ON_ERROR_STOP 1
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+\echo '--- fase 3: la asesora guarda un periodo que cuadra'
+select guardar_estado_financiero(:'c1', '2025', '2025-01-01', '2025-12-31', 'excel',
+  '[{"cuenta":"5720001","descripcion":"Banco","debe":1000,"haber":0,"saldo":1000},{"cuenta":"100","saldo":-1000}]',
+  '{"activo_total":1000,"patrimonio_neto":1000,"importe_neto_cifra_negocios":0}', '{"cuadra":true,"diferencia_balance":0}',
+  '[{"clave":"liquidez","valor":null,"semaforo":null}]', 'pgc2007-v1') is not null as guardado;
+\echo '--- fase 3: un periodo que no cuadra se rechaza (debe fallar)'
+\set ON_ERROR_STOP 0
+select guardar_estado_financiero(:'c1', '2024', '2024-01-01', '2024-12-31', 'excel', '[]', '{}', '{"cuadra":false,"diferencia_balance":5}', '[]', 'v');
+\set ON_ERROR_STOP 1
+select count(*) as periodos_2024 from estados_financieros where periodo = '2024';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+\echo '--- fase 3: cliente 1 no ve el borrador (0 y 0)'
+select count(*) as estados, (select count(*) from ratios) as ratios from estados_financieros;
+\set ON_ERROR_STOP 0
+\echo '--- fase 3: cliente 1 no puede guardar ni publicar (debe fallar)'
+select guardar_estado_financiero(:'c1', '2023', '2023-01-01', '2023-12-31', 'excel', '[]', '{}', '{"cuadra":true}', '[]', 'v');
+update estados_financieros set estado = 'publicada';
+\set ON_ERROR_STOP 1
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update estados_financieros set estado = 'publicada' where cliente_id = :'c1';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+\echo '--- fase 3: publicado, cliente 1 lo ve (1 y 1)'
+select count(*) as estados, (select count(*) from ratios) as ratios from estados_financieros;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+\echo '--- fase 3: cliente 2 no ve lo del cliente 1 (0 y 0)'
+select count(*) as estados, (select count(*) from ratios) as ratios from estados_financieros;
+reset role;

@@ -119,3 +119,22 @@ details.consulta .respuesta { white-space: pre-wrap; font-size: 13px; color: #33
 code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
 details.nueva > summary { display: inline-block; list-style: none; margin: 6px 0; }
 details.nueva > summary::-webkit-details-marker { display: none; }
+
+/* Diagnóstico financiero: resúmenes en verde y rojo (CRM y portal) */
+.diag-resumenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin: 12px 0 18px; }
+.diag { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; background: #fff; }
+.diag h3 { margin: 0 0 6px; font-size: 16px; }
+.diag p { margin: 4px 0; font-size: 14px; }
+.diag-bloque { padding: 10px; margin: 0 0 10px; }
+.diag-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; align-items: start; }
+.diag-bien, .diag-mejorar { border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.diag-bien { background: #f0fdf4; border-left: 4px solid #16a34a; }
+.diag-mejorar { background: #fef2f2; border-left: 4px solid #dc2626; }
+.diag-bien h4 { color: #166534; } .diag-mejorar h4 { color: #991b1b; }
+.diag h4 { margin: 0 0 6px; font-size: 14px; }
+.diag ul { margin: 0; padding-left: 18px; } .diag li { margin: 4px 0; }
+.diag-uso { color: #166534; }
+.diag-como { margin-top: 4px; font-weight: 600; color: #991b1b; }
+.diag ul.diag-acciones { list-style: '→ '; }
+.ratio p.rango { font-weight: 600; color: #0f172a; }
+@media (max-width: 600px) { .diag-resumenes, .diag-cols { grid-template-columns: 1fr; } }

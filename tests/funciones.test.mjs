@@ -67,6 +67,16 @@ test('asistente: conoce el nombre de todos los indicadores del motor de ratios',
   for (const k of claves) assert.ok(asis.RATIOS[k], 'falta ' + k);
 });
 
+test('asistente: los rangos recomendables son los mismos que ve el cliente en el portal', async () => {
+  const { default: D } = await import('../assets/crm/diagnostico.js');
+  const conRango = Object.entries(D.GUIA).filter(([, g]) => g.ref !== D.SIN_RANGO);
+  assert.deepEqual(Object.keys(asis.REFERENCIAS).sort(), conRango.map(([k]) => k).sort());
+  for (const [k, g] of conRango) assert.equal(asis.REFERENCIAS[k], g.ref, k);
+  const txt = asis.construirContexto({ cliente: {}, estados: [{ periodo: '2026', fecha_cierre: '2026-12-31' }],
+    ratios: [{ periodo: '2026', ratio: 'liquidez', valor: 1.35, semaforo: 'ambar' }] }, '2026-12-02');
+  assert.match(txt, /Liquidez general: 1,35 \(a vigilar; recomendable: Entre 1,5 y 2/);
+});
+
 test('asistente: formato de valores en español', () => {
   assert.equal(asis.formatoValor(0.1234, '%'), '12,3 %');
   assert.equal(asis.formatoValor(1234567.8, '€'), '1.234.568 €');
@@ -83,7 +93,7 @@ test('asistente: el contexto solo lleva lo que se le pasa y sin datos personales
     propuestas: [{ titulo: 'Deducción X', texto_cliente: 'Puedes aplicar…', fuente_url: 'https://www.boe.es/x', fuente_fecha: '2026-11-25' }]
   }, '2026-12-01');
   assert.match(t, /Cifra de negocios \(ventas\): 120\.000 €/);
-  assert.match(t, /Margen neto: 15,0 % \(verde\)/);
+  assert.match(t, /Margen neto: 15,0 % \(bien; recomendable: A partir del 3 %\)/);
   assert.doesNotMatch(t, /Rentabilidad financiera/); // ratio de un periodo no aprobado/no incluido
   assert.match(t, /fuente: https:\/\/www\.boe\.es\/x \(2026-11-25\)/);
   assert.doesNotMatch(t, /nif|direcci|tel[eé]fono/i);

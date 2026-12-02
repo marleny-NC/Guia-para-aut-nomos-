@@ -19,7 +19,7 @@
   const fmt = (v, u) => {
     if (v == null || !isFinite(v)) return '—';
     if (u === '%') return (v * 100).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' %';
-    if (u === '€') return Number(v).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    if (u === '€') return Number(v).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, useGrouping: 'always' });
     if (u === 'días') return Math.round(v) + ' días';
     return Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   };
@@ -313,20 +313,25 @@
     let html = `<p>Del ${fechaLarga(inicioDe(p))} al ${fechaLarga(p.fecha_cierre)} vendiste <strong>${fmt(n('importe_neto_cifra_negocios'), '€')}</strong> y ${res >= 0 ? 'ganaste' : 'perdiste'} <strong>${fmt(Math.abs(res), '€')}</strong>${p.tiene_balance !== false ? `. Al cierre tenías <strong>${fmt(n('tesoreria'), '€')}</strong> en caja y bancos` : ''}.</p>`;
     if (anterior) html += `<p class="campo ayuda">Comparamos con el periodo ${esc(anterior.periodo)}.</p>`;
     html += '<div class="leyenda"><span><i class="sem verde"></i> va bien</span><span><i class="sem ambar"></i> a vigilar</span><span><i class="sem rojo"></i> a mejorar</span><span><i class="sem"></i> sin referencia</span></div>';
+    const diag = Diagnostico.diagnosticar(Ratios.desdeEstado(p), ratios);
+    html += `<div class="diag-resumenes">${Diagnostico.htmlResumen(diag.pyg)}${p.tiene_balance !== false ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
+    html += '<p class="campo ayuda">Estas recomendaciones son orientativas y se calculan solas con tus números. Antes de tomar una decisión importante, coméntala con tu asesora.</p>';
     $('#n-resumen').innerHTML = html;
 
     const grupos = [];
     ratios.filter((r) => r.valor != null).forEach((r) => {
       let g = grupos.find((x) => x.nombre === r.grupo);
-      if (!g) grupos.push(g = { nombre: r.grupo, lista: [] });
+      if (!g) grupos.push(g = { nombre: r.grupo, lista: [], bloque: diag.bloques.find((b) => b.grupo === r.grupo) });
       g.lista.push(r);
     });
-    $('#n-ratios').innerHTML = grupos.map((g) => `<div class="grupo-ratios"><h3>${esc(g.nombre)}</h3><div class="rejilla-ratios">${g.lista.map((r) => `
+    const ev = Object.fromEntries(diag.bloques.flatMap((b) => b.indicadores).map((e) => [e.clave, e]));
+    $('#n-ratios').innerHTML = grupos.map((g) => `<div class="grupo-ratios"><h3>${esc(g.nombre)}</h3>${g.bloque ? Diagnostico.htmlBloque(g.bloque) : ''}<div class="rejilla-ratios">${g.lista.map((r) => `
       <div class="ratio ${r.semaforo || ''}">
         <div class="n">${esc(r.nombre)}</div>
         <div class="v">${fmt(r.valor, r.unidad)}</div>
         ${r.anterior != null ? `<div class="ant">Antes: ${fmt(r.anterior, r.unidad)}${r.variacion != null ? ` (${fmtVar(r.variacion, r.unidad)})` : ''}</div>` : ''}
         <p>${esc(r.explicacion)}</p>
+        ${ev[r.clave] ? `<p class="rango">${esc(ev[r.clave].frase)}</p>` : ''}
         <details><summary>Cómo se calcula</summary><div>${esc(r.formula)}</div>${r.umbral ? `<div><strong>Referencia:</strong> ${esc(r.umbral)}</div>` : ''}<div><strong>Fuente:</strong> ${esc(r.fuente)}</div></details>
       </div>`).join('')}</div></div>`).join('');
   }

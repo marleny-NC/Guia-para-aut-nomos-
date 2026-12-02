@@ -487,7 +487,7 @@
   const fmt = (v, u) => {
     if (v == null) return '—';
     if (u === '%') return (v * 100).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' %';
-    if (u === '€') return Number(v).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    if (u === '€') return Number(v).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, useGrouping: 'always' });
     if (u === 'días') return Math.round(v) + ' días';
     return Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   };
@@ -536,10 +536,15 @@
     alertas.forEach((a) => { html += `<div class="mensaje ${a.nivel === 'rojo' ? 'ko' : 'info'}"><strong>${esc(a.titulo)}.</strong> ${esc(a.texto)} <em>Fuente: ${esc(a.fuente)}.</em></div>`; });
     if (cuadre && !cuadre.cuadra) { $(destino).innerHTML = html; return null; }
     if (anterior) html += `<p class="campo ayuda">Comparado con el periodo ${esc(anterior.fila.periodo)}.</p>`;
+    const diag = Diagnostico.diagnosticar(g, ratios);
+    html += `<div class="diag-resumenes">${Diagnostico.htmlResumen(diag.pyg)}${tiene_balance ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
+    const ev = Object.fromEntries(diag.bloques.flatMap((b) => b.indicadores).map((e) => [e.clave, e]));
     html += `<div class="tabla-scroll"><table class="ratios"><thead><tr><th></th><th>Indicador</th><th class="num">Valor</th>${anterior ? '<th class="num">Anterior</th><th class="num">Variación</th>' : ''}</tr></thead><tbody>` +
       ratios.map((x, i) => (i === 0 || ratios[i - 1].grupo !== x.grupo ? `<tr class="grupo"><td colspan="${anterior ? 5 : 3}">${esc(x.grupo)}</td></tr>` : '') +
         `<tr><td>${sem(x.semaforo)}</td><td><details><summary>${esc(x.nombre)}</summary>
         <div class="meta">${esc(x.explicacion)}</div><div class="meta"><strong>Fórmula:</strong> ${esc(x.formula)}</div>
+        ${ev[x.clave] ? `<div class="meta"><strong>${esc(ev[x.clave].frase)}</strong>${ev[x.clave].nota ? ' ' + esc(ev[x.clave].nota) : ''}</div>` : ''}
+        ${ev[x.clave] && ev[x.clave].acciones.length ? `<div class="meta"><strong>Cómo mejorarlo:</strong> ${ev[x.clave].acciones.map(esc).join(' ')}</div>` : ''}
         ${x.umbral ? `<div class="meta"><strong>Semáforo:</strong> ${esc(x.umbral)}</div>` : ''}<div class="meta"><strong>Fuente:</strong> ${esc(x.fuente)}</div></details></td>
         <td class="num"><strong>${fmt(x.valor, x.unidad)}</strong></td>${anterior ? `<td class="num">${fmt(x.anterior, x.unidad)}</td><td class="num">${fmtVar(x.variacion, x.unidad)}</td>` : ''}</tr>`).join('') +
       '</tbody></table></div>';

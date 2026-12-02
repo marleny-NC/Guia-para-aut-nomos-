@@ -204,11 +204,16 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 \echo '--- fase 7: cliente 1 ve solo sus 2 publicadas (100, 303)'
 select modelo from declaraciones order by modelo;
 \set ON_ERROR_STOP 0
-\echo '--- fase 7: cliente 1 no puede crear declaraciones ni subir facturas (2 fallos), sí un contrato (1 fila)'
+\echo '--- fase 7: cliente 1 no puede subir declaraciones como asesora, ni a otro cliente, ni facturas (3 fallos); sí su 303 y un contrato'
 insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe) values (:'c1','303',2026,'1T','cero',0);
+insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe, origen) values (:'c2','303',2026,'1T','cero',0,'cliente');
 insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','factura_emitida','documentos/f.pdf');
 \set ON_ERROR_STOP 1
 insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','contrato','documentos/c.pdf') returning tipo;
+insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe, origen) values (:'c1','303',2026,'1T','ingresar',100,'cliente') returning origen;
+\echo '--- fase 7: cliente 1 borra la suya (1) pero no las de la asesora (0)'
+delete from declaraciones where modelo = '303' and ejercicio = 2026 returning modelo;
+delete from declaraciones where modelo = '100' returning modelo;
 reset role;
 \echo '--- fase 7: cliente 1 lee las cuentas 6 y 7 de su periodo publicado, no las del balance ni las de un borrador (2; 0)'
 insert into importaciones (id, cliente_id, origen, tipo, periodo_desde, periodo_hasta) values

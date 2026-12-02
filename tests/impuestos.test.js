@@ -74,3 +74,9 @@ test('impuestos: noticias que tocan sus impuestos y texto para el asistente', ()
   assert.match(t, /Ejercicio 2025: impuestos propios netos 3\.600\s€/);
   assert.match(t, /Estrategia orientativa: Pide la devolución del IVA/);
 });
+
+test('impuestos: el 036 se guarda sin resultado y no suma', () => {
+  assert.deepEqual(I.validar({ modelo: '036', ejercicio: 2026, periodo: '0A' }), []);
+  const r = I.resumenAnual([{ modelo: '036', ejercicio: 2026, periodo: '0A', tipo_resultado: 'cero', importe: 0 }], 2026);
+  assert.equal(r.por_impuesto.length, 0);
+});

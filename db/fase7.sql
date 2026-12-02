@@ -3,7 +3,8 @@
 -- -----------------------------------------------------------------------------
 -- Pégalo en Supabase → SQL Editor → Run. Se puede ejecutar varias veces.
 --
---   1. Declaraciones presentadas: la asesora sube el PDF y apunta el resultado.
+--   1. Declaraciones presentadas: la asesora o el propio cliente suben el PDF y
+--      apuntan el resultado.
 --      El cliente ve las publicadas, sus totales por impuesto y estrategias
 --      orientativas (se calculan en la web por reglas, sin coste).
 --   2. Documentos: el cliente ya no sube facturas (las tiene en su Drive), solo
@@ -28,6 +29,7 @@ create table if not exists declaraciones (
   archivo_path        text,                          -- PDF en el bucket privado documentos/<cliente_id>/declaraciones/…
   nota_cliente        text,                          -- comentario de la asesora que verá el cliente
   estado              text not null default 'publicada' check (estado in ('borrador','publicada')),
+  origen              text not null default 'asesora' check (origen in ('asesora','cliente')),   -- quién la subió
   creado_por          uuid references usuarios(id) default auth.uid(),
   creado_en           timestamptz not null default now(),
   unique (cliente_id, modelo, ejercicio, periodo)
@@ -39,6 +41,13 @@ drop policy if exists asesora_todo on declaraciones;
 create policy asesora_todo on declaraciones for all using (es_asesora()) with check (es_asesora());
 drop policy if exists cliente_lee on declaraciones;
 create policy cliente_lee on declaraciones for select using (cliente_id = mi_cliente() and estado = 'publicada');
+-- El cliente también puede subir sus declaraciones (quedan marcadas como suyas) y borrar las que subió él.
+alter table declaraciones add column if not exists origen text not null default 'asesora' check (origen in ('asesora','cliente'));
+drop policy if exists cliente_sube on declaraciones;
+create policy cliente_sube on declaraciones for insert with check (
+  cliente_id = mi_cliente() and origen = 'cliente' and estado = 'publicada' and creado_por = auth.uid());
+drop policy if exists cliente_borra on declaraciones;
+create policy cliente_borra on declaraciones for delete using (cliente_id = mi_cliente() and origen = 'cliente' and creado_por = auth.uid());
 
 drop trigger if exists auditar on declaraciones;
 create trigger auditar after insert or update or delete on declaraciones for each row execute function auditar_cambio();

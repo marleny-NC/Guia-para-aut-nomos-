@@ -108,8 +108,22 @@
         <p class="campo ayuda">Las declaraciones que tu asesora ha presentado por ti, lo que has pagado en cada impuesto e ideas orientativas para pagar menos.</p>
         <div class="campo" id="m-ejercicio-c"><label for="m-ejercicio">Ejercicio</label><select id="m-ejercicio"></select></div>
         <div id="m-analisis"></div>
+        <div class="fila-botones" id="m-ia"><button class="btn btn-oro" type="button" id="b-analizar-ia">Pedir al asistente que analice mis impuestos</button></div>
       </div>
-      <div class="tarjeta"><h2>Declaraciones presentadas</h2><ul class="lista-simple" id="l-declaraciones"></ul></div>
+      <div class="tarjeta"><h2>Declaraciones presentadas</h2><ul class="lista-simple" id="l-declaraciones"></ul>
+        <details class="nueva" id="d-subir-decl"><summary class="btn">+ Subir una declaración</summary>
+          <p class="campo ayuda">Si has presentado tú alguna declaración, súbela aquí para que quede junto a las demás. Tu asesora la verá.</p>
+          <form id="f-subir-decl" class="rejilla">
+            <div class="campo"><label for="sd-modelo">Modelo</label><select id="sd-modelo" required></select></div>
+            <div class="campo"><label for="sd-ejercicio">Año</label><input id="sd-ejercicio" type="number" min="2000" max="2100" required></div>
+            <div class="campo"><label for="sd-periodo">Periodo</label><select id="sd-periodo" required></select></div>
+            <div class="campo"><label for="sd-resultado">Resultado</label><select id="sd-resultado" required></select></div>
+            <div class="campo"><label for="sd-importe">Importe del resultado (€)</label><input id="sd-importe" type="number" step="0.01" min="0"></div>
+            <div class="campo" style="grid-column:1/-1"><label for="sd-pdf">PDF de la declaración (máximo 20 MB)</label><input id="sd-pdf" type="file" accept=".pdf,application/pdf" required></div>
+            <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Subir</button></div>
+          </form>
+        </details>
+      </div>
     </section>
 
     <section id="vista-documentos" class="oculto">
@@ -139,6 +153,7 @@
           <button type="button" class="btn">¿Qué indicador debería mejorar primero?</button>
           <button type="button" class="btn">¿Qué pasaría si vendo un 10 % más?</button>
           <button type="button" class="btn">¿Qué impuestos tengo próximamente?</button>
+          <button type="button" class="btn">¿Cómo podría pagar menos impuestos?</button>
         </div>
         <div id="chat" class="conversacion" aria-live="polite"></div>
         <form id="f-chat" class="en-linea">

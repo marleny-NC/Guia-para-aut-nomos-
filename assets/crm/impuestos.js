@@ -44,6 +44,7 @@
     '123': { nombre: 'Retenciones de capital mobiliario', impuesto: 'Retenciones', propio: false, base: 'Rentas pagadas', cuota: 'Retenciones ingresadas' },
     '190': { nombre: 'Resumen anual de retenciones (111)', impuesto: 'Retenciones', propio: false, informativo: true, base: 'Rentas del año', cuota: 'Retenciones del año' },
     '180': { nombre: 'Resumen anual de retenciones del alquiler (115)', impuesto: 'Retenciones', propio: false, informativo: true, base: 'Alquileres del año', cuota: 'Retenciones del año' },
+    '036': { nombre: 'Declaración censal (alta, cambios o baja)', impuesto: 'Censal', propio: false, informativo: true, sinResultado: true },
     '347': { nombre: 'Operaciones con terceros', impuesto: 'Informativas', propio: false, informativo: true },
     '349': { nombre: 'Operaciones intracomunitarias', impuesto: 'Informativas', propio: false, informativo: true },
     'otro': { nombre: 'Otro modelo', impuesto: 'Otros', propio: true }
@@ -64,6 +65,7 @@
     if (!MODELOS[String(d.modelo)]) e.push('Elige el modelo.');
     if (!(Number(d.ejercicio) >= 2000 && Number(d.ejercicio) <= 2100)) e.push('El ejercicio debe ser un año (p. ej. 2026).');
     if (!PERIODOS.includes(d.periodo)) e.push('Elige el periodo (1T…4T, 1P…3P, 0A para anual o el mes).');
+    if ((MODELOS[String(d.modelo)] || {}).sinResultado) return e;   // el 036 no tiene importe
     if (!RESULTADOS[d.tipo_resultado]) e.push('Elige el resultado.');
     if (d.importe != null && d.importe !== '' && n(d.importe) < 0) e.push('El importe va siempre en positivo; el signo lo da el resultado.');
     else if (d.tipo_resultado !== 'cero' && !(n(d.importe) > 0)) e.push('Pon el importe del resultado (en positivo).');

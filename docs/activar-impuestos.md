@@ -19,6 +19,12 @@ Sube el ZIP nuevo (`crm-negociosconclaridad.zip`) a Netlify con «Drop new files
 
 Por defecto se publica en su portal. Si la guardas como borrador, el cliente no la ve hasta que pulses **Publicar**.
 
+**El cliente también puede subir sus declaraciones** desde «Mis impuestos» → **+ Subir una declaración**. Debe adjuntar el PDF. Esas declaraciones aparecen en el CRM con la etiqueta «subida por el cliente». El cliente solo puede borrar las que ha subido él; las tuyas no.
+
+**El análisis con IA** es opcional. En «Mis impuestos», el botón **Pedir al asistente que analice mis impuestos** abre el asistente con esa pregunta. Gasta una de sus 20 preguntas del mes, y el asistente ya recibe todas sus declaraciones publicadas.
+
+Modelos incluidos: 303, 390, 130, 131, 100, 200, 202, 111, 115, 123, 190, 180, 347, 349 y 036 (censal, sin importe), además de «otro».
+
 **En el portal**, el cliente ve **Mis impuestos**:
 
 - **Totales del año por impuesto:** IVA, IRPF y Sociedades. Las retenciones (111, 115) aparecen aparte, porque las ingresa por cuenta de otros.

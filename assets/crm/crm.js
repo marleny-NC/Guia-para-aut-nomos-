@@ -858,7 +858,8 @@
     const m = Impuestos.MODELOS[fd.elements.modelo.value] || {};
     $('#l-base').textContent = (m.base || 'Base imponible') + ' (€)';
     $('#l-cuota').textContent = (m.cuota || 'Cuota') + ' (€)';
-    if (m.anual) fd.elements.periodo.value = '0A';
+    if (m.anual || m.informativo) fd.elements.periodo.value = '0A';
+    if (m.sinResultado) { fd.elements.tipo_resultado.value = 'cero'; fd.elements.importe.value = ''; }
   };
   fd.elements.modelo.addEventListener('change', etiquetasModelo);
 
@@ -892,7 +893,7 @@
     const ano = Number($('#imp-ejercicio').value);
     const lista = declaraciones.filter((d) => d.ejercicio === ano);
     $('#l-declaraciones').innerHTML = lista.map((d) => `<li><div><strong>Modelo ${esc(d.modelo)}</strong> · ${esc(d.periodo)} ${esc(d.ejercicio)}
-      <span class="etiqueta ${d.estado === 'publicada' ? 'activo' : 'borrador'}">${d.estado === 'publicada' ? 'publicada' : 'borrador'}</span>
+      <span class="etiqueta ${d.estado === 'publicada' ? 'activo' : 'borrador'}">${d.estado === 'publicada' ? 'publicada' : 'borrador'}</span>${d.origen === 'cliente' ? ' <span class="etiqueta aviso">subida por el cliente</span>' : ''}
       <div class="meta">${esc(Impuestos.RESULTADOS[d.tipo_resultado])} ${fmt(NUM(d.importe), '€')}${d.base_imponible != null ? ' · base ' + fmt(NUM(d.base_imponible), '€') : ''}${d.cuota != null ? ' · cuota ' + fmt(NUM(d.cuota), '€') : ''}${d.fecha_presentacion ? ' · presentada el ' + fechaES(d.fecha_presentacion) : ''}${d.archivo_path ? '' : ' · sin PDF'}</div></div>
       <div class="fila-botones">${d.archivo_path ? `<button class="btn" data-decl-pdf="${esc(d.id)}">PDF</button>` : ''}
       ${d.estado === 'publicada' ? `<button class="btn" data-decl-retirar="${esc(d.id)}">Retirar</button>` : `<button class="btn btn-oro" data-decl-publicar="${esc(d.id)}">Publicar</button>`}

@@ -44,3 +44,18 @@ Ninguna idea da cifras de ahorro: esas las calculas tú. Todas llevan el aviso d
 **Documentos:** el cliente ya no sube facturas, porque las tiene en su Drive. Ahora solo sube documentos de empresa: alta censal, escrituras, certificados, contratos y licencias. Los que ya había subido se conservan.
 
 Los archivos se guardan en una carpeta privada de Supabase, en su servidor de Frankfurt. Supabase los guarda cifrados. Cada cliente solo ve su carpeta, y las descargas usan enlaces que caducan en un minuto.
+
+## Ventas por producto y gastos por partida
+
+En **Mis números** (portal) y en **Finanzas** (CRM), debajo de los resúmenes, aparecen dos gráficas con lo importado de sumas y saldos:
+
+- **Ventas por producto o servicio:** una barra por cada subcuenta del 70 (705.1, 705.2…), con su nombre, su importe, su peso sobre el total y la variación frente al periodo anterior.
+  - Si los costes están desglosados con el mismo número en el 60 (por ejemplo, 607.3 para 705.3) y las dos descripciones comparten una palabra, se muestra también el **margen** de ese producto.
+  - Si no se cumplen esas dos condiciones, no se inventa ningún margen.
+- **Tus gastos más altos:** cada partida del PGC (alquileres, suministros, sueldos…) en euros y en % de las ventas, con el detalle de sus subcuentas. Se marcan las que ganan peso frente al periodo anterior.
+  - Las compras se muestran netas: se restan los rappels y se suma la variación de existencias.
+  - No incluye el impuesto sobre beneficios.
+
+Debajo de las gráficas salen las ideas **Para vender más** y **Para gastar menos**, con acciones concretas. El cliente solo puede leer las cuentas de los grupos 6 y 7 de sus periodos publicados, nunca el balance cuenta a cuenta.
+
+La gráfica de **ingresos mes a mes** necesita el libro mayor de Shine; está pendiente de recibir un ejemplo de exportación.

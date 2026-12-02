@@ -9,6 +9,8 @@
 --   2. Documentos: el cliente ya no sube facturas (las tiene en su Drive), solo
 --      documentos de empresa: alta, escrituras, certificados, contratos…
 --      Los que ya subió se conservan.
+--   3. Gráficas de ventas por producto y de gastos: el cliente lee sus cuentas de
+--      los grupos 6 y 7 de los periodos publicados.
 -- =============================================================================
 
 -- 1) Declaraciones presentadas
@@ -50,3 +52,13 @@ create policy cliente_sube on documentos for insert with check (
   cliente_id = mi_cliente() and subido_por = auth.uid()
   and tipo in ('alta_censal','escrituras','certificado','contrato','licencia','otro_empresa')
 );
+
+-- 3) Ventas por producto y gastos por partida: el cliente puede leer las cuentas de
+--    los grupos 6 y 7 (no el balance cuenta a cuenta) de sus periodos ya publicados.
+drop policy if exists cliente_lee on saldos_cuentas;
+create policy cliente_lee on saldos_cuentas for select using (
+  cliente_id = mi_cliente() and left(cuenta, 1) in ('6', '7')
+  and exists (select 1 from estados_financieros e
+              where e.importacion_id = saldos_cuentas.importacion_id and e.cliente_id = saldos_cuentas.cliente_id and e.estado = 'publicada')
+);
+grant select on saldos_cuentas to authenticated;

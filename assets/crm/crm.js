@@ -523,7 +523,7 @@
     return p ? { fila: p, agregados: desdeFila(p), dias: diasEntre(p.fecha_inicio, p.fecha_cierre) } : null;
   }
 
-  function pintarAnalisis(destino, { agregados: g, cuadre, sin_clasificar = [], avisos = [], tiene_balance, dias, iva, anterior, titulo }) {
+  function pintarAnalisis(destino, { agregados: g, cuadre, sin_clasificar = [], avisos = [], tiene_balance, dias, iva, anterior, titulo, cuentas, importacion_id }) {
     const ratios = Ratios.calcular(g, { dias, iva, tiene_balance, forma_juridica: actual.forma_juridica, anterior: anterior && anterior.agregados, dias_anterior: anterior && anterior.dias });
     const alertas = tiene_balance ? Ratios.alertasLegales(g, actual.forma_juridica) : [];
     const sem = (s) => (s ? `<span class="sem ${s}" title="${s}"></span>` : '<span class="sem"></span>');
@@ -539,6 +539,7 @@
     if (anterior) html += `<p class="campo ayuda">Comparado con el periodo ${esc(anterior.fila.periodo)}.</p>`;
     const diag = Diagnostico.diagnosticar(g, ratios);
     html += `<div class="diag-resumenes">${Diagnostico.htmlResumen(diag.pyg)}${tiene_balance ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
+    html += '<div class="desglose-hueco"></div>';
     const ev = Object.fromEntries(diag.bloques.flatMap((b) => b.indicadores).map((e) => [e.clave, e]));
     html += `<div class="tabla-scroll"><table class="ratios"><thead><tr><th></th><th>Indicador</th><th class="num">Valor</th>${anterior ? '<th class="num">Anterior</th><th class="num">Variación</th>' : ''}</tr></thead><tbody>` +
       ratios.map((x, i) => (i === 0 || ratios[i - 1].grupo !== x.grupo ? `<tr class="grupo"><td colspan="${anterior ? 5 : 3}">${esc(x.grupo)}</td></tr>` : '') +
@@ -563,7 +564,23 @@
       ${fila('Resultado de explotación', g.resultado_explotacion, 1)}${fila('Resultado financiero', g.resultado_financiero)}${fila('Resultado antes de impuestos', g.resultado_antes_impuestos, 1)}
       ${fila('Impuesto sobre beneficios', -g.impuesto_beneficios)}${fila('Resultado del ejercicio', g.resultado_ejercicio, 1)}</table></div></div>`;
     $(destino).innerHTML = html;
+    rellenarDesglose($(destino + ' .desglose-hueco'), { cuentas, importacion_id, ventas: g.importe_neto_cifra_negocios, anterior })
+      .catch((e) => console.warn('desglose', e));
     return ratios;
+  }
+
+  // Ventas por producto y gastos por partida (cuentas 6 y 7 guardadas en saldos_cuentas)
+  const cuentasDe = async (importacionId) => {
+    if (!importacionId) return null;
+    const { data, error } = await sb.from('saldos_cuentas').select('cuenta, descripcion, saldo').eq('importacion_id', importacionId);
+    if (error) throw error;
+    return data;
+  };
+  async function rellenarDesglose(hueco, { cuentas, importacion_id, ventas, anterior }) {
+    if (!hueco) return;
+    const [act, ant] = await Promise.all([cuentas ? Promise.resolve(cuentas) : cuentasDe(importacion_id), anterior ? cuentasDe(anterior.fila.importacion_id) : null]);
+    if (!act || !act.length) return;
+    hueco.innerHTML = '<h3 class="sub">Ventas y gastos</h3>' + Desglose.html(act, ventas, ant, anterior && anterior.agregados.importe_neto_cifra_negocios);
   }
 
   function nombrePeriodo() {
@@ -640,7 +657,7 @@
       const grupo = Ratios.agrupar(leido.cuentas, { asignacion: pygLeida && pygLeida.asignacion });
       const anterior = anteriorDe(desde, hasta);
       const ratios = pintarAnalisis('#fi-resultado', { ...grupo, avisos,
-        dias: diasEntre(desde, hasta), iva: ivaElegido(), anterior, titulo: `Vista previa · ${$('#fi-periodo').value} (sin guardar)` });
+        dias: diasEntre(desde, hasta), iva: ivaElegido(), anterior, cuentas: leido.cuentas, titulo: `Vista previa · ${$('#fi-periodo').value} (sin guardar)` });
       if (ratios) {
         calculo = { leido, grupo, ratios, desde, hasta };
         $('#fi-acciones').classList.remove('oculto');
@@ -678,7 +695,7 @@
       const inicio = p.fecha_inicio || `${p.fecha_cierre.slice(0, 4)}-01-01`;
       pintarAnalisis('#fi-detalle', { agregados: desdeFila(p), cuadre: p.cuadre, sin_clasificar: (p.cuadre && p.cuadre.sin_clasificar) || [],
         tiene_balance: p.tiene_balance !== false, dias: diasEntre(inicio, p.fecha_cierre), iva: p.iva_medio == null ? 0.21 : Number(p.iva_medio), anterior: anteriorDe(inicio, p.fecha_cierre),
-        titulo: `Periodo ${p.periodo}` });
+        importacion_id: p.importacion_id, titulo: `Periodo ${p.periodo}` });
       $('#fi-detalle').scrollIntoView({ behavior: 'smooth' });
       return;
     }

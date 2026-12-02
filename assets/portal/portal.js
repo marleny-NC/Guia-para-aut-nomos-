@@ -316,7 +316,9 @@
     const diag = Diagnostico.diagnosticar(Ratios.desdeEstado(p), ratios);
     html += `<div class="diag-resumenes">${Diagnostico.htmlResumen(diag.pyg)}${p.tiene_balance !== false ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
     html += '<p class="campo ayuda">Estas recomendaciones son orientativas y se calculan solas con tus números. Antes de tomar una decisión importante, coméntala con tu asesora.</p>';
+    html += '<div class="desglose-hueco"></div>';
     $('#n-resumen').innerHTML = html;
+    rellenarDesglose(p, anterior).catch(() => {});
 
     const grupos = [];
     ratios.filter((r) => r.valor != null).forEach((r) => {
@@ -334,6 +336,20 @@
         ${ev[r.clave] ? `<p class="rango">${esc(ev[r.clave].frase)}</p>` : ''}
         <details><summary>Cómo se calcula</summary><div>${esc(r.formula)}</div>${r.umbral ? `<div><strong>Referencia:</strong> ${esc(r.umbral)}</div>` : ''}<div><strong>Fuente:</strong> ${esc(r.fuente)}</div></details>
       </div>`).join('')}</div></div>`).join('');
+  }
+
+  // Ventas por producto y gastos por partida: el cliente solo puede leer las cuentas 6 y 7
+  // de sus periodos publicados (db/fase7.sql). Si no hay permiso o no hay cuentas, no se pinta.
+  const cuentasDe = async (p) => {
+    if (!p || !p.importacion_id) return null;
+    const { data, error } = await sb.from('saldos_cuentas').select('cuenta, descripcion, saldo').eq('importacion_id', p.importacion_id);
+    return error ? null : data;
+  };
+  async function rellenarDesglose(p, anterior) {
+    const [act, ant] = await Promise.all([cuentasDe(p), cuentasDe(anterior)]);
+    const hueco = $('#n-resumen .desglose-hueco');
+    if (!hueco || !act || !act.length) return;
+    hueco.innerHTML = '<section class="diag"><h3>Tus ventas y tus gastos</h3>' + Desglose.html(act, Number(p.importe_neto_cifra_negocios) || 0, ant, anterior && Number(anterior.importe_neto_cifra_negocios)) + '</section>';
   }
 
   // ===========================================================================

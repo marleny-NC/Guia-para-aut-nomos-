@@ -151,3 +151,16 @@ details.nueva > summary::-webkit-details-marker { display: none; }
 .imp-estrategia p { margin: 4px 0; }
 .imp-estrategia .orientativa { font-size: 12px; font-style: italic; color: #92400e; background: #fffbeb; border-radius: 6px; padding: 6px 8px; }
 .diag .meta { font-size: 12px; color: #64748b; }
+
+/* Ventas por producto y gastos por partida: barras horizontales de una sola serie */
+.desglose figure.barras { margin: 12px 0 16px; }
+.desglose figcaption { font-weight: 700; font-size: 15px; color: #0f172a; margin-bottom: 8px; }
+.barra-fila { display: grid; grid-template-columns: minmax(120px, 30%) 1fr minmax(110px, auto); gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
+.barra-fila:hover { background: #f8fafc; }
+.barra-nombre { color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra-pista { height: 14px; }
+.barra { height: 14px; background: #1e3a5f; border-radius: 0 4px 4px 0; min-width: 2px; }
+.barra-valor { color: #334155; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.desglose-detalle { margin: 4px 0 12px; font-size: 13px; }
+.desglose-detalle summary { cursor: pointer; color: #a07c1c; font-weight: 600; }
+@media (max-width: 600px) { .barra-fila { grid-template-columns: 1fr auto; } .barra-pista { grid-column: 1 / -1; order: 3; } }

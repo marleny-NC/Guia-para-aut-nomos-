@@ -210,3 +210,21 @@ insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','factura_e
 \set ON_ERROR_STOP 1
 insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','contrato','documentos/c.pdf') returning tipo;
 reset role;
+\echo '--- fase 7: cliente 1 lee las cuentas 6 y 7 de su periodo publicado, no las del balance ni las de un borrador (2; 0)'
+insert into importaciones (id, cliente_id, origen, tipo, periodo_desde, periodo_hasta) values
+  ('00000000-0000-0000-0000-0000000000e1', :'c1', 'excel', 'sumas_saldos', '2027-01-01', '2027-12-31'),
+  ('00000000-0000-0000-0000-0000000000e2', :'c1', 'excel', 'sumas_saldos', '2028-01-01', '2028-12-31');
+insert into saldos_cuentas (importacion_id, cliente_id, cuenta, descripcion, saldo) values
+  ('00000000-0000-0000-0000-0000000000e1', :'c1', '7050001', 'Servicio', -100), ('00000000-0000-0000-0000-0000000000e1', :'c1', '6210001', 'Alquiler', 50),
+  ('00000000-0000-0000-0000-0000000000e1', :'c1', '5720001', 'Banco', 900), ('00000000-0000-0000-0000-0000000000e2', :'c1', '7050001', 'Servicio', -80);
+insert into estados_financieros (cliente_id, periodo, fecha_inicio, fecha_cierre, importacion_id, estado) values
+  (:'c1', '2027', '2027-01-01', '2027-12-31', '00000000-0000-0000-0000-0000000000e1', 'publicada'),
+  (:'c1', '2028', '2028-01-01', '2028-12-31', '00000000-0000-0000-0000-0000000000e2', 'borrador');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select count(*) as cuentas_publicadas from saldos_cuentas where importacion_id = '00000000-0000-0000-0000-0000000000e1';
+select count(*) as cuentas_borrador from saldos_cuentas where importacion_id = '00000000-0000-0000-0000-0000000000e2';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+\echo '--- fase 7: cliente 2 no ve las cuentas de cliente 1 (0)'
+select count(*) as cuentas_ajenas from saldos_cuentas;
+reset role;

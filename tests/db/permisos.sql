@@ -34,7 +34,7 @@ select razon_social from clientes;
 select titulo from propuestas;
 select titulo from noticias order by titulo;
 select count(*) as notas_visibles from notas;
-insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','factura_emitida','documentos/x.pdf');
+insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','escrituras','documentos/x.pdf');
 \echo '--- cliente 1 intenta subir a otro cliente (debe fallar):'
 \set ON_ERROR_STOP 0
 insert into documentos (cliente_id, tipo, archivo_path) values (:'c2','factura_emitida','documentos/y.pdf');
@@ -185,4 +185,28 @@ select count(*) = 1 as ajustes_legibles from ajustes_motor;
 \set ON_ERROR_STOP 0
 delete from registro_accesos;
 \set ON_ERROR_STOP 1
+reset role;
+
+-- ============================ Fase 7 ============================
+set role authenticated;
+set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+\echo '--- fase 7: la asesora guarda declaraciones (2 publicadas para c1, 1 borrador, 1 de c2)'
+insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe) values
+  (:'c1','303',2025,'4T','compensar',450), (:'c1','100',2025,'0A','devolver',1500), (:'c2','200',2025,'0A','ingresar',4000);
+insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe, estado) values (:'c1','130',2025,'4T','ingresar',700,'borrador');
+\set ON_ERROR_STOP 0
+\echo '--- fase 7: deben fallar 2: repetida e importe negativo'
+insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe) values (:'c1','303',2025,'4T','ingresar',1);
+insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe) values (:'c1','303',2025,'1T','ingresar',-5);
+\set ON_ERROR_STOP 1
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+\echo '--- fase 7: cliente 1 ve solo sus 2 publicadas (100, 303)'
+select modelo from declaraciones order by modelo;
+\set ON_ERROR_STOP 0
+\echo '--- fase 7: cliente 1 no puede crear declaraciones ni subir facturas (2 fallos), sí un contrato (1 fila)'
+insert into declaraciones (cliente_id, modelo, ejercicio, periodo, tipo_resultado, importe) values (:'c1','303',2026,'1T','cero',0);
+insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','factura_emitida','documentos/f.pdf');
+\set ON_ERROR_STOP 1
+insert into documentos (cliente_id, tipo, archivo_path) values (:'c1','contrato','documentos/c.pdf') returning tipo;
 reset role;

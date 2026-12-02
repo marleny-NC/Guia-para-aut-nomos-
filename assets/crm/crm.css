@@ -138,3 +138,16 @@ details.nueva > summary::-webkit-details-marker { display: none; }
 .diag ul.diag-acciones { list-style: '→ '; }
 .ratio p.rango { font-weight: 600; color: #0f172a; }
 @media (max-width: 600px) { .diag-resumenes, .diag-cols { grid-template-columns: 1fr; } }
+
+/* Mis impuestos (Fase 7) */
+.imp-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
+.imp-tarjeta { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; background: #f8fafc; }
+.imp-tarjeta .t { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #64748b; }
+.imp-tarjeta .v { font-size: 22px; font-weight: 700; color: #0f172a; margin: 2px 0; }
+.imp-tarjeta .s { font-size: 12px; color: #475569; }
+.imp-estrategia { border-top: 1px solid #e2e8f0; padding: 10px 0; }
+.imp-estrategia:first-of-type { border-top: 0; }
+.imp-estrategia h4 { margin: 0 0 4px; font-size: 15px; }
+.imp-estrategia p { margin: 4px 0; }
+.imp-estrategia .orientativa { font-size: 12px; font-style: italic; color: #92400e; background: #fffbeb; border-radius: 6px; padding: 6px 8px; }
+.diag .meta { font-size: 12px; color: #64748b; }

@@ -1,0 +1,52 @@
+-- =============================================================================
+-- Fase 7 · Mis impuestos y documentos de empresa · Negocios con Claridad
+-- -----------------------------------------------------------------------------
+-- Pégalo en Supabase → SQL Editor → Run. Se puede ejecutar varias veces.
+--
+--   1. Declaraciones presentadas: la asesora sube el PDF y apunta el resultado.
+--      El cliente ve las publicadas, sus totales por impuesto y estrategias
+--      orientativas (se calculan en la web por reglas, sin coste).
+--   2. Documentos: el cliente ya no sube facturas (las tiene en su Drive), solo
+--      documentos de empresa: alta, escrituras, certificados, contratos…
+--      Los que ya subió se conservan.
+-- =============================================================================
+
+-- 1) Declaraciones presentadas
+create table if not exists declaraciones (
+  id                  uuid primary key default gen_random_uuid(),
+  cliente_id          uuid not null references clientes(id) on delete cascade,
+  modelo              text not null,                 -- 303, 130, 100, 200, 111…
+  ejercicio           integer not null check (ejercicio between 2000 and 2100),
+  periodo             text not null,                 -- 1T…4T, 1P…3P, 0A (anual) o mes 01…12
+  fecha_presentacion  date,
+  base_imponible      numeric(14,2),
+  cuota               numeric(14,2),
+  tipo_resultado      text not null check (tipo_resultado in ('ingresar','devolver','compensar','cero')),
+  importe             numeric(14,2) not null default 0 check (importe >= 0),
+  archivo_path        text,                          -- PDF en el bucket privado documentos/<cliente_id>/declaraciones/…
+  nota_cliente        text,                          -- comentario de la asesora que verá el cliente
+  estado              text not null default 'publicada' check (estado in ('borrador','publicada')),
+  creado_por          uuid references usuarios(id) default auth.uid(),
+  creado_en           timestamptz not null default now(),
+  unique (cliente_id, modelo, ejercicio, periodo)
+);
+create index if not exists declaraciones_cliente on declaraciones (cliente_id, ejercicio desc);
+
+alter table declaraciones enable row level security;
+drop policy if exists asesora_todo on declaraciones;
+create policy asesora_todo on declaraciones for all using (es_asesora()) with check (es_asesora());
+drop policy if exists cliente_lee on declaraciones;
+create policy cliente_lee on declaraciones for select using (cliente_id = mi_cliente() and estado = 'publicada');
+
+drop trigger if exists auditar on declaraciones;
+create trigger auditar after insert or update or delete on declaraciones for each row execute function auditar_cambio();
+
+grant select, insert, update, delete on declaraciones to authenticated;
+grant all on declaraciones to service_role;
+
+-- 2) Documentos: el cliente solo sube documentos de empresa
+drop policy if exists cliente_sube on documentos;
+create policy cliente_sube on documentos for insert with check (
+  cliente_id = mi_cliente() and subido_por = auth.uid()
+  and tipo in ('alta_censal','escrituras','certificado','contrato','licencia','otro_empresa')
+);

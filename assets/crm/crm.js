@@ -219,6 +219,7 @@
     $$('.pestana').forEach((el) => el.classList.toggle('oculto', el.id !== 'p-' + p));
     if (p === 'fiscalidad') cargarFiscalidad().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
     if (p === 'portal') cargarPortal().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
+    if (p === 'impuestos') cargarImpuestos().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
   }
 
   async function abrirFicha(id) {
@@ -827,6 +828,120 @@
     cargarFiscalidad();
   });
 
+
+  // ===========================================================================
+  // IMPUESTOS (Fase 7): declaraciones presentadas y análisis
+  // ===========================================================================
+  let declaraciones = [];
+  const fd = $('#f-declaracion');
+  fd.elements.modelo.innerHTML = Object.entries(Impuestos.MODELOS).map(([k, m]) => `<option value="${k}">${k === 'otro' ? '' : k + ' · '}${esc(m.nombre)}</option>`).join('');
+  fd.elements.periodo.innerHTML = Impuestos.PERIODOS.map((x) => `<option value="${x}">${x === '0A' ? '0A (anual)' : /P$/.test(x) ? x + ' (pago fraccionado)' : /T$/.test(x) ? x + ' (trimestre)' : 'mes ' + x}</option>`).join('');
+  fd.elements.tipo_resultado.innerHTML = Object.entries(Impuestos.RESULTADOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+  const etiquetasModelo = () => {
+    const m = Impuestos.MODELOS[fd.elements.modelo.value] || {};
+    $('#l-base').textContent = (m.base || 'Base imponible') + ' (€)';
+    $('#l-cuota').textContent = (m.cuota || 'Cuota') + ' (€)';
+    if (m.anual) fd.elements.periodo.value = '0A';
+  };
+  fd.elements.modelo.addEventListener('change', etiquetasModelo);
+
+  async function cargarImpuestos() {
+    if (!actual) return;
+    fd.reset();
+    fd.elements.ejercicio.value = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0);
+    etiquetasModelo();
+    const [r, nt] = await Promise.all([
+      sb.from('declaraciones').select('*').eq('cliente_id', actual.id).order('ejercicio', { ascending: false }).order('modelo').order('periodo'),
+      sb.from('noticias').select('titulo, resumen, categoria, fuente_url, fuente_fecha, formas_juridicas, comunidades').eq('estado', 'publicada').order('publicada_en', { ascending: false }).limit(60)
+    ]);
+    if (r.error) {
+      $('#l-declaraciones').innerHTML = `<li><div class="mensaje info">Para guardar declaraciones, ejecuta primero <strong>db/fase7.sql</strong> en Supabase (${esc(errorTexto(r.error))}).</div></li>`;
+      $('#imp-analisis').innerHTML = '';
+      return;
+    }
+    declaraciones = r.data || [];
+    // Noticias de su perfil (mismo filtro que ve el cliente, sin el CNAE)
+    noticiasImp = (nt.data || []).filter((x) => (!x.formas_juridicas || x.formas_juridicas.includes(actual.forma_juridica)) && (!x.comunidades || x.comunidades.includes(actual.comunidad_autonoma)));
+    const anos = Impuestos.ejercicios(declaraciones);
+    const sel = $('#imp-ejercicio'), previo = Number(sel.value);
+    sel.innerHTML = anos.map((a) => `<option>${a}</option>`).join('') || '<option>—</option>';
+    if (anos.includes(previo)) sel.value = previo;
+    pintarImpuestos();
+  }
+  let noticiasImp = [];
+  $('#imp-ejercicio').addEventListener('change', () => pintarImpuestos());
+
+  function pintarImpuestos() {
+    const ano = Number($('#imp-ejercicio').value);
+    const lista = declaraciones.filter((d) => d.ejercicio === ano);
+    $('#l-declaraciones').innerHTML = lista.map((d) => `<li><div><strong>Modelo ${esc(d.modelo)}</strong> · ${esc(d.periodo)} ${esc(d.ejercicio)}
+      <span class="etiqueta ${d.estado === 'publicada' ? 'activo' : 'borrador'}">${d.estado === 'publicada' ? 'publicada' : 'borrador'}</span>
+      <div class="meta">${esc(Impuestos.RESULTADOS[d.tipo_resultado])} ${fmt(NUM(d.importe), '€')}${d.base_imponible != null ? ' · base ' + fmt(NUM(d.base_imponible), '€') : ''}${d.cuota != null ? ' · cuota ' + fmt(NUM(d.cuota), '€') : ''}${d.fecha_presentacion ? ' · presentada el ' + fechaES(d.fecha_presentacion) : ''}${d.archivo_path ? '' : ' · sin PDF'}</div></div>
+      <div class="fila-botones">${d.archivo_path ? `<button class="btn" data-decl-pdf="${esc(d.id)}">PDF</button>` : ''}
+      ${d.estado === 'publicada' ? `<button class="btn" data-decl-retirar="${esc(d.id)}">Retirar</button>` : `<button class="btn btn-oro" data-decl-publicar="${esc(d.id)}">Publicar</button>`}
+      <button class="btn btn-peligro" data-decl-borrar="${esc(d.id)}">Borrar</button></div></li>`).join('')
+      || '<li>Todavía no hay declaraciones de este cliente. Añade la primera con el botón de arriba.</li>';
+    $('#imp-analisis').innerHTML = declaraciones.length
+      ? '<h3 class="sub">Lo que verá el cliente</h3>' + Impuestos.htmlAnalisis(declaraciones.filter((d) => d.estado === 'publicada'), actual, hoy(), ano, noticiasImp)
+      : '';
+  }
+
+  fd.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target, b = ev.submitter; b.disabled = true;
+    try {
+      const v = (k) => f.elements[k].value.trim();
+      const fila = { cliente_id: actual.id, modelo: v('modelo'), ejercicio: Number(v('ejercicio')), periodo: v('periodo'), fecha_presentacion: v('fecha_presentacion') || null,
+        base_imponible: v('base_imponible') === '' ? null : Number(v('base_imponible')), cuota: v('cuota') === '' ? null : Number(v('cuota')),
+        tipo_resultado: v('tipo_resultado'), importe: v('importe') === '' ? 0 : Number(v('importe')), nota_cliente: v('nota_cliente') || null,
+        estado: f.elements.publicar.checked ? 'publicada' : 'borrador' };
+      const errores = Impuestos.validar(fila);
+      if (errores.length) { aviso('#app-msg', 'ko', errores.join(' ')); return; }
+      const pdf = f.elements.archivo.files[0];
+      if (pdf && pdf.size > 20 * 1024 * 1024) { aviso('#app-msg', 'ko', 'El PDF supera 20 MB.'); return; }
+      if (pdf) {
+        fila.archivo_path = `${actual.id}/declaraciones/${fila.ejercicio}/${Date.now()}-modelo-${fila.modelo}-${fila.periodo}.pdf`;
+        const up = await sb.storage.from('documentos').upload(fila.archivo_path, pdf, { contentType: 'application/pdf', upsert: false });
+        if (up.error) throw up.error;
+      }
+      const { error } = await sb.from('declaraciones').insert(fila);
+      if (error) {
+        if (fila.archivo_path) await sb.storage.from('documentos').remove([fila.archivo_path]);
+        throw /duplicate|unique/i.test(error.message || '') ? new Error(`Ya hay un modelo ${fila.modelo} del ${fila.periodo} ${fila.ejercicio} para este cliente. Bórralo antes si quieres sustituirlo.`) : error;
+      }
+      $('#d-declaracion').open = false;
+      aviso('#app-msg', 'ok', fila.estado === 'publicada' ? 'Declaración guardada y publicada en su portal.' : 'Declaración guardada como borrador.');
+      $('#imp-ejercicio').value = fila.ejercicio;
+      await cargarImpuestos();
+      $('#imp-ejercicio').value = fila.ejercicio; pintarImpuestos();
+    } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); } finally { b.disabled = false; }
+  });
+
+  $('#l-declaraciones').addEventListener('click', async (ev) => {
+    const d = ev.target.dataset;
+    const id = d.declPdf || d.declPublicar || d.declRetirar || d.declBorrar;
+    if (!id) return;
+    const decl = declaraciones.find((x) => x.id === id);
+    try {
+      if (d.declPdf) {
+        const { data, error } = await sb.storage.from('documentos').createSignedUrl(decl.archivo_path, 60);
+        if (error) throw error;
+        window.open(data.signedUrl, '_blank', 'noopener');
+        return;
+      }
+      if (d.declBorrar) {
+        if (!confirm(`¿Borrar el modelo ${decl.modelo} ${decl.periodo} ${decl.ejercicio}? También se borra su PDF.`)) return;
+        const { error } = await sb.from('declaraciones').delete().eq('id', id);
+        if (error) throw error;
+        if (decl.archivo_path) await sb.storage.from('documentos').remove([decl.archivo_path]);
+      } else {
+        const { error } = await sb.from('declaraciones').update({ estado: d.declPublicar ? 'publicada' : 'borrador' }).eq('id', id);
+        if (error) throw error;
+      }
+      await cargarImpuestos();
+    } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+  });
+
   // ===========================================================================
   // PORTAL DEL CLIENTE (Fase 4): accesos, documentos recibidos y asistente
   // ===========================================================================
@@ -841,7 +956,7 @@
     return data;
   }
   const fechaHora = (t) => (t ? new Date(t).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '');
-  const TIPOS_DOC = { factura_emitida: 'Facturas emitidas', factura_recibida: 'Facturas recibidas', extracto: 'Extracto del banco', nomina: 'Nóminas y seguros sociales', justificante: 'Justificante o notificación', otro: 'Otro' };
+  const TIPOS_DOC = { alta_censal: 'Alta de autónomo o censal (036/037)', escrituras: 'Escrituras y estatutos', certificado: 'Certificado', contrato: 'Contrato', licencia: 'Licencia o permiso', otro_empresa: 'Otro documento de empresa', factura_emitida: 'Facturas emitidas', factura_recibida: 'Facturas recibidas', extracto: 'Extracto del banco', nomina: 'Nóminas y seguros sociales', justificante: 'Justificante o notificación', otro: 'Otro' };
   const nombreArchivo = (p) => String(p || '').split('/').pop().replace(/^\d{13}-/, '');
   let docsCliente = [];
 

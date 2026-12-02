@@ -99,6 +99,7 @@
           <button data-p="tareas">Tareas</button>
           <button data-p="certificados">Certificado digital</button>
           <button data-p="notas">Notas privadas</button>
+          <button data-p="impuestos">Impuestos</button>
           <button data-p="fiscalidad">Fiscalidad</button>
           <button data-p="portal">Portal</button>
         </div>
@@ -208,6 +209,31 @@
             <button class="btn btn-oro" type="submit">Guardar nota</button>
           </form>
         </div>
+        <div id="p-impuestos" class="pestana oculto">
+          <h3 class="sub">Declaraciones presentadas</h3>
+          <p class="campo ayuda">Sube el PDF de cada declaración y apunta su resultado. El cliente la verá en «Mis impuestos» con sus totales por impuesto e ideas orientativas para pagar menos (calculadas por reglas, sin coste). Si la guardas como borrador, no la ve.</p>
+          <details id="d-declaracion" class="nueva">
+            <summary class="btn btn-oro">+ Añadir declaración</summary>
+            <form id="f-declaracion" class="rejilla" style="margin-top:12px">
+              <div class="campo"><label>Modelo *</label><select name="modelo" required></select></div>
+              <div class="campo"><label>Ejercicio *</label><input name="ejercicio" type="number" min="2000" max="2100" required></div>
+              <div class="campo"><label>Periodo *</label><select name="periodo" required></select></div>
+              <div class="campo"><label>Fecha de presentación</label><input name="fecha_presentacion" type="date"></div>
+              <div class="campo"><label id="l-base">Base imponible (€)</label><input name="base_imponible" type="number" step="0.01"></div>
+              <div class="campo"><label id="l-cuota">Cuota (€)</label><input name="cuota" type="number" step="0.01"></div>
+              <div class="campo"><label>Resultado *</label><select name="tipo_resultado" required></select></div>
+              <div class="campo"><label>Importe del resultado (€, en positivo) *</label><input name="importe" type="number" step="0.01" min="0"></div>
+              <div class="campo" style="grid-column:1/-1"><label>PDF de la declaración (máximo 20 MB)</label><input name="archivo" type="file" accept=".pdf,application/pdf"></div>
+              <div class="campo" style="grid-column:1/-1"><label>Comentario para el cliente</label><input name="nota_cliente" maxlength="500" placeholder="Opcional. Lo verá junto a la declaración."></div>
+              <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="publicar" checked> Publicar ya en su portal</label>
+              <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar declaración</button></div>
+            </form>
+          </details>
+          <div class="en-linea" style="margin:12px 0"><div class="campo"><label for="imp-ejercicio">Ejercicio</label><select id="imp-ejercicio"></select></div></div>
+          <ul class="lista-simple" id="l-declaraciones"></ul>
+          <div id="imp-analisis"></div>
+        </div>
+
         <div id="p-fiscalidad" class="pestana oculto">
           <h3 class="sub">Estrategia fiscal de este cliente</h3>
           <p class="campo ayuda">Propuestas para ahorrar impuestos o aprovechar ayudas. Las del motor automático se publican solas como <strong>orientativas</strong> (con el aviso de reunirse contigo antes de aplicarlas). Las que escribas tú nacen en borrador hasta que las apruebes. Puedes retirar cualquiera.</p>
@@ -353,6 +379,7 @@
 <script src="/assets/crm/importar-excel.js"></script>
 <script src="/assets/crm/ratios.js"></script>
 <script src="/assets/crm/diagnostico.js"></script>
+<script src="/assets/crm/impuestos.js"></script>
 <script src="/assets/crm/saludo.js"></script>
 <script src="/assets/crm/crm.js"></script>
 </body>

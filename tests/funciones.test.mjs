@@ -142,3 +142,8 @@ test('asistente: topes de preguntas para que la factura no se dispare', () => {
   assert.match(asis.comprobarTopes({ dia: 3, mes: 3, total: 3 }, { dia: 3, mes: 20, total: 300 }).error, /3 preguntas de hoy/);
   assert.equal(asis.MODELO, 'claude-haiku-5-5');
 });
+
+test('asistente: el contexto lleva las declaraciones presentadas', () => {
+  const t = asis.construirContexto({ cliente: {}, declaraciones: [{ modelo: '303', ejercicio: 2025, periodo: '4T', tipo_resultado: 'compensar', importe: 450, base_imponible: 10000, cuota: 2100 }] }, '2026-12-02');
+  assert.match(t, /## Declaraciones presentadas\n- Modelo 303 4T 2025: a compensar 450 €; base 10\.000 €; cuota 2\.100 €/);
+});

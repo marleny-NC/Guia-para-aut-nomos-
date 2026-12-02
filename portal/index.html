@@ -60,6 +60,7 @@
     <nav id="menu">
       <button data-vista="inicio" class="activo">Inicio</button>
       <button data-vista="numeros">Mis números</button>
+      <button data-vista="impuestos">Mis impuestos</button>
       <button data-vista="fiscalidad">Fiscalidad</button>
       <button data-vista="documentos">Documentos</button>
       <button data-vista="asistente">Asistente</button>
@@ -102,20 +103,30 @@
     </section>
 
     <!-- Documentos -->
+    <section id="vista-impuestos" class="oculto">
+      <div class="tarjeta"><h2>Mis impuestos</h2>
+        <p class="campo ayuda">Las declaraciones que tu asesora ha presentado por ti, lo que has pagado en cada impuesto e ideas orientativas para pagar menos.</p>
+        <div class="campo" id="m-ejercicio-c"><label for="m-ejercicio">Ejercicio</label><select id="m-ejercicio"></select></div>
+        <div id="m-analisis"></div>
+      </div>
+      <div class="tarjeta"><h2>Declaraciones presentadas</h2><ul class="lista-simple" id="l-declaraciones"></ul></div>
+    </section>
+
     <section id="vista-documentos" class="oculto">
-      <div class="tarjeta"><h2>Enviar documentos a tu asesora</h2>
+      <div class="tarjeta"><h2>Documentos de tu empresa</h2>
+        <p class="campo ayuda">Guarda aquí los documentos importantes de tu negocio para tenerlos siempre a mano: alta de autónomo, escrituras, certificados o contratos. Las facturas no hace falta: siguen en tu Drive. Se guardan cifrados en un servidor de la Unión Europea, solo los ves tú y tu asesora, y cada descarga usa un enlace que caduca en un minuto.</p>
         <form id="f-doc" class="rejilla">
           <div class="campo"><label for="d-tipo">Tipo</label><select id="d-tipo" required>
-            <option value="factura_emitida">Facturas emitidas</option><option value="factura_recibida">Facturas recibidas (gastos)</option>
-            <option value="extracto">Extracto del banco</option><option value="nomina">Nóminas y seguros sociales</option>
-            <option value="justificante">Justificante o notificación</option><option value="otro">Otro</option></select></div>
-          <div class="campo"><label for="d-periodo">Periodo</label><input id="d-periodo" placeholder="p. ej. 4T 2026 o noviembre 2026"></div>
-          <div class="campo" style="grid-column:1/-1"><label for="d-archivos">Archivos (PDF, foto, Excel o Word; máximo 20 MB cada uno)</label>
-            <input id="d-archivos" type="file" multiple required accept=".pdf,.jpg,.jpeg,.png,.heic,.xls,.xlsx,.csv,.doc,.docx,.zip"></div>
+            <option value="alta_censal">Alta de autónomo o censal (036/037)</option><option value="escrituras">Escrituras y estatutos</option>
+            <option value="certificado">Certificado (corriente de pago, titularidad…)</option><option value="contrato">Contrato (alquiler, préstamo, trabajadores…)</option>
+            <option value="licencia">Licencia o permiso</option><option value="otro_empresa">Otro documento de empresa</option></select></div>
+          <div class="campo"><label for="d-periodo">Descripción o fecha</label><input id="d-periodo" maxlength="80" placeholder="p. ej. Contrato del local 2026"></div>
+          <div class="campo" style="grid-column:1/-1"><label for="d-archivos">Archivos (PDF, foto o Word; máximo 20 MB cada uno)</label>
+            <input id="d-archivos" type="file" multiple required accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx"></div>
           <div class="fila-botones"><button class="btn btn-oro" type="submit">Enviar</button></div>
         </form>
       </div>
-      <div class="tarjeta"><h2>Enviados</h2><ul class="lista-simple" id="l-docs"></ul></div>
+      <div class="tarjeta"><h2>Guardados</h2><ul class="lista-simple" id="l-docs"></ul></div>
     </section>
 
     <!-- Asistente -->
@@ -173,6 +184,7 @@
 <script src="/assets/vendor/supabase-2.45.4.js"></script>
 <script src="/assets/crm/ratios.js"></script>
 <script src="/assets/crm/diagnostico.js"></script>
+<script src="/assets/crm/impuestos.js"></script>
 <script src="/assets/portal/portal.js"></script>
 </body>
 </html>

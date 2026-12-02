@@ -186,7 +186,7 @@
   // cliente. Para ocultarlo del portal, poner false.
   const ASISTENTE_ACTIVO = true;
   if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); }
-  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, fiscalidad: cargarFiscalidad, documentos: cargarDocumentos, cuenta: cargarCuenta };
+  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: cargarImpuestos, fiscalidad: cargarFiscalidad, documentos: cargarDocumentos, cuenta: cargarCuenta };
   if (ASISTENTE_ACTIVO) CARGAR.asistente = () => {};
   async function irA(vista) {
     Object.keys(CARGAR).forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
@@ -393,9 +393,57 @@
   }
 
   // ===========================================================================
+  // MIS IMPUESTOS (Fase 7)
+  // ===========================================================================
+  let declaraciones = [], noticiasImp = [];
+  async function cargarImpuestos() {
+    const [r, nt] = await Promise.all([
+      sb.from('declaraciones').select('id, modelo, ejercicio, periodo, fecha_presentacion, base_imponible, cuota, tipo_resultado, importe, archivo_path, nota_cliente')
+        .order('ejercicio', { ascending: false }).order('modelo').order('periodo'),
+      sb.from('noticias').select('titulo, resumen, categoria, fuente_url, fuente_fecha').order('publicada_en', { ascending: false }).limit(60)
+    ]);
+    if (r.error) throw r.error;
+    registrar('select', 'declaraciones');
+    declaraciones = r.data || [];
+    noticiasImp = nt.data || [];
+    const anos = Impuestos.ejercicios(declaraciones);
+    $('#m-ejercicio-c').classList.toggle('oculto', !anos.length);
+    const sel = $('#m-ejercicio'), previo = Number(sel.value);
+    sel.innerHTML = anos.map((a) => `<option>${a}</option>`).join('');
+    if (anos.includes(previo)) sel.value = previo;
+    pintarImpuestos();
+  }
+  $('#m-ejercicio').addEventListener('change', () => pintarImpuestos());
+  function pintarImpuestos() {
+    if (!declaraciones.length) {
+      $('#m-analisis').innerHTML = '<div class="mensaje info">Todavía no hay declaraciones. Cuando tu asesora suba las que presenta por ti, aquí verás lo que pagas en cada impuesto e ideas para pagar menos.</div>';
+      $('#l-declaraciones').innerHTML = '';
+      return;
+    }
+    const ano = Number($('#m-ejercicio').value);
+    $('#m-analisis').innerHTML = Impuestos.htmlAnalisis(declaraciones, cliente, hoy(), ano, noticiasImp);
+    $('#l-declaraciones').innerHTML = declaraciones.filter((d) => d.ejercicio === ano).map((d) => {
+      const m = Impuestos.MODELOS[d.modelo] || Impuestos.MODELOS.otro;
+      return `<li><div><strong>Modelo ${esc(d.modelo)}</strong> · ${esc(m.nombre)} · ${esc(d.periodo === '0A' ? 'anual' : d.periodo)} ${esc(d.ejercicio)}
+        <div class="meta">${esc(Impuestos.RESULTADOS[d.tipo_resultado])}${d.tipo_resultado !== 'cero' ? ' ' + fmt(Number(d.importe), '€') : ''}${d.base_imponible != null ? ` · ${esc(m.base || 'Base')}: ${fmt(Number(d.base_imponible), '€')}` : ''}${d.fecha_presentacion ? ' · presentada el ' + fechaES(d.fecha_presentacion) : ''}</div>
+        ${d.nota_cliente ? `<div class="meta"><strong>Tu asesora:</strong> ${esc(d.nota_cliente)}</div>` : ''}</div>
+        ${d.archivo_path ? `<button class="btn" data-decl-pdf="${esc(d.id)}">Descargar PDF</button>` : ''}</li>`;
+    }).join('');
+  }
+  $('#l-declaraciones').addEventListener('click', async (ev) => {
+    const id = ev.target.dataset.declPdf;
+    if (!id) return;
+    const d = declaraciones.find((x) => x.id === id);
+    const { data, error } = await sb.storage.from('documentos').createSignedUrl(d.archivo_path, 60, { download: `modelo-${d.modelo}-${d.periodo}-${d.ejercicio}.pdf` });
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    registrar('descarga', 'declaraciones');
+    location.href = data.signedUrl;
+  });
+
+  // ===========================================================================
   // DOCUMENTOS
   // ===========================================================================
-  const TIPOS_DOC = { factura_emitida: 'Facturas emitidas', factura_recibida: 'Facturas recibidas', extracto: 'Extracto del banco', nomina: 'Nóminas y seguros sociales', justificante: 'Justificante o notificación', otro: 'Otro' };
+  const TIPOS_DOC = { alta_censal: 'Alta de autónomo o censal', escrituras: 'Escrituras y estatutos', certificado: 'Certificado', contrato: 'Contrato', licencia: 'Licencia o permiso', otro_empresa: 'Otro documento de empresa', factura_emitida: 'Facturas emitidas', factura_recibida: 'Facturas recibidas', extracto: 'Extracto del banco', nomina: 'Nóminas y seguros sociales', justificante: 'Justificante o notificación', otro: 'Otro' };
   let docs = [];
 
   async function cargarDocumentos() {
@@ -406,7 +454,7 @@
     $('#l-docs').innerHTML = docs.map((d) => `<li><div><strong>${esc(nombreArchivo(d.archivo_path))}</strong>
       <div class="meta">${esc(TIPOS_DOC[d.tipo] || d.tipo)}${d.periodo ? ' · ' + esc(d.periodo) : ''} · ${new Date(d.subido_en).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</div></div>
       <div class="fila-botones"><span class="etiqueta ${d.estado === 'revisado' ? 'activo' : ''}">${d.estado === 'revisado' ? 'revisado' : 'recibido'}</span>
-      <button class="btn" data-descargar="${esc(d.id)}">Descargar</button></div></li>`).join('') || '<li>Todavía no has enviado documentos.</li>';
+      <button class="btn" data-descargar="${esc(d.id)}">Descargar</button></div></li>`).join('') || '<li>Todavía no has guardado documentos.</li>';
   }
   const nombreArchivo = (p) => String(p || '').split('/').pop().replace(/^\d{13}-/, '');
   const nombreSeguro = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/_+/g, '_').slice(-100) || 'archivo';
@@ -428,7 +476,7 @@
     $('#d-archivos').value = '';
     aviso('#app-msg', fallos.length ? 'ko' : 'ok', fallos.length
       ? `Se ${ok === 1 ? 'ha enviado 1 archivo' : `han enviado ${ok} archivos`}, pero no se pudieron enviar: ${fallos.join(', ')}. Inténtalo de nuevo.`
-      : `${ok === 1 ? 'Archivo enviado' : `${ok} archivos enviados`}. Tu asesora ya los tiene.`);
+      : `${ok === 1 ? 'Documento guardado' : `${ok} documentos guardados`}. Tu asesora también puede verlos.`);
     await cargarDocumentos();
   }));
 

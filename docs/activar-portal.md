@@ -39,7 +39,7 @@ No hace falta copiar ninguna clave de Supabase: las funciones reciben solas las 
 
 Con `alta-cliente` publicada ya puedes dar acceso: en el CRM, abre la ficha del cliente → pestaña **Portal** → **Dar acceso**. Te aparece un enlace para enviárselo por correo o WhatsApp. El cliente lo abre, elige su contraseña y entra.
 
-## 5. Asistente de IA (desactivado: sáltate este paso)
+## 5. Asistente de IA (opcional)
 
 Decidiste no ofrecer el asistente de preguntas para no tener costes, así que no aparece en el portal y no hace falta publicar la función `asistente` ni crear la cuenta de Anthropic. Si algún día lo quieres, se enciende cambiando una línea (`ASISTENTE_ACTIVO` en `assets/portal/portal.js`) y siguiendo estos pasos:
 
@@ -49,15 +49,11 @@ Decidiste no ofrecer el asistente de preguntas para no tener costes, así que no
 3. En **API Keys** → Create Key. Copia la clave (empieza por `sk-ant-`).
 4. Supabase → **Edge Functions → Secrets** → Add new secret: nombre `ANTHROPIC_API_KEY`, valor la clave. **No la pegues en el chat ni en la web.**
 
-**Topes para que la factura no se dispare.** Por defecto, el asistente tiene tres límites:
+**Topes para que la factura no se dispare.** Cada cliente puede hacer **15 preguntas al mes**, y entre todos los clientes hay un máximo de 500 al mes. Al llegar al tope, el asistente avisa al cliente y no responde hasta el día 1.
 
-- 5 preguntas por cliente al día.
-- 30 preguntas por cliente al mes.
-- 500 preguntas al mes entre todos los clientes.
+Cada pregunta cuesta en torno a una décima de céntimo, aunque es una estimación. Con 25 clientes que usaran todas sus preguntas, el gasto rondaría los 0,50 € al mes, así que una recarga de 5 $ daría para muchos meses. El gasto real lo ves en la consola de Anthropic.
 
-Al llegar a un tope, el asistente avisa al cliente y deja de responder hasta el día siguiente o hasta el día 1. Con estos topes, el peor mes posible cuesta menos de 1 €. Es una estimación: el gasto real lo ves en la consola de Anthropic.
-
-Si quieres cambiar los topes, añade en Secrets `ASISTENTE_LIMITE_DIARIO`, `ASISTENTE_LIMITE_MENSUAL` o `ASISTENTE_LIMITE_TOTAL` con el número que prefieras.
+Para cambiar los topes, añade en Secrets `ASISTENTE_LIMITE_MENSUAL`, `ASISTENTE_LIMITE_TOTAL` o, si quieres un tope diario, `ASISTENTE_LIMITE_DIARIO`.
 
 Todas las preguntas y respuestas se ven en la pestaña Portal de cada cliente. Si no guardas la clave, el asistente queda desactivado y no cuesta nada.
 

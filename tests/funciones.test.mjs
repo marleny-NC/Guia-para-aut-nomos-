@@ -123,12 +123,12 @@ test('el CRM y el servidor saludan igual', () => {
 
 test('asistente: topes de preguntas para que la factura no se dispare', () => {
   const t = asis.topes(() => undefined);
-  assert.deepEqual(t, { dia: 5, mes: 30, total: 500 });
-  assert.deepEqual(asis.topes((k) => ({ ASISTENTE_LIMITE_DIARIO: '3', ASISTENTE_LIMITE_MENSUAL: 'x' })[k]), { dia: 3, mes: 30, total: 500 });
-  assert.deepEqual(asis.comprobarTopes({ dia: 0, mes: 0, total: 0 }, t), { restantes: 4 });
-  assert.deepEqual(asis.comprobarTopes({ dia: 2, mes: 28, total: 10 }, t), { restantes: 1 });   // manda el tope mensual
-  assert.match(asis.comprobarTopes({ dia: 5, mes: 5, total: 5 }, t).error, /5 preguntas de hoy/);
-  assert.match(asis.comprobarTopes({ dia: 0, mes: 30, total: 30 }, t).error, /30 preguntas de este mes/);
+  assert.deepEqual(t, { dia: 15, mes: 15, total: 500 });                    // 15 al mes por cliente
+  assert.deepEqual(asis.topes((k) => ({ ASISTENTE_LIMITE_MENSUAL: '10', ASISTENTE_LIMITE_DIARIO: 'x' })[k]), { dia: 15, mes: 10, total: 500 });
+  assert.deepEqual(asis.comprobarTopes({ dia: 0, mes: 0, total: 0 }, t), { restantes: 14, restantes_hoy: 14 });
+  assert.deepEqual(asis.comprobarTopes({ dia: 3, mes: 12, total: 40 }, t), { restantes: 2, restantes_hoy: 11 });
+  assert.match(asis.comprobarTopes({ dia: 5, mes: 15, total: 50 }, t).error, /15 preguntas de este mes/);
   assert.match(asis.comprobarTopes({ dia: 0, mes: 0, total: 500 }, t).error, /máximo de preguntas de este mes/);
+  assert.match(asis.comprobarTopes({ dia: 3, mes: 3, total: 3 }, { dia: 3, mes: 15, total: 500 }).error, /3 preguntas de hoy/);
   assert.equal(asis.MODELO, 'claude-haiku-5-5');
 });

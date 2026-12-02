@@ -9,8 +9,8 @@
  *  - Cada pregunta y respuesta queda guardada para que la asesora pueda revisarla.
  *  - Usa Claude Haiku 5.5, el modelo más económico, con respuestas cortas.
  *  - Topes para que la factura nunca se dispare (se cambian con secretos de Supabase):
- *      ASISTENTE_LIMITE_DIARIO   preguntas por cliente y día      (por defecto 5)
- *      ASISTENTE_LIMITE_MENSUAL  preguntas por cliente y mes      (por defecto 30)
+ *      ASISTENTE_LIMITE_MENSUAL  preguntas por cliente y mes      (por defecto 15)
+ *      ASISTENTE_LIMITE_DIARIO   preguntas por cliente y día      (por defecto 15: sin tope diario aparte)
  *      ASISTENTE_LIMITE_TOTAL    preguntas de todos en el mes     (por defecto 500)
  *
  * Secretos (Supabase → Edge Functions → Secrets): ANTHROPIC_API_KEY.
@@ -189,14 +189,14 @@ export { inicioDelDiaEnEspana };
 /** Topes de preguntas, leídos de los secretos (o los valores por defecto). */
 export function topes(leer = () => undefined) {
   const n = (k, d) => { const v = Number(leer(k)); return Number.isFinite(v) && v >= 0 && String(leer(k) ?? '').trim() !== '' ? Math.floor(v) : d; };
-  return { dia: n('ASISTENTE_LIMITE_DIARIO', 5), mes: n('ASISTENTE_LIMITE_MENSUAL', 30), total: n('ASISTENTE_LIMITE_TOTAL', 500) };
+  return { dia: n('ASISTENTE_LIMITE_DIARIO', 15), mes: n('ASISTENTE_LIMITE_MENSUAL', 15), total: n('ASISTENTE_LIMITE_TOTAL', 500) };
 }
 /** ¿Puede preguntar? Devuelve el mensaje de error o las preguntas que le quedan hoy. */
 export function comprobarTopes(usadas, t) {
   if (usadas.total >= t.total) return { error: 'El asistente ha llegado al máximo de preguntas de este mes. Vuelve a estar disponible el día 1, o escribe a tu asesora.' };
   if (usadas.mes >= t.mes) return { error: `Has usado tus ${t.mes} preguntas de este mes. El día 1 se renuevan; mientras tanto, escribe a tu asesora.` };
   if (usadas.dia >= t.dia) return { error: `Has llegado al máximo de ${t.dia} preguntas de hoy. Mañana podrás seguir, o escribe a tu asesora.` };
-  return { restantes: Math.max(0, Math.min(t.dia - usadas.dia, t.mes - usadas.mes, t.total - usadas.total) - 1) };
+  return { restantes: Math.max(0, Math.min(t.mes - usadas.mes, t.total - usadas.total) - 1), restantes_hoy: Math.max(0, t.dia - usadas.dia - 1) };
 }
 
 // ---------------------------------------------------------------------------
@@ -285,7 +285,7 @@ async function manejar(req) {
       tokens_entrada: (uso.input_tokens || 0) + (uso.cache_read_input_tokens || 0) + (uso.cache_creation_input_tokens || 0), tokens_salida: uso.output_tokens || 0 }),
     admin.from('registro_accesos').insert({ usuario_id: yo.user.id, accion: 'asistente', tabla: 'consultas_asistente', cliente_id: u.cliente_id })
   ]);
-  return json({ respuesta, restantes: permiso.restantes });
+  return json({ respuesta, restantes: permiso.restantes, restantes_hoy: permiso.restantes_hoy });
 }
 
 if (typeof Deno !== 'undefined') Deno.serve(manejar);

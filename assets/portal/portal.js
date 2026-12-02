@@ -468,7 +468,8 @@
       espera.classList.remove('pensando');
       espera.textContent = limpiarFormato(respuesta || '');
       historial.push({ rol: 'cliente', texto: pregunta }, { rol: 'asistente', texto: respuesta || '' });
-      if (data.restantes != null) $('#chat-restantes').textContent = `Te quedan ${data.restantes} preguntas hoy.`;
+      if (data.restantes != null) $('#chat-restantes').textContent = data.restantes_hoy != null && data.restantes_hoy < data.restantes
+        ? `Te quedan ${data.restantes_hoy} preguntas hoy.` : `Te quedan ${data.restantes} preguntas este mes.`;
     } catch (e) {
       espera.classList.remove('pensando');
       espera.classList.add('error');

@@ -9,9 +9,10 @@
  *  - Cada pregunta y respuesta queda guardada para que la asesora pueda revisarla.
  *  - Usa Claude Haiku 5.5, el modelo más económico, con respuestas cortas.
  *  - Topes para que la factura nunca se dispare (se cambian con secretos de Supabase):
- *      ASISTENTE_LIMITE_MENSUAL  preguntas por cliente y mes      (por defecto 15)
- *      ASISTENTE_LIMITE_DIARIO   preguntas por cliente y día      (por defecto 15: sin tope diario aparte)
- *      ASISTENTE_LIMITE_TOTAL    preguntas de todos en el mes     (por defecto 500)
+ *      ASISTENTE_LIMITE_MENSUAL  preguntas por cliente y mes      (por defecto 20)
+ *      ASISTENTE_LIMITE_DIARIO   preguntas por cliente y día      (por defecto 20: sin tope diario aparte)
+ *      ASISTENTE_LIMITE_TOTAL    preguntas de todos en el mes     (por defecto 300: unos 0,40 $ al mes,
+ *                                                                  para que 5 $ de saldo duren un año)
  *
  * Secretos (Supabase → Edge Functions → Secrets): ANTHROPIC_API_KEY.
  * SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
@@ -189,7 +190,7 @@ export { inicioDelDiaEnEspana };
 /** Topes de preguntas, leídos de los secretos (o los valores por defecto). */
 export function topes(leer = () => undefined) {
   const n = (k, d) => { const v = Number(leer(k)); return Number.isFinite(v) && v >= 0 && String(leer(k) ?? '').trim() !== '' ? Math.floor(v) : d; };
-  return { dia: n('ASISTENTE_LIMITE_DIARIO', 15), mes: n('ASISTENTE_LIMITE_MENSUAL', 15), total: n('ASISTENTE_LIMITE_TOTAL', 500) };
+  return { dia: n('ASISTENTE_LIMITE_DIARIO', 20), mes: n('ASISTENTE_LIMITE_MENSUAL', 20), total: n('ASISTENTE_LIMITE_TOTAL', 300) };
 }
 /** ¿Puede preguntar? Devuelve el mensaje de error o las preguntas que le quedan hoy. */
 export function comprobarTopes(usadas, t) {

@@ -32,26 +32,25 @@ Supabase → **Edge Functions → Deploy a new function → Via Editor**. Repite
 | Nombre | Archivo | «Verify JWT» |
 |---|---|---|
 | `alta-cliente` | `supabase/functions/alta-cliente/index.ts` | activado (por defecto) |
-| `asistente` | `supabase/functions/asistente/index.ts` | no hace falta: el asistente está desactivado |
+| `asistente` | `supabase/functions/asistente/index.ts` | activado (por defecto) |
 | `felicitaciones` | `supabase/functions/felicitaciones/index.ts` | **desactivado**: la protege su propia clave |
 
 No hace falta copiar ninguna clave de Supabase: las funciones reciben solas las que necesitan.
 
 Con `alta-cliente` publicada ya puedes dar acceso: en el CRM, abre la ficha del cliente → pestaña **Portal** → **Dar acceso**. Te aparece un enlace para enviárselo por correo o WhatsApp. El cliente lo abre, elige su contraseña y entra.
 
-## 5. Asistente de IA (opcional)
+## 5. Asistente de IA (10 minutos)
 
-Decidiste no ofrecer el asistente de preguntas para no tener costes, así que no aparece en el portal y no hace falta publicar la función `asistente` ni crear la cuenta de Anthropic. Si algún día lo quieres, se enciende cambiando una línea (`ASISTENTE_ACTIVO` en `assets/portal/portal.js`) y siguiendo estos pasos:
-
+El asistente ya aparece en el portal. Hasta que guardes la clave, al cliente le sale un aviso de que todavía no está activado.
 
 1. Entra en https://console.anthropic.com, crea la cuenta del despacho y añade un método de pago.
-2. En **Limits**, pon un límite de gasto mensual bajo (por ejemplo 5 €). Con el modelo más económico (Claude Haiku 5.5), cada pregunta cuesta en torno a una décima de céntimo.
+2. En **Billing**, compra 5 $ de saldo y **deja desactivada la recarga automática** (auto-reload). Así nunca te cobran más: cuando se acaba el saldo, el asistente deja de responder y ya está. En **Limits**, si quieres, pon también un límite de gasto mensual de 1 $.
 3. En **API Keys** → Create Key. Copia la clave (empieza por `sk-ant-`).
 4. Supabase → **Edge Functions → Secrets** → Add new secret: nombre `ANTHROPIC_API_KEY`, valor la clave. **No la pegues en el chat ni en la web.**
 
-**Topes para que la factura no se dispare.** Cada cliente puede hacer **15 preguntas al mes**, y entre todos los clientes hay un máximo de 500 al mes. Al llegar al tope, el asistente avisa al cliente y no responde hasta el día 1.
+**Topes para que la factura no se dispare.** Cada cliente tiene **20 preguntas al mes**, solo para él: ninguno gasta las de otro. Entre todos los clientes hay además un máximo de 300 preguntas al mes, para que los 5 $ duren alrededor de un año. Al llegar al tope, el asistente avisa al cliente y no responde hasta el día 1.
 
-Cada pregunta cuesta en torno a una décima de céntimo, aunque es una estimación. Con 25 clientes que usaran todas sus preguntas, el gasto rondaría los 0,50 € al mes, así que una recarga de 5 $ daría para muchos meses. El gasto real lo ves en la consola de Anthropic.
+Cada pregunta cuesta en torno a una décima de céntimo, aunque es una estimación. Con 13 clientes que usaran todas sus preguntas (260 al mes), el gasto rondaría los 0,35 $ al mes. El gasto real lo ves en la consola de Anthropic.
 
 Para cambiar los topes, añade en Secrets `ASISTENTE_LIMITE_MENSUAL`, `ASISTENTE_LIMITE_TOTAL` o, si quieres un tope diario, `ASISTENTE_LIMITE_DIARIO`.
 
@@ -84,6 +83,7 @@ No sale ningún correo hasta que lo apruebes. Si cambias el texto, vuelve a qued
 - **Mis números**: los 45 indicadores con semáforo, una explicación sencilla, la fórmula y la fuente. Solo los periodos que hayas aprobado.
 - **Fiscalidad**: su estrategia fiscal (las propuestas que apruebes en la pestaña «Fiscalidad» de su ficha) y las noticias que le afectan según su forma jurídica, su comunidad y su CNAE, con filtro por tema. Siempre con fuente oficial y fecha.
 - **Documentos**: puede enviarte facturas, extractos y nóminas. Tú los ves en la pestaña Portal y los marcas como revisados.
+- **Asistente**: hasta 20 preguntas al mes sobre sus propios números («¿cómo voy?», «¿y si vendo un 10 % más?»).
 - **Mi cuenta**: cambiar la contraseña y activar el doble factor (recomendado, no obligatorio).
 
 ## Seguridad

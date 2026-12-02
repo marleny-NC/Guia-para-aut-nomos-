@@ -182,9 +182,9 @@
   // ===========================================================================
   // NAVEGACIÓN
   // ===========================================================================
-  // Asistente de preguntas: apagado por decisión de la asesora (2026-12-01) para no
-  // tener costes. Para encenderlo, poner true y seguir docs/activar-portal.md, paso 5.
-  const ASISTENTE_ACTIVO = false;
+  // Asistente de preguntas: encendido (2026-12-02) con topes de 20 preguntas al mes por
+  // cliente. Para ocultarlo del portal, poner false.
+  const ASISTENTE_ACTIVO = true;
   if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); }
   const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, fiscalidad: cargarFiscalidad, documentos: cargarDocumentos, cuenta: cargarCuenta };
   if (ASISTENTE_ACTIVO) CARGAR.asistente = () => {};

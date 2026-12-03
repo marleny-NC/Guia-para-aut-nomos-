@@ -64,4 +64,21 @@ En **Mis números** (portal) y en **Finanzas** (CRM), debajo de los resúmenes, 
 
 Debajo de las gráficas salen las ideas **Para vender más** y **Para gastar menos**, con acciones concretas. El cliente solo puede leer las cuentas de los grupos 6 y 7 de sus periodos publicados, nunca el balance cuenta a cuenta.
 
-La gráfica de **ingresos mes a mes** necesita el libro mayor de Shine; está pendiente de recibir un ejemplo de exportación.
+## Ingresos y gastos mes a mes (libro mayor)
+
+1. En Shine o en DELSOL, exporta a Excel el **libro mayor** del año: un archivo con el grupo 7 (ingresos) y otro con el grupo 6 (gastos). También vale todo junto.
+2. En el CRM: ficha del cliente → **Finanzas** → «Ingresos y gastos mes a mes». Elige los archivos (puedes seleccionar varios a la vez).
+3. Verás una vista previa con las gráficas de ventas y gastos por mes, la tabla y unas frases (mejor y peor mes, meses flojos, meses con pérdidas y comparación con el año anterior en los mismos meses).
+4. Pulsa **Guardar como borrador** y luego **Aprobar para el cliente**. El cliente lo verá en «Mis números».
+
+Cómo se cuenta:
+
+- **Ventas** = grupo 70 (haber − debe), con las devoluciones, descuentos y rappels (706, 708, 709) ya restados.
+- **Otros ingresos** = el resto del grupo 7, clasificado según el Plan General de Contabilidad: 71 variación de existencias, 73 trabajos para la empresa, 74 subvenciones, 75 otros ingresos de gestión (alquileres, comisiones…), 76 financieros, 77 beneficios del inmovilizado y excepcionales, 79 excesos de provisiones. Cualquier otra cuenta 7 entra como «otros ingresos», nunca se pierde.
+- **Gastos** = grupo 6 (debe − haber) sin el impuesto sobre beneficios (630, 633, 638), que va aparte.
+- El asiento de **regularización o cierre del 31 de diciembre** no se cuenta (deja las cuentas a cero y falsearía diciembre). Las regularizaciones de otras fechas sí se cuentan.
+- Si vuelves a subir un archivo, se sustituyen solo esas cuentas de ese año: puedes subir primero ingresos y luego gastos.
+
+Protección de datos: los conceptos, documentos y contrapartidas (nombres de clientes y proveedores) se leen en tu navegador y **no se guardan**. Solo se guarda el total de cada cuenta por mes.
+
+Comprobado con libros mayores reales de Shine y DELSOL: los totales leídos coinciden al céntimo con las filas «Total ejercicio» y «Total de cuenta» de cada archivo.

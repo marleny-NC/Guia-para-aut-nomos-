@@ -285,6 +285,7 @@
       sb.from('modelos_fiscales').select('codigo, nombre').order('codigo')
     ]);
     cargarFinanzas();
+    cargarMayor();
     $('#l-actividades').innerHTML = (act.data || []).map((a) => `<li><div><strong>${esc([a.epigrafe_iae && 'IAE ' + a.epigrafe_iae, a.cnae && 'CNAE ' + a.cnae].filter(Boolean).join(' · '))}</strong> ${a.principal ? '<span class="etiqueta activo">principal</span>' : ''}
       <div class="meta">${esc(a.descripcion || '')}${a.fecha_alta ? ' · alta ' + fechaES(a.fecha_alta) : ''}${a.fecha_baja ? ' · baja ' + fechaES(a.fecha_baja) : ''}</div></div>
       ${a.fecha_baja ? '' : `<button class="btn" data-baja-act="${esc(a.id)}">Dar de baja</button>`}</li>`).join('') || '<li>Sin actividades registradas.</li>';
@@ -705,6 +706,106 @@
     if (error) return aviso('#app-msg', 'ko', errorTexto(error));
     aviso('#app-msg', 'ok', d.publicarEf ? 'Aprobado. El cliente ya lo ve en su portal.' : 'Retirado: vuelve a ser borrador.');
     cargarFinanzas();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Libro mayor mes a mes: se lee en el navegador y solo se guarda el total por cuenta y mes.
+  // ---------------------------------------------------------------------------
+  let mayorLeido = null;     // filas resumidas pendientes de guardar
+  let mayorGuardado = [];    // filas de mayor_mensual del cliente abierto
+
+  async function cargarMayor() {
+    mayorLeido = null;
+    $('#my-archivos').value = '';
+    aviso('#my-resultado', '', '');
+    $('#my-acciones').classList.add('oculto');
+    const r = await sb.from('mayor_mensual').select('ejercicio, mes, cuenta, nombre, debe, haber, estado').eq('cliente_id', actual.id);
+    if (r.error) {
+      $('#my-guardado-caja').classList.add('oculto');
+      return aviso('#my-guardado', 'info', /mayor_mensual/.test(r.error.message) ? 'Para guardar el libro mayor, ejecuta antes db/fase7.sql en Supabase.' : errorTexto(r.error));
+    }
+    mayorGuardado = r.data || [];
+    const ejs = Mayor.ejercicios(mayorGuardado);
+    $('#my-guardado-caja').classList.toggle('oculto', !ejs.length);
+    const elegido = Number($('#my-ejercicio').value) || ejs[0];
+    $('#my-ejercicio').innerHTML = ejs.map((e) => `<option${e === elegido ? ' selected' : ''}>${e}</option>`).join('');
+    pintarMayorGuardado();
+  }
+
+  function pintarMayorGuardado() {
+    const ej = Number($('#my-ejercicio').value);
+    if (!ej) { $('#my-guardado').innerHTML = ''; $('#my-botones').innerHTML = ''; return; }
+    const delAno = mayorGuardado.filter((f) => f.ejercicio === ej);
+    const publicado = delAno.length && delAno.every((f) => f.estado === 'publicada');
+    $('#my-botones').innerHTML = `<span class="etiqueta ${publicado ? 'activo' : 'borrador'}">${publicado ? 'publicado' : 'borrador'}</span>` +
+      (publicado ? '<button class="btn" data-mayor="borrador">Retirar</button>' : '<button class="btn btn-oro" data-mayor="publicada">Aprobar para el cliente</button>') +
+      '<button class="btn" data-mayor="borrar">Borrar este ejercicio</button>';
+    $('#my-guardado').innerHTML = Mayor.html(mayorGuardado, ej);
+  }
+  $('#my-ejercicio').addEventListener('change', pintarMayorGuardado);
+
+  $('#my-archivos').addEventListener('change', async (ev) => {
+    mayorLeido = null;
+    $('#my-acciones').classList.add('oculto');
+    const archivos = [...ev.target.files];
+    if (!archivos.length) return aviso('#my-resultado', '', '');
+    try {
+      const movs = [], notas = [];
+      for (const a of archivos) {
+        const lecturas = (await hojas(a)).map(Mayor.leerMayor).sort((x, y) => y.movimientos.length - x.movimientos.length);
+        const l = lecturas[0];
+        if (!l || !l.movimientos.length) { notas.push(`${a.name}: ${(l && l.avisos[0]) || 'sin apuntes'}`); continue; }
+        const g6 = l.cuentas.filter((c) => c.cuenta[0] === '6').length, g7 = l.cuentas.length - g6;
+        notas.push(`${a.name}: ${l.movimientos.length} apuntes de ${g7 ? g7 + ' cuentas de ingresos' : ''}${g6 && g7 ? ' y ' : ''}${g6 ? g6 + ' cuentas de gastos' : ''}, del ${fechaES(l.desde)} al ${fechaES(l.hasta)}.${l.avisos.length ? ' ' + l.avisos.join(' ') : ''}`);
+        movs.push(...l.movimientos);
+      }
+      if (!movs.length) return aviso('#my-resultado', 'ko', 'No he encontrado apuntes. ' + notas.join(' '));
+      const filas = Mayor.resumirPorMes(movs);
+      const ejs = Mayor.ejercicios(filas);
+      mayorLeido = filas;
+      // Para comparar con el año anterior en la vista previa, se suman las filas ya guardadas de otros ejercicios.
+      const conGuardado = [...filas, ...mayorGuardado.filter((f) => !ejs.includes(f.ejercicio))];
+      $('#my-resultado').innerHTML = `<div class="mensaje info">${notas.map(esc).join('<br>')}</div>` +
+        ejs.map((e) => `<h4>Vista previa · ${e} (sin guardar)</h4>` + Mayor.html(conGuardado, e)).join('');
+      $('#my-acciones').classList.remove('oculto');
+    } catch (e) { aviso('#my-resultado', 'ko', 'No he podido leer el libro mayor: ' + errorTexto(e)); }
+  });
+
+  $('#my-guardar').addEventListener('click', async (ev) => {
+    if (!mayorLeido) return;
+    const b = ev.target; b.disabled = true;
+    try {
+      // Sustituye las cuentas subidas de esos ejercicios (si subes solo gastos, los ingresos guardados se quedan).
+      for (const ej of Mayor.ejercicios(mayorLeido)) {
+        const cuentas = [...new Set(mayorLeido.filter((f) => f.ejercicio === ej).map((f) => f.cuenta))];
+        for (let i = 0; i < cuentas.length; i += 200) {
+          const { error } = await sb.from('mayor_mensual').delete().eq('cliente_id', actual.id).eq('ejercicio', ej).in('cuenta', cuentas.slice(i, i + 200));
+          if (error) throw error;
+        }
+      }
+      const filas = mayorLeido.map((f) => ({ ...f, cliente_id: actual.id, estado: 'borrador' }));
+      for (let i = 0; i < filas.length; i += 500) {
+        const { error } = await sb.from('mayor_mensual').insert(filas.slice(i, i + 500));
+        if (error) throw error;
+      }
+      aviso('#app-msg', 'ok', 'Libro mayor guardado como borrador. El cliente no verá las gráficas hasta que pulses «Aprobar para el cliente».');
+      $('#my-ejercicio').value = '';
+      await cargarMayor();
+    } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+    b.disabled = false;
+  });
+
+  $('#my-botones').addEventListener('click', async (ev) => {
+    const accion = ev.target.dataset.mayor, ej = Number($('#my-ejercicio').value);
+    if (!accion || !ej) return;
+    const q = sb.from('mayor_mensual');
+    const { error } = accion === 'borrar'
+      ? await q.delete().eq('cliente_id', actual.id).eq('ejercicio', ej)
+      : await q.update({ estado: accion }).eq('cliente_id', actual.id).eq('ejercicio', ej);
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    aviso('#app-msg', 'ok', accion === 'publicada' ? `Aprobado: el cliente ya ve sus gráficas de ${ej}.` : accion === 'borrar' ? `Borrado el libro mayor de ${ej}.` : 'Retirado: vuelve a ser borrador.');
+    if (accion === 'borrar') $('#my-ejercicio').value = '';
+    cargarMayor();
   });
 
   async function cargarMotor() {

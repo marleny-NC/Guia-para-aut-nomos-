@@ -12,6 +12,8 @@
 --      Los que ya subió se conservan.
 --   3. Gráficas de ventas por producto y de gastos: el cliente lee sus cuentas de
 --      los grupos 6 y 7 de los periodos publicados.
+--   4. Libro mayor mes a mes: solo el total de cada cuenta de los grupos 6 y 7 por
+--      mes (sin conceptos, documentos ni nombres de clientes o proveedores).
 -- =============================================================================
 
 -- 1) Declaraciones presentadas
@@ -71,3 +73,31 @@ create policy cliente_lee on saldos_cuentas for select using (
               where e.importacion_id = saldos_cuentas.importacion_id and e.cliente_id = saldos_cuentas.cliente_id and e.estado = 'publicada')
 );
 grant select on saldos_cuentas to authenticated;
+
+-- 4) Libro mayor mes a mes (gráficas de ingresos y gastos por meses).
+--    Se guarda solo debe y haber de cada cuenta 6/7 por mes; los apuntes se quedan en el
+--    ordenador de la asesora. El cliente lo ve cuando la asesora lo publica.
+create table if not exists mayor_mensual (
+  id          uuid primary key default gen_random_uuid(),
+  cliente_id  uuid not null references clientes(id) on delete cascade,
+  ejercicio   integer not null check (ejercicio between 2000 and 2100),
+  mes         integer not null check (mes between 1 and 12),
+  cuenta      text not null check (cuenta ~ '^[67][0-9.]*$'),
+  nombre      text,
+  debe        numeric(14,2) not null default 0,
+  haber       numeric(14,2) not null default 0,
+  estado      text not null default 'borrador' check (estado in ('borrador','publicada')),
+  cargado_por uuid references usuarios(id) default auth.uid(),
+  cargado_en  timestamptz not null default now(),
+  unique (cliente_id, ejercicio, mes, cuenta)
+);
+create index if not exists mayor_mensual_cliente on mayor_mensual (cliente_id, ejercicio desc);
+
+alter table mayor_mensual enable row level security;
+drop policy if exists asesora_todo on mayor_mensual;
+create policy asesora_todo on mayor_mensual for all using (es_asesora()) with check (es_asesora());
+drop policy if exists cliente_lee on mayor_mensual;
+create policy cliente_lee on mayor_mensual for select using (cliente_id = mi_cliente() and estado = 'publicada');
+
+grant select, insert, update, delete on mayor_mensual to authenticated;
+grant all on mayor_mensual to service_role;

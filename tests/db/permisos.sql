@@ -233,3 +233,23 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 \echo '--- fase 7: cliente 2 no ve las cuentas de cliente 1 (0)'
 select count(*) as cuentas_ajenas from saldos_cuentas;
 reset role;
+\echo '--- fase 7: libro mayor mes a mes (asesora guarda 2027 publicado y 2028 borrador; uno de c2)'
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into mayor_mensual (cliente_id, ejercicio, mes, cuenta, nombre, debe, haber, estado) values
+  (:'c1', 2027, 1, '7050001', 'Servicio', 0, 1000, 'publicada'), (:'c1', 2027, 1, '6210001', 'Alquiler', 500, 0, 'publicada'),
+  (:'c1', 2028, 1, '7050001', 'Servicio', 0, 900, 'borrador'), (:'c2', 2027, 1, '7050001', 'Servicio', 0, 50, 'publicada');
+\set ON_ERROR_STOP 0
+\echo '--- fase 7: deben fallar 2: una cuenta del balance (430) y un mes 13'
+insert into mayor_mensual (cliente_id, ejercicio, mes, cuenta, debe, haber) values (:'c1', 2027, 1, '4300001', 10, 0);
+insert into mayor_mensual (cliente_id, ejercicio, mes, cuenta, debe, haber) values (:'c1', 2027, 13, '7050001', 0, 10);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+\echo '--- fase 7: cliente 1 no puede escribir en su mayor (falla 1)'
+insert into mayor_mensual (cliente_id, ejercicio, mes, cuenta, debe, haber, estado) values (:'c1', 2027, 2, '7050001', 0, 99999, 'publicada');
+\set ON_ERROR_STOP 1
+\echo '--- fase 7: cliente 1 ve solo sus 2 filas publicadas'
+select ejercicio, cuenta from mayor_mensual order by cuenta;
+\echo '--- fase 7: cliente 1 no puede cambiar ni borrar (0; 0)'
+update mayor_mensual set haber = 1 returning id;
+delete from mayor_mensual returning id;
+reset role;

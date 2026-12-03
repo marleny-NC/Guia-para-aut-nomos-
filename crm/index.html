@@ -178,6 +178,21 @@
           <h3 class="sub" style="margin-top:20px">Periodos guardados</h3>
           <ul class="lista-simple" id="fi-periodos"></ul>
           <div id="fi-detalle"></div>
+
+          <h3 class="sub" style="margin-top:28px">Ingresos y gastos mes a mes (libro mayor)</h3>
+          <p>Sube el <strong>libro mayor</strong> de los grupos 7 (ingresos) y 6 (gastos) exportado a Excel de Shine o de DELSOL. Puedes subir varios archivos a la vez.
+            Clasifico cada cuenta del grupo 7 según el Plan General de Contabilidad (ventas, subvenciones, alquileres, ingresos financieros, excesos…).
+            Solo se guarda el total de cada cuenta por mes: los conceptos y los nombres de clientes y proveedores no salen de tu ordenador.</p>
+          <div class="en-linea">
+            <div class="campo"><label for="my-archivos">Libros mayores (grupo 7 y grupo 6)</label><input type="file" id="my-archivos" accept=".xlsx,.xls,.csv" multiple></div>
+          </div>
+          <div id="my-resultado"></div>
+          <div class="fila-botones oculto" id="my-acciones" style="margin-top:12px"><button class="btn btn-oro" id="my-guardar">Guardar como borrador</button></div>
+          <div class="en-linea" style="margin:12px 0" id="my-guardado-caja">
+            <div class="campo"><label for="my-ejercicio">Ejercicio guardado</label><select id="my-ejercicio"></select></div>
+            <div class="fila-botones" id="my-botones"></div>
+          </div>
+          <div id="my-guardado"></div>
         </div>
 
         <div id="p-tareas" class="pestana oculto">
@@ -381,6 +396,7 @@
 <script src="/assets/crm/diagnostico.js"></script>
 <script src="/assets/crm/impuestos.js"></script>
 <script src="/assets/crm/desglose.js"></script>
+<script src="/assets/crm/mayor.js"></script>
 <script src="/assets/crm/saludo.js"></script>
 <script src="/assets/crm/crm.js"></script>
 </body>

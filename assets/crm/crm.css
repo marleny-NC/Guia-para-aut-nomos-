@@ -164,3 +164,26 @@ details.nueva > summary::-webkit-details-marker { display: none; }
 .desglose-detalle { margin: 4px 0 12px; font-size: 13px; }
 .desglose-detalle summary { cursor: pointer; color: #a07c1c; font-weight: 600; }
 @media (max-width: 600px) { .barra-fila { grid-template-columns: 1fr auto; } .barra-pista { grid-column: 1 / -1; order: 3; } }
+
+/* Libro mayor mes a mes: una serie por gráfica, columnas con el extremo redondeado */
+.mayor { margin: 8px 0 4px; }
+.mayor-lectura { margin: 0 0 12px; padding-left: 18px; line-height: 1.5; }
+.mayor-lectura li { margin-bottom: 4px; }
+.mayor-graficas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+figure.columnas { margin: 0; }
+figure.columnas figcaption { font-weight: 700; font-size: 15px; color: #0f172a; margin-bottom: 6px; }
+figure.columnas svg { width: 100%; height: auto; display: block; overflow: visible; }
+.columnas .col.c-ventas { fill: #1e3a5f; }
+.columnas .col.c-gastos { fill: #a07c1c; }
+.columnas .col.neg { fill: #b91c1c; }
+.columnas g:hover .col { opacity: .8; }
+.columnas .eje { stroke: #cbd5e1; stroke-width: 1; }
+.columnas .etq { font-size: 11px; fill: #334155; font-variant-numeric: tabular-nums; }
+.columnas .mes { font-size: 11px; fill: #64748b; }
+table.mayor-tabla { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+table.mayor-tabla th, table.mayor-tabla td { padding: 5px 8px; border-bottom: 1px solid var(--linea); text-align: left; }
+table.mayor-tabla th { color: var(--suave); font-weight: 600; font-size: 12px; }
+table.mayor-tabla td.num, table.mayor-tabla th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.mayor-tabla td.neg { color: #b91c1c; }
+table.mayor-tabla tr.total td { font-weight: 700; border-top: 2px solid var(--linea); }
+@media (max-width: 600px) { .columnas .etq { display: none; } }

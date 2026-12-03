@@ -288,7 +288,24 @@
   // ===========================================================================
   // MIS NÚMEROS
   // ===========================================================================
+  // Ingresos y gastos mes a mes (libro mayor publicado por la asesora; db/fase7.sql).
+  let mensual = [];
+  async function cargarMensual() {
+    const { data, error } = await sb.from('mayor_mensual').select('ejercicio, mes, cuenta, nombre, debe, haber');
+    mensual = error ? [] : (data || []);
+    const ejs = Mayor.ejercicios(mensual);
+    $('#n-mensual-caja').classList.toggle('oculto', !ejs.length);
+    if (!ejs.length) return;
+    registrar('select', 'mayor_mensual');
+    const antes = Number($('#n-mensual-ej').value);
+    $('#n-mensual-ej').innerHTML = ejs.map((e) => `<option${e === antes ? ' selected' : ''}>${e}</option>`).join('');
+    pintarMensual();
+  }
+  function pintarMensual() { $('#n-mensual').innerHTML = Mayor.html(mensual, Number($('#n-mensual-ej').value)); }
+  $('#n-mensual-ej').addEventListener('change', pintarMensual);
+
   async function cargarNumeros() {
+    cargarMensual().catch(() => {});
     const ps = await cargarPeriodos();
     registrar('select', 'estados_financieros');
     if (!ps.length) {

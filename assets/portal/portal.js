@@ -355,6 +355,7 @@
         <div class="n">${esc(r.nombre)}</div>
         <div class="v">${fmt(r.valor, r.unidad)}</div>
         ${r.anterior != null ? `<div class="ant">Antes: ${fmt(r.anterior, r.unidad)}${r.variacion != null ? ` (${fmtVar(r.variacion, r.unidad)})` : ''}</div>` : ''}
+        ${ev[r.clave] && Diagnostico.medidor ? Diagnostico.medidor(ev[r.clave]) : ''}
         <p>${esc(r.explicacion)}</p>
         ${ev[r.clave] ? `<p class="rango">${esc(ev[r.clave].frase)}</p>` : ''}
         <details><summary>Cómo se calcula</summary><div>${esc(r.formula)}</div>${r.umbral ? `<div><strong>Referencia:</strong> ${esc(r.umbral)}</div>` : ''}<div><strong>Fuente:</strong> ${esc(r.fuente)}</div></details>

@@ -42,10 +42,11 @@
     else if (r.justificante) r.modelo = r.justificante.slice(0, 3);
     if (r.modelo && modelosValidos && !modelosValidos.includes(r.modelo)) r.modelo_no_listado = r.modelo;
 
-    const ej = t.match(/\bejercicio\s*(?:fiscal)?\s*:?\s*(20\d\d)\b/i);
+    const ej = t.match(/\bejercicio(?: fiscal)?[\s.:]*(20\d\d)\b/i);
     if (ej) r.ejercicio = Number(ej[1]);
 
-    const per = t.match(/\bperiodo\s*:?\s*(0A|[1-4]T|[1-3]P|0[1-9]|1[0-2])\b/i);
+    // «Período ..... 2T»; en el 115 la casilla va tras «Devengo (2)».
+    const per = t.match(/\bperiodo[\s.:]*(?:devengo \(\d\)\s*)?(0A|[1-4]T|[1-3]P|0[1-9]|1[0-2])\b/i);
     if (per) r.periodo = per[1].toUpperCase();
     else if (/\b(?:declaracion|resumen) anual\b/i.test(t) || /\bperiodo\s*:?\s*anual\b/i.test(t)) r.periodo = '0A';
 
@@ -54,18 +55,32 @@
       || t.match(/presentad[oa] (?:el|con fecha)\s*:?\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/i);
     if (fec) r.fecha_presentacion = iso(fec[1], fec[2], fec[3]);
 
+    // 1) La primera hoja de la AEAT lo dice en mayúsculas: «DOMICILIACIÓN DEL IMPORTE A INGRESAR»,
+    //    «NEGATIVA/SIN ACTIVIDAD/RESULTADO CERO», «DEVOLUCIÓN», «A COMPENSAR»…
+    const hoja1 = t.split(/La autenticidad de este documento/i)[0];
+    const cab = hoja1.length < t.length ? hoja1 : '';
+    // 2) La letra tras «Importe» (I, U, G, N, D…) y el importe de esa casilla.
+    const letra = [...t.matchAll(/\b[Ii]mporte(?: del ingreso| de la devolucion| a devolver)?(?: \(casilla \d+ \))?[\s.:]*(?:\d{2,3} )?\b([IUGMDXECNBV])\b\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})/g)][0] || null;
     const tipo = t.match(/[Tt]ipo de [Dd]eclaracion\s*:?\s*([A-Z])\b/);
-    if (tipo && TIPOS[tipo[1]]) r.tipo_resultado = TIPOS[tipo[1]];
+    if (/NEGATIVA|SIN ACTIVIDAD|RESULTADO CERO/.test(cab)) r.tipo_resultado = 'cero';
+    else if (/DEVOLUCION/.test(cab)) r.tipo_resultado = 'devolver';
+    else if (/COMPENSA/.test(cab)) r.tipo_resultado = 'compensar';
+    else if (/A INGRESAR|INGRESO|DOMICILIACION|RECONOCIMIENTO DE DEUDA|APLAZAMIENTO/.test(cab)) r.tipo_resultado = 'ingresar';
+    else if (tipo && TIPOS[tipo[1]]) r.tipo_resultado = TIPOS[tipo[1]];
+    else if (letra && letra[2] && TIPOS[letra[1]]) r.tipo_resultado = TIPOS[letra[1]];
     else if (/\ba devolver\b/i.test(t)) r.tipo_resultado = 'devolver';
     else if (/\ba compensar\b/i.test(t)) r.tipo_resultado = 'compensar';
-    else if (/\bsin actividad\b|\bresultado cero\b|\bnegativa\b/i.test(t)) r.tipo_resultado = 'cero';
+    else if (/\bsin actividad\b|\bresultado cero\b/i.test(t)) r.tipo_resultado = 'cero';
     else if (/\ba ingresar\b/i.test(t)) r.tipo_resultado = 'ingresar';
 
-    const imp = t.match(/\bimporte(?: a (?:ingresar|devolver|compensar))?\s*:?\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})\b/i)
-      || t.match(/\ba (?:ingresar|devolver|compensar)\s*:?\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})\b/i)
-      || t.match(/\bresultado(?: de (?:la|esta) (?:auto)?liquidacion)?(?: \[?\d{1,3}\]?)?\s*:?\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})\b/i);
-    if (imp) r.importe = Math.abs(num(imp[1]));
-    if (r.tipo_resultado === 'cero' && r.importe == null) r.importe = 0;
+    if (r.tipo_resultado === 'cero') r.importe = 0;
+    else if (letra && letra[2]) r.importe = Math.abs(num(letra[2]));
+    else {
+      const imp = t.match(/\bimporte(?: a (?:ingresar|devolver|compensar))?\s*:?\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})\b/i)
+        || t.match(/\ba (?:ingresar|devolver|compensar)\s*:?\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})\b/i)
+        || t.match(/\bresultado(?: de (?:la|esta) (?:auto)?liquidacion)?(?: \[?\d{1,3}\]?)?\s*:?\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})\b/i);
+      if (imp) r.importe = Math.abs(num(imp[1]));
+    }
 
     r.encontrados = ['modelo', 'ejercicio', 'periodo', 'fecha_presentacion', 'tipo_resultado', 'importe'].filter((k) => r[k] != null);
     r.faltan = ['modelo', 'ejercicio', 'periodo', 'fecha_presentacion', 'tipo_resultado', 'importe'].filter((k) => r[k] == null);
@@ -81,5 +96,23 @@
     return s + ' Revísalo antes de guardar.';
   }
 
-  return { leer, resumen, TIPOS };
+  /**
+   * En los PDF de la AEAT los importes y casillas están escritos aparte de sus títulos.
+   * Se rehacen las líneas por su posición en la página (misma altura, de izquierda a
+   * derecha) para que «Ejercicio ...... 2026» quede junto. paginas: [[{str, transform}]].
+   */
+  function textoPorLineas(paginas) {
+    return paginas.map((items) => {
+      const filas = [];
+      items.filter((x) => x.str && x.str.trim()).forEach((x) => {
+        const y = x.transform[5], xx = x.transform[4];
+        let f = filas.find((r) => Math.abs(r.y - y) <= 3);
+        if (!f) filas.push(f = { y, items: [] });
+        f.items.push({ x: xx, s: x.str });
+      });
+      return filas.sort((a, b) => b.y - a.y).map((f) => f.items.sort((a, b) => a.x - b.x).map((i) => i.s.trim()).join(' ')).join('\n');
+    }).join('\n');
+  }
+
+  return { leer, resumen, textoPorLineas, TIPOS };
 });

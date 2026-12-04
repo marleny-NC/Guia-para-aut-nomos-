@@ -988,12 +988,9 @@
     if (!pdfjs) throw new Error('No se ha cargado el lector de PDF.');
     pdfjs.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs-3.11.174/pdf.worker.min.js';
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()), isEvalSupported: false }).promise;
-    let texto = '';
-    for (let i = 1; i <= Math.min(doc.numPages, 6); i++) {
-      const c = await (await doc.getPage(i)).getTextContent();
-      texto += c.items.map((x) => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n';
-    }
-    return texto;
+    const paginas = [];
+    for (let i = 1; i <= Math.min(doc.numPages, 6); i++) paginas.push((await (await doc.getPage(i)).getTextContent()).items);
+    return Justificante.textoPorLineas(paginas);
   }
   async function leerPdfDeclaracion(archivo) {
     const caja = $('#decl-lectura');

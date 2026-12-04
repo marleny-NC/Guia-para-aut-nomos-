@@ -35,11 +35,13 @@ export function comunidadDe(texto) {
 
 // Ayudas que interesan a empresas y autónomos, y las que no (mismas reglas que el motor de noticias).
 const AYUDA_EMPRESA = /empresa|pyme|aut[oó]nom|emprend|trabajo aut[oó]nomo|cuenta propia|comerci|industri|digitali|contrataci[oó]n|fomento del empleo|creaci[oó]n de empleo|econom[ií]a social|cooperativ|hosteler|turism|artesan|exporta|internacionaliza|innovaci[oó]n|i\+d|kit digital|eficiencia energ[eé]tica|autoconsumo|start ?up|relevo generacional|inversi[oó]n productiva|competitividad|sociedades laborales/i;
-const AYUDA_NO = /ayuntamiento|entidades locales|municipios|asociaciones?\b|entidades sin [aá]nimo|fundaci[oó]n|universidad|investigador|tesis|becas?\b|premios?\b|deportiv|federaci|club|alumnado|estudiantes|familias|vivienda habitual|cofrad|parroquia|di[oó]cesis|ong\b|subvenci[oó]n (?:directa|nominativa|nominada) (?:a|al|a la) /i;
+const AYUDA_NO = /ayuntamiento|entidades locales|municipios|asociaciones?\b|entidades sin [aá]nimo|fundaci[oó]n|universidad|investigador|tesis|becas?\b|premios?\b|deportiv|federaci|club|alumnado|estudiantes|familias|vivienda habitual|cofrad|parroquia|di[oó]cesis|ong\b|subvenci[oó]n (?:directa|nominativa|nominada) (?:a|al|a la) |concesi[oó]n directa|nominativa|corporaciones locales|entidades? locales|reafianzamiento|anticipo reembolsable|uni[oó]n temporal de empresas|empresas circenses|buques pesqueros|jubilaci[oó]n|mozambique|bolivia|per[uú]\b|senegal|marruecos|colombia|ecuador|guatemala|honduras|paraguay|filipinas|mauritania|cooperaci[oó]n (?:internacional|al desarrollo)|certamen/i;
 
-export function esParaEmpresas(titulo) {
+// Organismos cuyas convocatorias no son para empresas españolas (cooperación al desarrollo).
+const ORGANISMO_NO = /asuntos exteriores|cooperaci[oó]n internacional/i;
+export function esParaEmpresas(titulo, organismo = '') {
   const t = String(titulo || '');
-  return AYUDA_EMPRESA.test(t) && !AYUDA_NO.test(t);
+  return AYUDA_EMPRESA.test(t) && !AYUDA_NO.test(t) && !ORGANISMO_NO.test(String(organismo || ''));
 }
 
 const limpiar = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -70,13 +72,16 @@ export function convocatorias(datos) {
 }
 
 /** Estatales + autonómicas de la comunidad indicada, solo para empresas/autónomos, sin repetir, más recientes primero. */
-export function filtrar(estatales, autonomicas, comunidad, max = 40) {
+export function filtrar(estatales, autonomicas, comunidad, max = 40, hoy = new Date().toISOString().slice(0, 10)) {
   const ccaa = comunidadDe(comunidad);
+  // Solo convocatorias publicadas en los últimos 12 meses (las antiguas suelen estar cerradas).
+  const desde = new Date(Date.parse(hoy) - 365 * 864e5).toISOString().slice(0, 10);
+  const vale = (s) => s.fecha && s.fecha >= desde && esParaEmpresas(s.titulo, s.organismo);
   const vistas = new Set();
   const unica = (s) => { const k = s.titulo.toLowerCase().slice(0, 120); if (vistas.has(k)) return false; vistas.add(k); return true; };
   const reciente = (a, b) => String(b.fecha || '').localeCompare(String(a.fecha || ''));
-  const est = estatales.filter((s) => s.nivel === 'estatal' && esParaEmpresas(s.titulo)).sort(reciente).filter(unica).slice(0, max);
-  const aut = ccaa ? autonomicas.filter((s) => s.nivel === 'autonomica' && s.comunidad === ccaa && esParaEmpresas(s.titulo)).sort(reciente).filter(unica).slice(0, max) : [];
+  const est = estatales.filter((s) => s.nivel === 'estatal' && vale(s)).sort(reciente).filter(unica).slice(0, max);
+  const aut = ccaa ? autonomicas.filter((s) => s.nivel === 'autonomica' && s.comunidad === ccaa && vale(s)).sort(reciente).filter(unica).slice(0, max) : [];
   return { comunidad: ccaa, estatales: est, autonomicas: aut };
 }
 

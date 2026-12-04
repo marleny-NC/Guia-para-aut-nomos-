@@ -17,7 +17,7 @@ Medido el 4-12-2026: base de datos 13 MB y ningún archivo en Storage.
 
 ## Fases
 
-1. **M1.** Todo el código en GitHub (este cambio).
+1. **M1.** Todo el código en GitHub. Hecho (PR #3).
 2. **M2.** La web servida desde Cloudflare (`*.workers.dev`), todavía contra Supabase.
 3. **M3.** D1, login, permisos y documentos en Cloudflare; la web pasa a hablar con el Worker.
 4. **M4.** Copia de los datos existentes desde Supabase.
@@ -30,3 +30,12 @@ Cada fase necesita su confirmación antes de empezar.
 
 - El DNS de negociosconclaridad.com está en el Cloudflare de la agencia Lienzzo: no se toca. Para dominio propio, la opción es negociosconclaridad.es.
 - Nunca se suben datos reales de clientes al repositorio.
+
+## Fase M2: la web en Cloudflare
+
+- `wrangler.jsonc` publica la carpeta raíz como archivos estáticos en el Worker `portal-negociosconclaridad`.
+- `.assetsignore` deja fuera de la web todo lo que no es web (`db/`, `docs/`, `supabase/`, `tests/`, etc.).
+- `_redirects` manda `/` a `/crm/`; `_headers` mantiene las cabeceras de seguridad que tenía Netlify.
+- Dirección: https://portal-negociosconclaridad.negociosconclaridad.workers.dev
+- Despliegue automático: Workers Builds conectado a este repositorio (rama `main`), comando de despliegue `npx wrangler deploy`.
+- En esta fase la web sigue usando Supabase (`assets/config.js`).

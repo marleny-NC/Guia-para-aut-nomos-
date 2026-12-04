@@ -1,0 +1,14 @@
+// Configuración de Cloudflare: publica la web (CRM y portal) como archivos estáticos.
+// Cloudflare la vuelve a publicar sola cada vez que se guarda un cambio en "main".
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "portal-negociosconclaridad",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}

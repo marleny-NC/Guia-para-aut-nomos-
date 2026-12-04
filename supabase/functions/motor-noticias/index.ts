@@ -137,15 +137,25 @@ export function itemsBoeXml(xml, fecha) {
 // Primer filtro (sin IA): solo lo que puede afectar a autónomos y empresas
 // ---------------------------------------------------------------------------
 const DEP_INTERES = /hacienda|trabajo|seguridad social|inclusi[oó]n|econom[ií]a|industria|comercio|turismo|jefatura del estado|presidencia|vivienda|agricultura|transportes|transformaci[oó]n digital/i;
-const TEMA = /tribut|impuest|\bIVA\b|valor a[ñn]adido|IRPF|renta de las personas|sociedades|retenci|recargo|modelo \d{3}|declaraci[oó]n|autoliquidaci|aduan|factura|verifactu|seguridad social|cotizaci|aut[oó]nom|trabajo aut|salario m[ií]nimo|contrataci[oó]n laboral|despido|jornada|ayuda|subvenci|bonificaci|deducci|incentiv|pyme|peque[ñn]as y medianas|emprend|kit digital|digitalizaci|contabilid|plan general de contabilidad|auditor|registro mercantil|morosidad|plazos de pago|financiaci|ICO\b/i;
+const TEMA = /tribut|impuest|\bIVA\b|valor a[ñn]adido|IRPF|renta de las personas|sociedades|retenci|recargo|modelo \d{3}|declaraci[oó]n|autoliquidaci|aduan|factura|verifactu|seguridad social|cotizaci|aut[oó]nom|trabajo aut|salario m[ií]nimo|contrataci[oó]n laboral|contratos? de trabajo|despido|jornada|n[oó]mina|salarios?\b|estatuto de los trabajadores|trabajadores por cuenta ajena|prevenci[oó]n de riesgos|incapacidad temporal|desempleo|\bERTE\b|expedientes? de regulaci[oó]n|bases? (?:m[ií]nimas? y m[aá]ximas? )?de cotizaci|mecanismo de equidad|permisos? (?:de|por) (?:nacimiento|cuidado)|formaci[oó]n profesional para el empleo|ayuda|subvenci|bonificaci|deducci|incentiv|pyme|peque[ñn]as y medianas|emprend|kit digital|digitalizaci|contabilid|plan general de contabilidad|auditor|registro mercantil|morosidad|plazos de pago|financiaci|ICO\b/i;
 const RUIDO = /nombra|\bcese\b|oposici|proceso selectivo|personal funcionario|tribunal calificador|recurso de inconstitucionalidad|cuesti[oó]n de inconstitucionalidad|condecor|premio|correcci[oó]n de errores|universidad|becas? de|deportiv|indulto|militar|guardia civil|polic[ií]a/i;
+
+// Convenios colectivos de sector (no los de una empresa concreta): afectan a quien tiene trabajadores.
+const CONVENIO_SECTORIAL = /convenio colectivo (?:general|estatal|marco|sectorial|del sector|de (?:la|las|los) (?:industrias?|empresas|comercio|oficinas|hosteler|sector))/i;
+/** Noticias que solo interesan a quien tiene trabajadores (nóminas, contratos, convenios…). */
+export function esSoloEmpleadores(t) {
+  if (/aut[oó]nom|RETA|trabajo aut|tarifa plana/i.test(t)) return false;
+  return /n[oó]mina|contratos? de trabajo|contrataci[oó]n laboral|despido|registro de jornada|jornada laboral|convenio colectivo|estatuto de los trabajadores|trabajadores por cuenta ajena|prevenci[oó]n de riesgos|\bERTE\b|expedientes? de regulaci[oó]n|permisos? (?:de|por) (?:nacimiento|cuidado)|formaci[oó]n profesional para el empleo/i.test(t);
+}
 
 export function esCandidata(it, fuente) {
   if (fuente === 'aeat') return true;                          // todo lo de Hacienda interesa
   const t = it.titulo || '';
   if (RUIDO.test(t)) return false;
   if (it.seccion === '1') return DEP_INTERES.test(it.departamento) && TEMA.test(t);
-  if (it.seccion === '3') return DEP_INTERES.test(it.departamento) && /ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) && /empresa|pyme|aut[oó]nom|emprend|digital|comerci|industri/i.test(t);
+  if (it.seccion === '3') return DEP_INTERES.test(it.departamento) && (
+    (/ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) && /empresa|pyme|aut[oó]nom|emprend|digital|comerci|industri/i.test(t))
+    || CONVENIO_SECTORIAL.test(t));
   return false;
 }
 
@@ -160,7 +170,7 @@ Reglas:
 - Usa SOLO lo que dice el título y el texto recibidos. No inventes importes, porcentajes, fechas ni requisitos. Si el texto no da un dato, no lo pongas y di que se consulte la fuente oficial.
 - "titulo": claro y corto, en español de España, sin siglas sin explicar (máximo 110 caracteres).
 - "resumen": 2 a 4 frases sencillas para alguien que no es experto: qué cambia, a quién afecta y desde cuándo, si se sabe.
-- "categoria": fiscal, contable, laboral, ayudas o financiera.
+- "categoria": fiscal, contable, laboral, ayudas o financiera. Laboral incluye nóminas, salario mínimo, cotizaciones, contratos, despidos, jornada, convenios colectivos de sector, prevención de riesgos y permisos de los trabajadores.
 - "formas_juridicas": deja la lista vacía si afecta a todos. Rellénala solo si es claramente de un tipo: Impuesto sobre Sociedades → sl, slu, cooperativa; estimación directa o módulos del IRPF, RETA o tarifa plana → autonomo, comerciante, cb.
 - "comunidades": vacía si es de ámbito estatal. Rellénala solo si solo aplica en unas comunidades concretas (por ejemplo, normas forales de País Vasco o Navarra, o una ayuda autonómica), con estos nombres exactos: ${CCAA.join(', ')}.
 - "cnaes": vacía salvo que sea de un sector muy concreto y conozcas con seguridad sus códigos CNAE de 4 cifras. Ante la duda, vacía.
@@ -227,6 +237,7 @@ export function normalizar(r) {
     titulo: corta(r.titulo, 140),
     resumen: corta(r.resumen, 1200),
     categoria: CATEGORIAS.includes(r.categoria) ? r.categoria : 'fiscal',
+    solo_con_empleados: esSoloEmpleadores(`${r.titulo} ${r.resumen}`),
     formas_juridicas: vacia([...new Set((r.formas_juridicas || []).filter((f) => FORMAS.includes(f)))]),
     comunidades: vacia([...new Set((r.comunidades || []).filter((c) => CCAA.includes(c)))]),
     cnaes: vacia([...new Set((r.cnaes || []).map((c) => String(c).replace(/\D/g, '')).filter((c) => c.length === 4))]),
@@ -250,7 +261,7 @@ const nombrePropio = (t) => t.toLowerCase().split(' ').map((w, i) => (i && PEQUE
 export function clasificarSinIA(nov) {
   const t = `${nov.titulo} ${nov.texto || ''}`;
   const categoria = /ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) ? 'ayudas'
-    : /seguridad social|cotizaci|salario m[ií]nimo|contrataci[oó]n|despido|jornada|laboral/i.test(t) ? 'laboral'
+    : /seguridad social|cotizaci|salario|contrataci[oó]n|contratos? de trabajo|despido|jornada|laboral|n[oó]mina|convenio colectivo|trabajadores|prevenci[oó]n de riesgos|\bERTE\b|desempleo|incapacidad temporal/i.test(t) ? 'laboral'
       : /contabilid|auditor|cuentas anuales|registro mercantil/i.test(t) ? 'contable'
         : /financiaci|\bICO\b|morosidad|pr[eé]stamo|aval/i.test(t) ? 'financiera' : 'fiscal';
   const sociedades = /impuesto sobre sociedades/i.test(t);
@@ -267,12 +278,14 @@ export function clasificarSinIA(nov) {
   const resumen = nov.fuente_id === 'boe'
     ? `${m ? m[1] + '. ' : ''}Publicado en el BOE${dep ? ' (' + nombrePropio(dep) + ')' : ''}. Pulsa en «Fuente oficial» para leer el texto completo.`
     : (nov.texto && !/^Departamento:/.test(nov.texto) ? nov.texto : 'Novedad publicada por la Agencia Tributaria. Pulsa en «Fuente oficial» para leerla completa.');
-  return normalizar({ relevante: true, titulo, resumen, categoria, formas_juridicas: formas || [], comunidades, cnaes: [], oportunidad: false, estrategia: null });
+  const n = normalizar({ relevante: true, titulo, resumen, categoria, formas_juridicas: formas || [], comunidades, cnaes: [], oportunidad: false, estrategia: null });
+  return n && { ...n, solo_con_empleados: esSoloEmpleadores(t) };
 }
 
 /** ¿Afecta esta noticia a este cliente? Misma regla que la base de datos. */
 export function afectaA(n, cliente, cnaesCliente) {
-  return (!n.formas_juridicas || n.formas_juridicas.includes(cliente.forma_juridica))
+  return (!n.solo_con_empleados || Number(cliente.num_trabajadores) > 0)
+    && (!n.formas_juridicas || n.formas_juridicas.includes(cliente.forma_juridica))
     && (!n.comunidades || n.comunidades.includes(cliente.comunidad_autonoma))
     && (!n.cnaes || n.cnaes.some((c) => cnaesCliente.includes(c)));
 }
@@ -283,6 +296,7 @@ export function motivoPara(n, cliente) {
   if (n.formas_juridicas) partes.push('su forma jurídica');
   if (n.comunidades) partes.push(`su comunidad (${cliente.comunidad_autonoma})`);
   if (n.cnaes) partes.push('su actividad (CNAE)');
+  if (n.solo_con_empleados) partes.push('tener trabajadores');
   return `Propuesta automática del motor: encaja por ${partes.length ? partes.join(', ') : 'ser de ámbito general'}. Falta comprobar que cumple los requisitos.`;
 }
 
@@ -376,7 +390,7 @@ async function manejar(req) {
   const { data: pendientes } = await admin.from('novedades').select('*').eq('procesada', false)
     .order('detectada_en').limit(conIA ? ajustes.max_por_ejecucion : 500);
   const [{ data: clientes }, { data: actividades }] = await Promise.all([
-    admin.from('clientes').select('id, forma_juridica, comunidad_autonoma, cnae').eq('estado', 'activo'),
+    admin.from('clientes').select('id, forma_juridica, comunidad_autonoma, cnae, num_trabajadores').eq('estado', 'activo'),
     admin.from('actividades').select('cliente_id, cnae').is('fecha_baja', null)
   ]);
   const cnaesDe = new Map();
@@ -386,14 +400,14 @@ async function manejar(req) {
 
   async function guardar(nov, n) {
     await admin.from('novedades').update({ procesada: true, relevante: Boolean(n), resumen: n ? n.resumen : null,
-      criterios: n ? { formas_juridicas: n.formas_juridicas, comunidades: n.comunidades, cnaes: n.cnaes, con_ia: conIA } : null }).eq('id', nov.id);
+      criterios: n ? { formas_juridicas: n.formas_juridicas, comunidades: n.comunidades, cnaes: n.cnaes, solo_con_empleados: Boolean(n.solo_con_empleados), con_ia: conIA } : null }).eq('id', nov.id);
     resumen.revisadas++;
     if (!n) return;
     const publicar = ajustes.publicar_noticias;
     const { error: en } = await admin.from('noticias').upsert({
       titulo: n.titulo, resumen: n.resumen, categoria: n.categoria, fuente_id: nov.fuente_id, fuente_url: nov.url,
       fuente_fecha: nov.fecha_publicacion, novedad_id: nov.id, formas_juridicas: n.formas_juridicas, comunidades: n.comunidades,
-      cnaes: n.cnaes, origen: 'motor', estado: publicar ? 'publicada' : 'borrador', publicada_en: publicar ? ahora : null
+      cnaes: n.cnaes, solo_con_empleados: Boolean(n.solo_con_empleados), origen: 'motor', estado: publicar ? 'publicada' : 'borrador', publicada_en: publicar ? ahora : null
     }, { onConflict: 'novedad_id', ignoreDuplicates: true });
     if (en) { errores.push({ fuente: 'noticias', error: en.message }); return; }
     resumen.noticias++;

@@ -82,3 +82,19 @@ alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 alter default privileges in schema public grant execute on functions to service_role;
 revoke update, delete, truncate on registro_accesos from service_role;   -- el registro no se toca
+
+-- 6) Noticias laborales (nóminas, contratos, convenios, prevención…): solo las ven los
+--    clientes con trabajadores (ficha → «Nº de trabajadores» mayor que 0).
+alter table noticias add column if not exists solo_con_empleados boolean not null default false;
+drop policy if exists cliente_lee on noticias;
+create policy cliente_lee on noticias for select using (
+  estado = 'publicada' and exists (
+    select 1 from clientes c where c.id = mi_cliente()
+      and (noticias.formas_juridicas is null or c.forma_juridica = any(noticias.formas_juridicas))
+      and (noticias.comunidades is null or c.comunidad_autonoma = any(noticias.comunidades))
+      and (not noticias.solo_con_empleados or coalesce(c.num_trabajadores, 0) > 0)
+      and (noticias.cnaes is null or c.cnae = any(noticias.cnaes) or exists (
+             select 1 from actividades a where a.cliente_id = c.id and a.fecha_baja is null
+               and a.cnae = any(noticias.cnaes)))
+  )
+);

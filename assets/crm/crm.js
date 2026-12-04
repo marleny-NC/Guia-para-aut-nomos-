@@ -900,7 +900,8 @@
   const ESTADO_PROP = { borrador: ['borrador', 'borrador · el cliente no la ve'], aprobada: ['activo', 'aprobada · la ve el cliente'], rechazada: ['baja', 'descartada'], caducada: ['', 'caducada'] };
   let noticiasCli = [];
   function noticiaAplica(n, c, cnaes) {
-    return (!n.formas_juridicas || n.formas_juridicas.includes(c.forma_juridica))
+    return (!n.solo_con_empleados || Number(c.num_trabajadores) > 0)
+      && (!n.formas_juridicas || n.formas_juridicas.includes(c.forma_juridica))
       && (!n.comunidades || n.comunidades.includes(c.comunidad_autonoma))
       && (!n.cnaes || n.cnaes.some((x) => cnaes.includes(x)));
   }

@@ -114,3 +114,21 @@ test('motor sin IA: título legible, categoría y perfil solo cuando no hay duda
   assert.deepEqual(aeat.formas_juridicas, ['autonomo', 'comerciante', 'cb']);
   assert.deepEqual(m.clasificarSinIA({ fuente_id: 'boe', titulo: 'Ley Foral de Navarra del Impuesto sobre la Renta', texto: '' }).comunidades, ['Comunidad Foral de Navarra']);
 });
+
+test('motor: lo laboral entra y las noticias de nóminas o convenios solo van a quien tiene trabajadores', () => {
+  const boe = (titulo, seccion = '1', departamento = 'Ministerio de Trabajo y Economía Social') => ({ titulo, seccion, departamento });
+  const M = m;
+  assert.ok(M.esCandidata(boe('Real Decreto 1/2027, por el que se fija el salario mínimo interprofesional para 2027.'), 'boe'));
+  assert.ok(M.esCandidata(boe('Orden ISM/1/2027, por la que se desarrollan las normas de cotización a la Seguridad Social.', '1', 'Ministerio de Inclusión, Seguridad Social y Migraciones'), 'boe'));
+  assert.ok(M.esCandidata(boe('Resolución por la que se registra y publica el Convenio colectivo estatal de oficinas y despachos.', '3'), 'boe'));
+  assert.ok(!M.esCandidata(boe('Resolución por la que se registra y publica el Convenio colectivo de Empresa Ficticia, SL.', '3'), 'boe'));
+  assert.ok(!M.esCandidata(boe('Orden por la que se nombra a la directora general de Trabajo.'), 'boe'));
+  assert.ok(M.esSoloEmpleadores('Se modifica el registro de jornada de los trabajadores por cuenta ajena'));
+  assert.ok(!M.esSoloEmpleadores('Salario mínimo interprofesional para 2027'));        // también cuenta para la tarifa plana de autónomos
+  assert.ok(!M.esSoloEmpleadores('Cotización de los trabajadores autónomos'));
+  const n = M.clasificarSinIA({ titulo: 'Real Decreto 2/2027, por el que se regula el registro de jornada.', fuente_id: 'boe' });
+  assert.equal(n.categoria, 'laboral');
+  assert.equal(n.solo_con_empleados, true);
+  assert.ok(!M.afectaA(n, { forma_juridica: 'sl', comunidad_autonoma: 'Comunitat Valenciana', num_trabajadores: 0 }, []));
+  assert.ok(M.afectaA(n, { forma_juridica: 'sl', comunidad_autonoma: 'Comunitat Valenciana', num_trabajadores: 3 }, []));
+});

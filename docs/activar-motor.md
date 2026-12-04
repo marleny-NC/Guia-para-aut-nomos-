@@ -76,3 +76,11 @@ En el modo gratuito no interviene ningún servicio externo. Con la IA activada, 
 - **«La función motor-noticias no responde»:** revisa el paso 2. Comprueba que el nombre es exacto y que «Verify JWT» está desactivado.
 - **«La IA está activada pero falta ANTHROPIC_API_KEY»:** el motor sigue funcionando en el modo gratuito. Guarda la clave o desmarca la casilla.
 - **Error en una fuente:** aparece en «Fuentes». Normalmente es un corte puntual de la web oficial y se arregla solo en la siguiente vuelta.
+
+## Noticias laborales (para clientes con trabajadores)
+
+El motor también busca en el BOE lo **laboral**: salario mínimo, bases y tipos de cotización, contratos, despidos, registro de jornada, ERTE, prevención de riesgos, permisos y convenios colectivos de sector (no los de una empresa concreta). Lo publican el Ministerio de Trabajo y el de Seguridad Social, siempre en el BOE.
+
+- Lo que afecta a todos, como el salario mínimo o las cotizaciones, lo ven todos los clientes.
+- Lo que solo afecta a quien contrata (nóminas, contratos, jornada, convenios…) solo lo ven los clientes que tienen **«Nº de trabajadores» mayor que 0** en su ficha (pestaña Datos). Rellénalo en tus SL con empleados.
+- Para que esto funcione hay que volver a ejecutar `db/fase6.sql`, que se puede repetir, y volver a publicar la función `motor-noticias`.

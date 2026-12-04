@@ -566,7 +566,7 @@
     if (cuadre && !cuadre.cuadra) { $(destino).innerHTML = html; return null; }
     if (anterior) html += `<p class="campo ayuda">Comparado con el periodo ${esc(anterior.fila.periodo)}.</p>`;
     const diag = Diagnostico.diagnosticar(g, ratios);
-    html += `<div class="diag-resumenes">${Diagnostico.htmlResumen(diag.pyg)}${tiene_balance ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
+    html += `<div class="diag-resumenes">${window.Graficos ? `<section class="diag diag-salud">${Graficos.salud(ratios)}</section>` : ''}${Diagnostico.htmlResumen(diag.pyg)}${tiene_balance ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
     html += '<div class="desglose-hueco"></div>';
     const ev = Object.fromEntries(diag.bloques.flatMap((b) => b.indicadores).map((e) => [e.clave, e]));
     html += `<div class="tabla-scroll"><table class="ratios"><thead><tr><th></th><th>Indicador</th><th class="num">Valor</th>${anterior ? '<th class="num">Anterior</th><th class="num">Variación</th>' : ''}</tr></thead><tbody>` +

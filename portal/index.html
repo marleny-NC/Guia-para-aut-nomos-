@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" href="/assets/marca/favicon.png">
   <link rel="stylesheet" href="/assets/crm/crm.css">
   <link rel="stylesheet" href="/assets/portal/portal.css">
+  <link rel="stylesheet" href="/assets/marca/cristal.css">
 </head>
 <body>
 
@@ -75,6 +76,9 @@
     <section id="vista-inicio">
       <div class="saludo"><span class="eyebrow" id="i-fecha"></span><h2 id="i-hola"></h2></div>
       <div class="kpis" id="i-kpis"></div>
+      <div class="tarjeta oculto" id="i-mensual-caja"><h2>Tu año mes a mes</h2>
+        <p class="campo ayuda">Pasa el ratón (o el dedo) por cada mes para ver el detalle.</p>
+        <div id="i-mensual"></div></div>
       <div class="dos-col">
         <div class="tarjeta"><h2>Próximos impuestos</h2><ul class="lista-simple" id="i-impuestos"></ul></div>
         <div class="tarjeta"><h2>Lo último de tu asesora</h2><ul class="lista-simple" id="i-ultimo"></ul></div>
@@ -205,6 +209,7 @@
 
 <script src="/assets/config.js"></script>
 <script src="/assets/vendor/supabase-2.45.4.js"></script>
+<script src="/assets/marca/graficos.js"></script>
 <script src="/assets/crm/ratios.js"></script>
 <script src="/assets/crm/diagnostico.js"></script>
 <script src="/assets/crm/impuestos.js"></script>

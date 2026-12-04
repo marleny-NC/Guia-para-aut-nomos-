@@ -170,10 +170,12 @@
   // ---------------------------------------------------------------------------
   const ESC = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  const G = () => (typeof globalThis !== 'undefined' && globalThis.Graficos) || { tip: () => '', dona: () => '' };
+
   function barras(filas, titulo, resumen) {
     const max = Math.max(...filas.map((f) => Math.abs(f.valor)), 1);
     return `<figure class="barras" aria-label="${ESC(titulo)}"><figcaption>${ESC(titulo)}</figcaption>` +
-      filas.map((f) => `<div class="barra-fila" title="${ESC(f.etiqueta)}: ${ESC(f.texto)}"><div class="barra-nombre">${ESC(f.etiqueta)}</div>` +
+      filas.map((f) => `<div class="barra-fila"${G().tip(f.etiqueta, f.ayuda || String(f.texto).split(' · '))}><div class="barra-nombre">${ESC(f.etiqueta)}</div>` +
         `<div class="barra-pista"><div class="barra-relleno" style="width:${Math.max(1, Math.round((Math.abs(f.valor) / max) * 100))}%"></div></div>` +
         `<div class="barra-valor">${ESC(f.texto)}</div></div>`).join('') +
       (resumen ? `<p class="meta">${ESC(resumen)}</p>` : '') + '</figure>';
@@ -189,13 +191,22 @@
     if (v.productos.length) {
       const top = v.productos.slice(0, 10);
       h += barras(top.map((x) => ({ etiqueta: x.nombre, valor: x.importe,
+        ayuda: [`Vendido: ${eur(x.importe)}`, `${p100(x.peso)} de tus ventas`, x.variacion != null ? `${x.variacion >= 0 ? '+' : ''}${p100(x.variacion)} frente al periodo anterior` : null, x.margen != null ? `Margen: ${p100(x.margen)}` : null].filter(Boolean),
         texto: `${eur(x.importe)} · ${p100(x.peso)}${x.variacion != null ? ` · ${x.variacion >= 0 ? '+' : ''}${p100(x.variacion)}` : ''}${x.margen != null ? ` · margen ${p100(x.margen)}` : ''}` })),
       'Ventas por producto o servicio', `Total vendido: ${eur(v.total)}.${v.productos.length > 10 ? ` Se muestran los 10 primeros de ${v.productos.length}.` : ''}${v.con_margen ? ' El margen se calcula con los costes desglosados con el mismo número en el grupo 60.' : ''}`);
     }
     if (g.partidas.length) {
       const top = g.partidas.slice(0, 10);
-      h += barras(top.map((x) => ({ etiqueta: x.nombre, valor: x.importe, texto: `${eur(x.importe)} · ${p100(x.sobre_ventas)} de las ventas` })),
+      const resto = g.partidas.slice(6).reduce((a, x) => a + x.importe, 0);
+      h += '<div class="desglose-gastos">' + G().dona([...g.partidas.slice(0, 6).map((x) => ({ nombre: x.nombre, valor: x.importe,
+        lineas: [eur(x.importe), `${p100(x.importe / g.total)} de tus gastos`, `${p100(x.sobre_ventas)} de las ventas`] })),
+      ...(resto > 0 ? [{ nombre: 'Resto de gastos', valor: resto, color: '#cbd5e1', lineas: [eur(resto), `${p100(resto / g.total)} de tus gastos`] }] : [])],
+      { titulo: 'En qué se va tu dinero', sub: 'en gastos' });
+      h += barras(top.map((x) => ({ etiqueta: x.nombre, valor: x.importe, texto: `${eur(x.importe)} · ${p100(x.sobre_ventas)} de las ventas`,
+        ayuda: [`Gasto: ${eur(x.importe)}`, `${p100(x.sobre_ventas)} de las ventas`, `${p100(x.importe / g.total)} de tus gastos`, x.sube ? 'Ha ganado peso frente al periodo anterior' : null,
+          x.detalle.length > 1 ? `Incluye: ${x.detalle.slice(0, 3).map((d) => d.nombre).join(', ')}${x.detalle.length > 3 ? '…' : ''}` : null].filter(Boolean) })),
         'Tus gastos más altos', `Total de gastos: ${eur(g.total)} (sin el impuesto sobre beneficios).`);
+      h += '</div>';
       h += '<details class="desglose-detalle"><summary>Ver el detalle de cada gasto</summary><ul>' + g.partidas.map((x) => `<li><strong>${ESC(x.nombre)}: ${eur(x.importe)}</strong>` +
         (x.detalle.length > 1 ? `<ul>${x.detalle.slice(0, 8).map((d) => `<li>${ESC(d.nombre)}: ${eur(d.importe)}</li>`).join('')}</ul>` : '') + '</li>').join('') + '</ul></details>';
     }

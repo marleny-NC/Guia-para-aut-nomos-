@@ -1,0 +1,233 @@
+/*
+ * Panel lateral, pantalla completa y entrada · Negocios con Claridad
+ * -------------------------------------------------------------------
+ * Se carga después de cristal.css. Solo cambia la colocación y el aspecto:
+ *   · escritorio (más de 1100 px): panel lateral izquierdo con iconos y nombres;
+ *   · tableta (721 a 1100 px): panel estrecho con el icono y el nombre debajo;
+ *   · móvil (hasta 720 px): barra superior con la marca y menú fijo abajo.
+ * Los iconos son dibujos SVG propios dentro de este archivo (sin servicios externos).
+ */
+:root {
+  --ico-inicio: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z%22/%3E%3C/svg%3E");
+  --ico-numeros: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20V10M10 20V4M16 20v-7M22 20H2%22/%3E%3C/svg%3E");
+  --ico-impuestos: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 2h12v20l-3-2-3 2-3-2-3 2z%22/%3E%3Cpath d=%22M9 14l6-6%22/%3E%3Ccircle cx=%229.5%22 cy=%228.5%22 r=%221%22/%3E%3Ccircle cx=%2214.5%22 cy=%2213.5%22 r=%221%22/%3E%3C/svg%3E");
+  --ico-documentos: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z%22/%3E%3C/svg%3E");
+  --ico-asistente: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z%22/%3E%3Cpath d=%22M8.5 12h.01M12 12h.01M15.5 12h.01%22/%3E%3C/svg%3E");
+  --ico-cuenta: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%228%22 r=%224%22/%3E%3Cpath d=%22M4 21a8 8 0 0 1 16 0%22/%3E%3C/svg%3E");
+  --ico-clientes: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%229%22 cy=%228%22 r=%223.5%22/%3E%3Cpath d=%22M2 20a7 7 0 0 1 14 0%22/%3E%3Cpath d=%22M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a7 7 0 0 1 4 6.5%22/%3E%3C/svg%3E");
+  --ico-alertas: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8%22/%3E%3Cpath d=%22M10 20a2 2 0 0 0 4 0%22/%3E%3C/svg%3E");
+  --ico-importar: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 16V4M7 9l5-5 5 5%22/%3E%3Cpath d=%22M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3%22/%3E%3C/svg%3E");
+  --ico-noticias: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 4h13v16H6a2 2 0 0 1-2-2z%22/%3E%3Cpath d=%22M17 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3%22/%3E%3C/svg%3E");
+  --ico-salir: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4%22/%3E%3Cpath d=%22M16 17l5-5-5-5M21 12H9%22/%3E%3C/svg%3E");
+  --ico-ventas: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 17l6-6 4 4 8-8%22/%3E%3Cpath d=%22M14 7h7v7%22/%3E%3C/svg%3E");
+  --ico-resultado: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22/%3E%3Cpath d=%22M12 7v10M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1-3 2.3c0 3 6 1.7 6 4.9 0 1.3-1.3 2.3-3 2.3s-3-1-3-2.5%22/%3E%3C/svg%3E");
+  --ico-margen: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 19L19 5%22/%3E%3Ccircle cx=%227%22 cy=%227%22 r=%222.5%22/%3E%3Ccircle cx=%2217%22 cy=%2217%22 r=%222.5%22/%3E%3C/svg%3E");
+  --ico-tesoreria: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%222%22 y=%226%22 width=%2220%22 height=%2213%22 rx=%222%22/%3E%3Cpath d=%22M2 10h20M16 15h2%22/%3E%3C/svg%3E");
+  --ico-escudo: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z%22/%3E%3Cpath d=%22M8.5 12l2.5 2.5 4.5-5%22/%3E%3C/svg%3E");
+}
+
+:root { --lado: 272px; --hueco: 14px; }
+
+/* ===================== Panel lateral ===================== */
+@media (min-width: 721px) {
+  header.barra {
+    position: fixed; top: var(--hueco); left: var(--hueco); bottom: var(--hueco);
+    width: calc(var(--lado) - var(--hueco) * 2); max-width: none; margin: 0;
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px;
+    padding: 20px 14px; border-radius: 26px; overflow-y: auto; scrollbar-width: none;
+    background:
+      radial-gradient(260px 220px at 0% 0%, rgba(212, 175, 55, .22), transparent 70%),
+      radial-gradient(300px 300px at 100% 100%, rgba(59, 110, 165, .35), transparent 70%),
+      linear-gradient(180deg, rgba(17, 34, 64, .97), rgba(8, 19, 36, .97));
+    box-shadow: 0 24px 60px rgba(11, 26, 48, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  header.barra::-webkit-scrollbar { display: none; }
+  header.barra .marca { flex-direction: row; align-items: center; gap: 12px; padding: 0 6px 18px; margin-bottom: 8px; border-bottom: 1px solid rgba(212, 175, 55, .22); }
+  header.barra .logo-img { width: 46px; height: 46px; border-radius: 14px; }
+  header.barra h1 { font-size: 17px; line-height: 1.1; letter-spacing: .05em; }
+  header.barra nav { flex: 1 1 auto; flex-direction: column; flex-wrap: nowrap; gap: 4px; margin: 6px 0 0; width: 100%; }
+  header.barra nav button {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    padding: 11px 14px; border-radius: 14px; border: 1px solid transparent; background: transparent; color: #c3cfdf; font-size: 14.5px;
+  }
+  header.barra nav button:hover { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .08); color: #fff; }
+  header.barra nav button.activo {
+    background: linear-gradient(135deg, rgba(243, 208, 107, .95), rgba(212, 175, 55, .95)); color: var(--navy);
+    box-shadow: 0 8px 22px rgba(212, 175, 55, .30);
+  }
+  header.barra nav #b-salir { margin-top: auto; color: #94a3b8; }
+  header.barra .usuario { padding: 10px 8px 0; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header.barra .btn-idioma { order: 0; align-self: flex-start; margin: 10px 6px 0; }
+  #v-app main { margin-left: var(--lado); max-width: none; padding: 26px 32px 60px 18px; }
+}
+
+/* Icono de cada opción del menú */
+header.barra nav button::before {
+  content: ''; width: 20px; height: 20px; flex: none; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+[data-vista="inicio"] { --ico: var(--ico-inicio); }
+[data-vista="numeros"] { --ico: var(--ico-numeros); }
+[data-vista="impuestos"] { --ico: var(--ico-impuestos); }
+[data-vista="documentos"] { --ico: var(--ico-documentos); }
+[data-vista="asistente"] { --ico: var(--ico-asistente); }
+[data-vista="cuenta"] { --ico: var(--ico-cuenta); }
+[data-vista="clientes"] { --ico: var(--ico-clientes); }
+[data-vista="alertas"] { --ico: var(--ico-alertas); }
+[data-vista="importar"] { --ico: var(--ico-importar); }
+[data-vista="noticias"] { --ico: var(--ico-noticias); }
+#b-salir { --ico: var(--ico-salir); }
+
+/* Tableta: panel estrecho, icono con el nombre debajo */
+@media (min-width: 721px) and (max-width: 1100px) {
+  :root { --lado: 112px; }
+  header.barra { padding: 16px 8px; }
+  header.barra .marca { justify-content: center; padding: 0 0 14px; }
+  header.barra h1 { display: none; }
+  header.barra nav button { flex-direction: column; gap: 5px; padding: 10px 4px; font-size: 11.5px; text-align: center; justify-content: center; line-height: 1.15; }
+  header.barra nav button::before { width: 22px; height: 22px; }
+  header.barra .usuario { display: none; }
+  header.barra .btn-idioma { align-self: center; margin: 8px 0 0; }
+  #v-app main { padding: 22px 22px 50px 12px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Indicadores principales con icono */
+.kpi { padding-right: 58px; }
+.kpi::before {
+  content: ''; position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 11px;
+  background: rgba(11, 26, 48, .06); z-index: 1;
+}
+.kpi::after { pointer-events: none; }
+#i-kpis .kpi, #kpis .kpi { --k: var(--ico-ventas); }
+.kpi .t::before {
+  content: ''; position: absolute; top: 21px; right: 21px; width: 20px; height: 20px; background: #3b6ea5;
+  -webkit-mask: var(--k, var(--ico-numeros)) center / contain no-repeat; mask: var(--k, var(--ico-numeros)) center / contain no-repeat; z-index: 2;
+}
+.kpi .t { position: static; }
+.kpi:first-child::before { background: rgba(212, 175, 55, .16); }
+.kpi:first-child .t::before { background: var(--oro-2); }
+#i-kpis .kpi:nth-child(2) { --k: var(--ico-resultado); }
+#i-kpis .kpi:nth-child(3) { --k: var(--ico-margen); }
+#i-kpis .kpi:nth-child(4) { --k: var(--ico-tesoreria); }
+#kpis .kpi:nth-child(1) { --k: var(--ico-clientes); }
+#kpis .kpi:nth-child(2) { --k: var(--ico-cuenta); }
+#kpis .kpi:nth-child(3) { --k: var(--ico-escudo); }
+#kpis .kpi:nth-child(4) { --k: var(--ico-alertas); }
+#kpis .kpi:nth-child(5) { --k: var(--ico-salir); }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.saludo { margin-top: 4px; }
+
+/* ===================== Móvil: barra arriba y menú abajo ===================== */
+@media (max-width: 720px) {
+  /* Sin desenfoque en la barra: si no, el menú fijo de abajo quedaría pegado a ella */
+  header.barra { position: sticky; top: 0; margin: 0; width: 100%; border-radius: 0 0 20px 20px; padding: 10px 14px; border-width: 0 0 1px;
+    -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(180deg, #112240, #0b1a30); }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  header.barra .usuario { display: none; }
+  header.barra nav {
+    position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 60; order: 9;
+    display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 2px; overflow-x: auto;
+    padding: 6px; border-radius: 22px; width: auto; margin: 0;
+    background: rgba(11, 26, 48, .94); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    border: 1px solid rgba(212, 175, 55, .35); box-shadow: 0 12px 34px rgba(11, 26, 48, .35);
+    -webkit-mask-image: none; mask-image: none;
+  }
+  header.barra nav button {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: normal; text-align: center;
+    padding: 7px 4px; border: 0; border-radius: 16px; font-size: 10.5px; line-height: 1.1; background: transparent; color: #c3cfdf;
+  }
+  header.barra nav button.activo { background: linear-gradient(135deg, var(--oro-2), var(--oro)); color: var(--navy); box-shadow: none; }
+  header.barra nav button::before { width: 21px; height: 21px; }
+  #v-app main { padding-bottom: 110px; }
+  .kpi { padding-right: 48px; }
+  .kpi::before { top: 10px; right: 10px; width: 30px; height: 30px; }
+  .kpi .t::before { top: 15px; right: 15px; }
+}
+
+/* ===================== Entrada (login) ===================== */
+.acceso {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, 460px);
+  align-items: center; gap: clamp(24px, 5vw, 80px); padding: clamp(20px, 5vw, 72px);
+  background:
+    radial-gradient(700px 500px at 20% 20%, rgba(59, 110, 165, .35), transparent 65%),
+    radial-gradient(600px 500px at 85% 85%, rgba(212, 175, 55, .22), transparent 65%),
+    linear-gradient(150deg, #0e1f3a 0%, #081324 60%, #050d1a 100%);
+}
+.acceso::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(212, 175, 55, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(212, 175, 55, .07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
+  animation: rejilla-mueve 30s linear infinite;
+}
+.acceso::after {
+  content: ''; position: absolute; width: 520px; height: 520px; border-radius: 50%; left: -160px; bottom: -220px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(212, 175, 55, .25), transparent); filter: blur(10px); animation: luz-flota 14s ease-in-out infinite alternate;
+}
+@keyframes rejilla-mueve { to { background-position: 48px 48px, 48px 48px; } }
+@keyframes luz-flota { to { transform: translate(120px, -80px) scale(1.15); } }
+
+.acceso-hero { position: relative; z-index: 1; color: #e2e8f0; max-width: 680px; justify-self: end; width: 100%; }
+.hero-marca { display: flex; align-items: center; gap: 14px; margin-bottom: 34px; }
+.hero-marca img { width: 52px; height: 52px; border-radius: 14px; box-shadow: 0 0 0 1px rgba(212, 175, 55, .5), 0 10px 30px rgba(212, 175, 55, .25); }
+.hero-marca span { display: block; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--oro-2); }
+.hero-marca small { display: block; font-size: 11px; letter-spacing: .32em; text-transform: uppercase; color: #94a3b8; margin-top: 2px; }
+.hero-titulo { font-size: clamp(30px, 3.6vw, 52px); line-height: 1.08; font-weight: 700; letter-spacing: -.02em; color: #fff; margin: 0 0 16px; }
+.hero-titulo span { background: linear-gradient(90deg, var(--oro-2), var(--oro) 60%, #fff3c4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero-texto { font-size: 16px; line-height: 1.6; color: #b6c2d4; max-width: 540px; margin: 0 0 28px; }
+.hero-visual { position: relative; border-radius: 24px; padding: 22px 22px 14px; margin-bottom: 26px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)); border: 1px solid rgba(255, 255, 255, .12);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 30px 60px rgba(0, 0, 0, .35); }
+.hero-grafico { width: 100%; height: auto; display: block; overflow: visible; }
+.hero-barras rect { fill: rgba(143, 169, 201, .22); transform-origin: bottom; transform-box: fill-box; animation: barra-sube 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.hero-barras rect:nth-child(n+8) { fill: rgba(212, 175, 55, .45); }
+.hero-barras rect:nth-child(2) { animation-delay: .05s; } .hero-barras rect:nth-child(3) { animation-delay: .1s; } .hero-barras rect:nth-child(4) { animation-delay: .15s; }
+.hero-barras rect:nth-child(5) { animation-delay: .2s; } .hero-barras rect:nth-child(6) { animation-delay: .25s; } .hero-barras rect:nth-child(7) { animation-delay: .3s; }
+.hero-barras rect:nth-child(8) { animation-delay: .35s; } .hero-barras rect:nth-child(9) { animation-delay: .4s; } .hero-barras rect:nth-child(10) { animation-delay: .45s; }
+@keyframes barra-sube { from { transform: scaleY(0); } }
+.hero-linea { fill: none; stroke: var(--oro-2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 700; stroke-dashoffset: 700; animation: linea-dibuja 2s .5s ease-out forwards; filter: drop-shadow(0 0 6px rgba(243, 208, 107, .6)); }
+.hero-area { opacity: 0; animation: aparece 1s 1.6s forwards; }
+.hero-punto { fill: #fff; stroke: var(--oro); stroke-width: 3; opacity: 0; animation: aparece .4s 2.3s forwards, late 2s 2.7s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes linea-dibuja { to { stroke-dashoffset: 0; } }
+@keyframes aparece { to { opacity: 1; } }
+@keyframes late { 50% { transform: scale(1.5); } }
+.chip { position: absolute; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 16px; font-size: 12px;
+  background: rgba(11, 26, 48, .78); border: 1px solid rgba(212, 175, 55, .35); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .35); animation: chip-flota 6s ease-in-out infinite; }
+.chip-t { color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; font-weight: 700; }
+.chip strong { color: #fff; font-size: 15px; }
+.chip-1 { top: -18px; left: 26px; } .chip-1 strong { color: #6ee7b7; }
+.chip-2 { top: 40%; right: -22px; animation-delay: -2s; }
+.chip-3 { bottom: -18px; left: 38%; animation-delay: -4s; } .chip-3 strong { color: var(--oro-2); }
+@keyframes chip-flota { 50% { transform: translateY(-8px); } }
+.hero-puntos { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 13.5px; color: #c3cfdf; }
+.hero-puntos li { display: flex; align-items: center; gap: 8px; }
+.hero-puntos li::before { content: ''; width: 18px; height: 18px; background: var(--oro); -webkit-mask: var(--ico-escudo) center / contain no-repeat; mask: var(--ico-escudo) center / contain no-repeat; }
+
+.acceso .caja { position: relative; z-index: 1; justify-self: start; max-width: 440px; padding: 32px;
+  background: rgba(255, 255, 255, .94); border-radius: 28px; box-shadow: 0 40px 90px rgba(0, 0, 0, .45), 0 0 0 1px rgba(212, 175, 55, .25); }
+.acceso .caja::before { content: ''; position: absolute; inset: -1px; border-radius: 28px; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, rgba(243, 208, 107, .9), transparent 40%, transparent 60%, rgba(59, 110, 165, .8));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.acceso .logo-acceso { border-radius: 16px; }
+.acceso .campo input { padding: 11px 12px; }
+
+@media (max-width: 980px) {
+  .acceso { grid-template-columns: 1fr; align-content: start; justify-items: center; }
+  .acceso-hero { justify-self: center; max-width: 560px; }
+  .acceso .caja { justify-self: center; width: 100%; }
+  .hero-visual { display: none; }
+  .hero-marca { margin-bottom: 18px; }
+  .acceso .logo-acceso { display: none; }
+}
+@media (max-width: 720px) {
+  .hero-texto { font-size: 14.5px; margin-bottom: 14px; }
+  .hero-puntos { display: none; }
+  .acceso .caja { padding: 24px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acceso::before, .acceso::after, .chip, .hero-punto { animation: none !important; }
+  .hero-linea { stroke-dashoffset: 0; animation: none; } .hero-area, .hero-punto { opacity: 1; animation: none; }
+  .hero-barras rect { animation: none; }
+}

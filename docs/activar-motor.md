@@ -53,13 +53,23 @@ Además, en la ficha de cada cliente, pestaña **Fiscalidad**, puedes retirar cu
 |---|---|---|
 | BOE | Sumario diario de datos abiertos (`boe.es/datosabiertos/api/boe/sumario`) | Disposiciones generales de Hacienda, Trabajo, Seguridad Social, Economía, Industria, Jefatura del Estado… que traten de impuestos, cotizaciones, autónomos, facturación, contabilidad o ayudas. También convocatorias de ayudas para empresas y autónomos. |
 | Agencia Tributaria | Canal de novedades de su sede (`Sede/todas-noticias.xml`) | Todas sus novedades: plazos, modelos, Renta, IVA, Sociedades, medidas nuevas… |
+| BOE · leyes autonómicas | El mismo sumario del BOE | Las leyes y decretos-leyes de **todas** las comunidades autónomas también se publican en el BOE. De ahí salen los cambios en el tramo autonómico del IRPF, Transmisiones Patrimoniales y Actos Jurídicos Documentados, Sucesiones y Donaciones y las leyes de medidas fiscales. Cada noticia se marca con su comunidad. |
+| BDNS (Base de Datos Nacional de Subvenciones, Ministerio de Hacienda) | API pública diaria (`infosubvenciones.es/bdnstrans/api`) | Convocatorias de ayudas de **todas** las comunidades autónomas para empresas, pymes y autónomos (no las de ayuntamientos, asociaciones o particulares). Las estatales ya llegan por el BOE. |
+| BOJA (Andalucía) | Canal oficial Atom de «Disposiciones generales» | Órdenes y decretos de la Junta que no salen en el BOE (por ejemplo, bases de ayudas). Solo se lee si tienes algún cliente en Andalucía. |
 
-**No se pueden leer de forma automática:**
+### Comunidades autónomas: automático
 
-- **Seguridad Social:** su web no permite la lectura automática.
-- **DOGV (Comunitat Valenciana):** no publica un canal ni una API.
+- Solo se guardan las noticias autonómicas de las comunidades donde tienes **algún cliente activo** (según el campo «Comunidad autónoma» de su ficha).
+- Si das de alta un cliente de una comunidad nueva, **a partir de la siguiente lectura** (cada día a las 9:00, o al pulsar «Buscar novedades ahora») empieza a recibir las noticias de la suya. No tienes que hacer nada más.
+- Cada cliente solo ve las noticias de su comunidad, más las estatales.
 
-Las novedades de estas dos fuentes las puedes añadir a mano en la bandeja de Noticias. Más adelante se pueden sumar fuentes nuevas, como la BDNS (Base de Datos Nacional de Subvenciones) o los boletines autonómicos, añadiéndolas a la tabla `fuentes`.
+**Boletines autonómicos que no se pueden leer de forma fiable (comprobado el 04/12/2026):**
+
+- **DOGV (Comunitat Valenciana), BOCM (Madrid) y BORM (Murcia):** no ofrecen un canal oficial que se pueda leer automáticamente. Sus leyes llegan igualmente por el BOE y sus ayudas por la BDNS; lo que se pierde son órdenes menores (por ejemplo, los precios medios de vehículos o inmuebles para Transmisiones).
+- **Seguridad Social (Boletín RED), ICAC y consultas vinculantes de la DGT:** no tienen un canal de novedades que se pueda leer de forma fiable. Las novedades del Boletín RED que importen las puedes añadir a mano en la bandeja de Noticias.
+
+Para añadir otro boletín autonómico con canal oficial basta una fila en la tabla `fuentes` con su `comunidad`.
+
 
 ## Cuánto cuesta
 

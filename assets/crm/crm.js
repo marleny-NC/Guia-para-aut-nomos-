@@ -838,7 +838,7 @@
   async function cargarMotor() {
     const [aj, fu, ej, pend] = await Promise.all([
       sb.from('ajustes_motor').select('*').eq('id', 1).maybeSingle(),
-      sb.from('fuentes').select('id, nombre, url, activa, ultima_revision, ultimo_error, tipo').not('tipo', 'is', null).order('id'),
+      sb.from('fuentes').select('*').not('tipo', 'is', null).order('id'),
       sb.from('ejecuciones_motor').select('*').order('iniciada_en', { ascending: false }).limit(6),
       sb.from('propuestas').select('id', { count: 'exact', head: true }).eq('estado', 'borrador')
     ]);
@@ -853,7 +853,7 @@
     $('#b-aprobar-todas').disabled = !pend.count;
     $('#l-fuentes').innerHTML = (fu.data || []).map((x) => `<li><div><strong>${esc(x.nombre)}</strong>
       <div class="meta">${x.ultimo_error ? `<span style="color:var(--ko)">Error: ${esc(x.ultimo_error)}</span>` : x.ultima_revision ? 'Leída ' + fechaHora(x.ultima_revision) : 'Todavía sin leer'}
-      · <a href="${esc(x.url)}" target="_blank" rel="noopener">origen</a></div></div></li>`).join('') || '<li>Sin fuentes.</li>';
+      · <a href="${esc(x.url)}" target="_blank" rel="noopener">origen</a>${x.comunidad ? ` · solo se lee si tienes clientes en ${esc(x.comunidad)}` : ''}</div></div></li>`).join('') || '<li>Sin fuentes.</li>';
     $('#l-ejecuciones').innerHTML = (ej.data || []).map((x) => `<li><div><strong>${fechaHora(x.iniciada_en)}</strong> · ${x.modo === 'manual' ? 'a mano' : 'programada'}
       <div class="meta">${x.finalizada_en ? `${x.novedades_nuevas || 0} publicaciones nuevas · ${x.revisadas || 0} revisadas · ${x.noticias_publicadas || 0} noticias · ${x.propuestas_creadas || 0} estrategias` : 'en curso o interrumpida'}
       ${(x.errores || []).map((e) => `<br><span style="color:var(--ko)">${esc(e.fuente)}: ${esc(e.error)}</span>`).join('')}</div></div></li>`).join('') || '<li>Todavía no se ha ejecutado.</li>';

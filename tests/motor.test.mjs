@@ -33,7 +33,7 @@ test('motor: lee el sumario del BOE en XML', () => {
     <departamento codigo="1" nombre="MINISTERIO DE HACIENDA"><epigrafe nombre="Impuestos"><item><identificador>BOE-A-2026-0001</identificador>
     <titulo>Orden del modelo 303 &amp; IVA</titulo><url_html>https://www.boe.es/a</url_html></item></epigrafe></departamento></seccion></diario></sumario></data></response>`;
   assert.deepEqual(m.itemsBoeXml(xml, '2026-12-01'), [{ identificador: 'BOE-A-2026-0001', titulo: 'Orden del modelo 303 & IVA',
-    url: 'https://www.boe.es/a', fecha: '2026-12-01', texto: 'Departamento: MINISTERIO DE HACIENDA', departamento: 'MINISTERIO DE HACIENDA', seccion: '1' }]);
+    url: 'https://www.boe.es/a', fecha: '2026-12-01', texto: 'Departamento: MINISTERIO DE HACIENDA', departamento: 'MINISTERIO DE HACIENDA', seccion: '1', comunidad: null }]);
 });
 
 test('motor: el primer filtro deja pasar lo fiscal y las ayudas a pymes, y quita el ruido', () => {
@@ -131,4 +131,63 @@ test('motor: lo laboral entra y las noticias de nóminas o convenios solo van a 
   assert.equal(n.solo_con_empleados, true);
   assert.ok(!M.afectaA(n, { forma_juridica: 'sl', comunidad_autonoma: 'Comunitat Valenciana', num_trabajadores: 0 }, []));
   assert.ok(M.afectaA(n, { forma_juridica: 'sl', comunidad_autonoma: 'Comunitat Valenciana', num_trabajadores: 3 }, []));
+});
+
+test('motor: reconoce la comunidad autónoma del departamento (BOE) o del convocante (BDNS)', () => {
+  assert.equal(m.comunidadDe('COMUNITAT VALENCIANA'), 'Comunitat Valenciana');
+  assert.equal(m.comunidadDe('COMUNIDAD AUTÓNOMA DE LA REGIÓN DE MURCIA'), 'Región de Murcia');
+  assert.equal(m.comunidadDe('COMUNIDAD AUTÓNOMA DE ANDALUCÍA'), 'Andalucía');
+  assert.equal(m.comunidadDe('COMUNIDAD DE MADRID'), 'Comunidad de Madrid');
+  assert.equal(m.comunidadDe('EXTREMADURA'), 'Extremadura');
+  assert.equal(m.comunidadDe('COMUNIDAD AUTÓNOMA DE CASTILLA-LA MANCHA'), 'Castilla-La Mancha');
+  assert.equal(m.comunidadDe('MINISTERIO DE HACIENDA'), null);
+  assert.equal(m.comunidadDe('JEFATURA DEL ESTADO'), null);
+});
+
+test('motor: leyes autonómicas del BOE: entran las fiscales y se marcan con su comunidad', () => {
+  const datos = { data: { sumario: { diario: [{ seccion: [{ codigo: '1', departamento: [
+    { nombre: 'COMUNITAT VALENCIANA', item: [
+      { identificador: 'BOE-A-2026-0101', titulo: 'Ley 9/2026, de 20 de noviembre, de medidas fiscales, de gestión administrativa y financiera, y de organización de la Generalitat.' },
+      { identificador: 'BOE-A-2026-0102', titulo: 'Ley 10/2026, de 20 de noviembre, de declaración del parque natural de la Sierra.' }] },
+    { nombre: 'COMUNIDAD AUTÓNOMA DE LA REGIÓN DE MURCIA', item: { identificador: 'BOE-A-2026-0103', titulo: 'Ley 4/2026, por la que se modifica el Impuesto sobre Sucesiones y Donaciones.' } }] }] }] } } };
+  const it = m.itemsBoeJson(datos, '2026-12-01');
+  assert.deepEqual(it.map((x) => x.comunidad), ['Comunitat Valenciana', 'Comunitat Valenciana', 'Región de Murcia']);
+  assert.deepEqual(it.filter((x) => m.esCandidata(x, 'boe')).map((x) => x.identificador), ['BOE-A-2026-0101', 'BOE-A-2026-0103']);
+  const n = m.clasificarSinIA({ fuente_id: 'boe', titulo: it[0].titulo, texto: it[0].texto, ambito_territorial: 'Comunitat Valenciana' });
+  assert.deepEqual(n.comunidades, ['Comunitat Valenciana']);
+  assert.match(n.resumen, /Publicado en el BOE \(Comunitat Valenciana\)/);
+  assert.match(n.resumen, /solo afecta a quien tiene allí su domicilio fiscal/);
+  assert.equal(m.afectaA(n, { forma_juridica: 'autonomo', comunidad_autonoma: 'Comunidad de Madrid' }, []), false);
+  assert.equal(m.afectaA(n, { forma_juridica: 'autonomo', comunidad_autonoma: 'Comunitat Valenciana' }, []), true);
+});
+
+test('motor: ayudas autonómicas de la BDNS para empresas y autónomos', () => {
+  const datos = { content: [
+    { id: 1, numeroConvocatoria: '900001', descripcion: 'Ayudas para la digitalización de pymes y autónomos del comercio', fechaRecepcion: '2026-12-03', nivel1: 'AUTONOMICA', nivel2: 'REGIÓN DE MURCIA', nivel3: 'INSTITUTO DE FOMENTO' },
+    { id: 2, numeroConvocatoria: '900002', descripcion: 'Subvenciones a asociaciones vecinales', fechaRecepcion: '2026-12-03', nivel1: 'AUTONOMICA', nivel2: 'ANDALUCÍA', nivel3: 'CONSEJERÍA' },
+    { id: 3, numeroConvocatoria: '900003', descripcion: 'Ayudas a empresas del sector turístico', fechaRecepcion: '2026-12-03', nivel1: 'LOCAL', nivel2: 'VALENCIA', nivel3: 'AYUNTAMIENTO DE X' },
+    { id: 4, numeroConvocatoria: '900004', descripcion: 'Ayudas a pymes industriales', fechaRecepcion: '2026-12-02', nivel1: 'ESTATAL', nivel2: 'MINISTERIO DE INDUSTRIA', nivel3: 'DG' }
+  ], last: true };
+  const it = m.itemsBdns(datos);
+  assert.equal(it[0].url, 'https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/900001');
+  assert.equal(it[0].comunidad, 'Región de Murcia');
+  assert.deepEqual(it.filter((x) => m.esCandidata(x, 'bdns')).map((x) => x.identificador), ['900001']);
+  const n = m.clasificarSinIA({ fuente_id: 'bdns', titulo: it[0].titulo, texto: it[0].texto, ambito_territorial: 'Región de Murcia' });
+  assert.equal(n.categoria, 'ayudas');
+  assert.deepEqual(n.comunidades, ['Región de Murcia']);
+  assert.match(n.resumen, /Base de Datos Nacional de Subvenciones/);
+});
+
+test('motor: lee el canal Atom del BOJA', () => {
+  const xml = `<feed><entry><title>Orden de 25 de noviembre de 2026, por la que se aprueban las bases reguladoras de ayudas a personas trabajadoras autónomas</title>
+    <link href="http://www.juntadeandalucia.es/boja/2026/232/1.html"/><id>http://www.juntadeandalucia.es/boja/2026/232/1.html</id><updated>2026-12-01T00:00:00Z</updated>
+    <content type="xhtml"><div><p>Boletín: BOJA nº 232 de 2026</p><p>Organismo: Consejería de Empleo</p><p>Administración: 1. Disposiciones generales</p></div></content></entry></feed>`;
+  const [e] = m.parsearAtom(xml, 'Andalucía');
+  assert.equal(e.fecha, '2026-12-01');
+  assert.equal(e.comunidad, 'Andalucía');
+  assert.equal(e.departamento, 'Consejería de Empleo');
+  assert.ok(m.esCandidata(e, 'boja'));
+  const n = m.clasificarSinIA({ fuente_id: 'boja', titulo: e.titulo, texto: e.texto, ambito_territorial: 'Andalucía' });
+  assert.equal(n.categoria, 'ayudas');
+  assert.match(n.resumen, /boletín oficial de Andalucía/);
 });

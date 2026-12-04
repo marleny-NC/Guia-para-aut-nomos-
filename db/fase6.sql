@@ -18,12 +18,21 @@
 alter table fuentes
   add column if not exists tipo         text,               -- boe_sumario | rss
   add column if not exists activa       boolean not null default true,
-  add column if not exists ultimo_error text;
+  add column if not exists ultimo_error text,
+  add column if not exists comunidad    text;               -- boletín autonómico: solo se lee si hay clientes en esa comunidad
 
 insert into fuentes (id, nombre, url, ambito, frecuencia, tipo) values
-  ('boe',  'Boletín Oficial del Estado',  'https://www.boe.es/datosabiertos/api/boe/sumario/',              'estatal', 'diaria', 'boe_sumario'),
-  ('aeat', 'Agencia Tributaria · Todas las novedades', 'https://sede.agenciatributaria.gob.es/Sede/todas-noticias.xml', 'estatal', 'diaria', 'rss')
+  ('boe',  'Boletín Oficial del Estado (incluye las leyes autonómicas de todas las comunidades)',  'https://www.boe.es/datosabiertos/api/boe/sumario/',              'estatal', 'diaria', 'boe_sumario'),
+  ('aeat', 'Agencia Tributaria · Todas las novedades', 'https://sede.agenciatributaria.gob.es/Sede/todas-noticias.xml', 'estatal', 'diaria', 'rss'),
+  -- Ayudas autonómicas para empresas y autónomos de TODAS las comunidades (Ministerio de Hacienda, API pública diaria).
+  ('bdns', 'Base de Datos Nacional de Subvenciones · ayudas autonómicas', 'https://www.infosubvenciones.es/bdnstrans/api/convocatorias/busqueda', 'autonomico', 'diaria', 'bdns')
 on conflict (id) do update set nombre = excluded.nombre, url = excluded.url, tipo = excluded.tipo;
+
+-- Boletines autonómicos con canal oficial comprobado. Solo se leen si hay algún cliente activo en esa comunidad.
+-- (Las leyes autonómicas de todas las comunidades ya llegan por el BOE.)
+insert into fuentes (id, nombre, url, ambito, frecuencia, tipo, comunidad) values
+  ('boja', 'Boletín Oficial de la Junta de Andalucía · Disposiciones generales', 'https://www.juntadeandalucia.es/boja/distribucion/s51.xml', 'autonomico', 'diaria', 'atom', 'Andalucía')
+on conflict (id) do update set nombre = excluded.nombre, url = excluded.url, tipo = excluded.tipo, comunidad = excluded.comunidad;
 
 -- 2) Novedades: ¿ya las ha revisado la IA?
 alter table novedades

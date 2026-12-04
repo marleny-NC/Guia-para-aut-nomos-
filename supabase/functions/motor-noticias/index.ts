@@ -1,9 +1,17 @@
 /*
  * Función «motor-noticias» (Supabase Edge Functions) · Negocios con Claridad
  * ------------------------------------------------------------------------
- * Lee cada día las fuentes oficiales (BOE y Agencia Tributaria), se queda con lo
- * que puede afectar a autónomos y empresas y lo publica en el portal de los
- * clientes a los que afecta (forma jurídica, comunidad y CNAE). Con la IA activada,
+ * Lee cada día las fuentes oficiales (BOE, Agencia Tributaria, Base de Datos
+ * Nacional de Subvenciones y los boletines autonómicos que se pueden leer de forma
+ * fiable), se queda con lo que puede afectar a autónomos y empresas y lo publica en
+ * el portal de los clientes a los que afecta (forma jurídica, comunidad y CNAE).
+ *
+ * Comunidades autónomas: las leyes y decretos-leyes autonómicos (tramo autonómico
+ * del IRPF, Transmisiones Patrimoniales, Sucesiones y Donaciones…) se publican
+ * también en el BOE, así que se leen de ahí para TODAS las comunidades. Las ayudas
+ * autonómicas se leen de la BDNS. Solo se guardan las de comunidades donde el
+ * despacho tiene algún cliente activo: si entra un cliente de una comunidad nueva,
+ * a partir de la siguiente lectura recibe las noticias de la suya sin hacer nada. Con la IA activada,
  * además lo resume en lenguaje sencillo y, si es una oportunidad, crea una
  * ESTRATEGIA ORIENTATIVA para cada cliente afectado.
  *
@@ -32,6 +40,24 @@ export const CCAA = ['Andalucía', 'Aragón', 'Canarias', 'Cantabria', 'Castilla
   'Comunidad de Madrid', 'Comunidad Foral de Navarra', 'Comunitat Valenciana', 'Extremadura', 'Galicia', 'Illes Balears',
   'La Rioja', 'Melilla', 'País Vasco', 'Principado de Asturias', 'Región de Murcia'];
 export const CATEGORIAS = ['fiscal', 'contable', 'laboral', 'ayudas', 'financiera'];
+
+/** Cómo aparece cada comunidad en el BOE y en la BDNS («COMUNITAT VALENCIANA», «COMUNIDAD AUTÓNOMA DE LA REGIÓN DE MURCIA»…). */
+const PATRONES_CCAA = [
+  ['Andalucía', /andaluc/], ['Aragón', /arag[oó]n/], ['Canarias', /canarias/], ['Cantabria', /cantabria/],
+  ['Castilla y León', /castilla y le[oó]n/], ['Castilla-La Mancha', /castilla.{0,3}la mancha/], ['Cataluña', /catalu[nñ]a|catalunya/],
+  ['Ceuta', /ceuta/], ['Comunidad de Madrid', /madrid/], ['Comunidad Foral de Navarra', /navarra/],
+  ['Comunitat Valenciana', /valencia/], ['Extremadura', /extremadura/], ['Galicia', /galicia/], ['Illes Balears', /balears|baleares/],
+  ['La Rioja', /rioja/], ['Melilla', /melilla/], ['País Vasco', /pa[ií]s vasco|euskadi/], ['Principado de Asturias', /asturias/],
+  ['Región de Murcia', /murcia/]
+];
+/** Nombre de la comunidad autónoma a partir del nombre del departamento u organismo; null si es estatal. */
+export function comunidadDe(nombre) {
+  const t = String(nombre || '').toLowerCase();
+  if (!/comunidad|comunitat|regi[oó]n|principado|junta|generalitat|gobierno de|xunta|ciudad de|ciudad aut|diputaci|illes|pa[ií]s vasco|andaluc|extremadura|canarias|galicia|cantabria|arag[oó]n|navarra|rioja|catalu|castilla|murcia|madrid|valencia|asturias|balear|ceuta|melilla/.test(t)) return null;
+  if (/ministerio|jefatura del estado|cortes generales|tribunal/.test(t)) return null;
+  const hit = PATRONES_CCAA.find(([, re]) => re.test(t));
+  return hit ? hit[0] : null;
+}
 
 // ---------------------------------------------------------------------------
 // Fechas
@@ -108,7 +134,8 @@ export function itemsBoeJson(datos, fecha) {
           res.push({
             identificador: it.identificador, titulo: limpiarTexto(textoDe(it.titulo)),
             url: textoDe(it.url_html) || `https://www.boe.es/diario_boe/txt.php?id=${it.identificador}`,
-            fecha, texto: dep.nombre ? 'Departamento: ' + limpiarTexto(dep.nombre) : '', departamento: limpiarTexto(dep.nombre || ''), seccion: String(sec.codigo || '')
+            fecha, texto: dep.nombre ? 'Departamento: ' + limpiarTexto(dep.nombre) : '', departamento: limpiarTexto(dep.nombre || ''), seccion: String(sec.codigo || ''),
+            comunidad: String(sec.codigo || '') === '1' ? comunidadDe(dep.nombre) : null
           });
         }
       }
@@ -126,11 +153,41 @@ export function itemsBoeXml(xml, fecha) {
         const id = etiqueta(it, 'identificador');
         if (!id) continue;
         res.push({ identificador: id, titulo: etiqueta(it, 'titulo'), url: etiqueta(it, 'url_html') || `https://www.boe.es/diario_boe/txt.php?id=${id}`,
-          fecha, texto: atributo(cabDep, 'nombre') ? 'Departamento: ' + atributo(cabDep, 'nombre') : '', departamento: atributo(cabDep, 'nombre'), seccion: atributo(cabSec, 'codigo') });
+          fecha, texto: atributo(cabDep, 'nombre') ? 'Departamento: ' + atributo(cabDep, 'nombre') : '', departamento: atributo(cabDep, 'nombre'), seccion: atributo(cabSec, 'codigo'),
+          comunidad: atributo(cabSec, 'codigo') === '1' ? comunidadDe(atributo(cabDep, 'nombre')) : null });
       }
     }
   }
   return res;
+}
+
+/** Convocatorias de la Base de Datos Nacional de Subvenciones (API JSON pública de infosubvenciones.es). */
+export function itemsBdns(datos) {
+  return lista(datos && datos.content).filter((c) => c && c.numeroConvocatoria && c.descripcion).map((c) => {
+    const nivel = String(c.nivel1 || '').toUpperCase();
+    return {
+      identificador: String(c.numeroConvocatoria), titulo: limpiarTexto(c.descripcion),
+      url: `https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/${encodeURIComponent(c.numeroConvocatoria)}`,
+      fecha: /^\d{4}-\d{2}-\d{2}/.test(c.fechaRecepcion || '') ? c.fechaRecepcion.slice(0, 10) : null,
+      texto: 'Convoca: ' + [c.nivel2, c.nivel3].filter(Boolean).map((x) => limpiarTexto(x)).join(' · '),
+      departamento: limpiarTexto(c.nivel3 || ''), seccion: '', nivel,
+      comunidad: nivel === 'AUTONOMICA' ? comunidadDe(c.nivel2) : null
+    };
+  });
+}
+
+/** Canal Atom (boletines autonómicos, por ejemplo el BOJA). */
+export function parsearAtom(xml, comunidad = null) {
+  return [...String(xml || '').matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map(([, it]) => {
+    const enlace = (it.match(/<link[^>]*href="([^"]+)"/i) || [])[1] || etiqueta(it, 'id');
+    const contenido = etiqueta(it, 'summary') || etiqueta(it, 'content');
+    const org = (contenido.match(/Organismo:\s*(.+?)(?:\s+Administraci[oó]n:|\s+Secci[oó]n:|$)/) || [])[1] || '';
+    return {
+      identificador: (etiqueta(it, 'id') || enlace).slice(0, 300), titulo: etiqueta(it, 'title'), url: limpiarTexto(enlace),
+      fecha: (etiqueta(it, 'updated') || etiqueta(it, 'published')).slice(0, 10) || null,
+      texto: org ? 'Departamento: ' + org.trim() : '', departamento: org.trim(), seccion: '', comunidad
+    };
+  }).filter((x) => x.titulo && x.url);
 }
 
 // ---------------------------------------------------------------------------
@@ -148,10 +205,21 @@ export function esSoloEmpleadores(t) {
   return /n[oó]mina|contratos? de trabajo|contrataci[oó]n laboral|despido|registro de jornada|jornada laboral|convenio colectivo|estatuto de los trabajadores|trabajadores por cuenta ajena|prevenci[oó]n de riesgos|\bERTE\b|expedientes? de regulaci[oó]n|permisos? (?:de|por) (?:nacimiento|cuidado)|formaci[oó]n profesional para el empleo/i.test(t);
 }
 
+// Normas autonómicas: los tributos cedidos se cambian por ley (medidas fiscales, presupuestos).
+const TEMA_CCAA = new RegExp(TEMA.source + '|fiscal|tributos cedidos|sucesiones|donaciones|transmisiones patrimoniales|actos jur[ií]dicos documentados|presupuestos|tramo auton', 'i');
+const RUIDO_CCAA = /bien de inter[eé]s cultural|espacio natural|parque natural|zona especial de conservaci|declaraci[oó]n de impacto|estatuto de autonom[ií]a|elecciones|ley electoral/i;
+// Ayudas de la BDNS que interesan a empresas y autónomos (no a ayuntamientos, asociaciones ni particulares).
+const AYUDA_EMPRESA = /empresa|pyme|aut[oó]nom|emprend|trabajo aut[oó]nomo|cuenta propia|comerci|industri|digitali|contrataci[oó]n|fomento del empleo|creaci[oó]n de empleo|econom[ií]a social|cooperativ|hosteler|turism|artesan|exporta|internacionaliza|innovaci[oó]n empresarial|eficiencia energ[eé]tica en (?:empresas|pymes)/i;
+const AYUDA_NO = /ayuntamiento|entidades locales|municipios|asociaciones|entidades sin [aá]nimo|fundaci[oó]n|universidad|investigador|tesis|becas?\b|premios?\b|deportiv|federaci|club|alumnado|estudiantes|familias|vivienda habitual|j[oó]venes agricultores|cofrad|parroquia|ong\b/i;
+
 export function esCandidata(it, fuente) {
   if (fuente === 'aeat') return true;                          // todo lo de Hacienda interesa
   const t = it.titulo || '';
   if (RUIDO.test(t)) return false;
+  // Las estatales ya llegan por el BOE: de la BDNS solo las autonómicas, para no repetir.
+  if (fuente === 'bdns') return String(it.nivel || '').toUpperCase() === 'AUTONOMICA' && Boolean(it.comunidad)
+    && AYUDA_EMPRESA.test(t) && !AYUDA_NO.test(t);
+  if (it.comunidad) return TEMA_CCAA.test(t) && !RUIDO_CCAA.test(t);   // ley o decreto autonómico (BOE) o boletín autonómico
   if (it.seccion === '1') return DEP_INTERES.test(it.departamento) && TEMA.test(t);
   if (it.seccion === '3') return DEP_INTERES.test(it.departamento) && (
     (/ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) && /empresa|pyme|aut[oó]nom|emprend|digital|comerci|industri/i.test(t))
@@ -163,7 +231,7 @@ export function esCandidata(it, fuente) {
 // Clasificación con IA
 // ---------------------------------------------------------------------------
 export const INSTRUCCIONES = `Eres el analista fiscal de Negocios con Claridad, una asesoría fiscal y financiera de Valencia que lleva a autónomos y sociedades limitadas pequeñas.
-Recibes publicaciones oficiales recientes (BOE y Agencia Tributaria). Para cada una decide si es útil para los clientes del despacho y, si lo es, prepárala para su portal.
+Recibes publicaciones oficiales recientes (BOE, Agencia Tributaria, Base de Datos Nacional de Subvenciones y boletines autonómicos). Si la publicación indica una comunidad autónoma (después de la fuente), es autonómica: pon esa comunidad en "comunidades". Para cada una decide si es útil para los clientes del despacho y, si lo es, prepárala para su portal.
 
 Reglas:
 - "relevante" es true solo si cambia algo práctico para autónomos o pequeñas empresas: impuestos, plazos, modelos, Seguridad Social, cotizaciones, obligaciones contables o laborales, facturación, ayudas o financiación pública. Nombramientos, convenios de otros organismos, normas técnicas sectoriales sin efecto en impuestos, o asuntos internos de la Administración: false.
@@ -216,10 +284,11 @@ export const ESQUEMA = {
   }
 };
 
+const NOMBRE_FUENTE = { boe: 'BOE', aeat: 'Agencia Tributaria', bdns: 'Base de Datos Nacional de Subvenciones', boja: 'Boletín Oficial de la Junta de Andalucía' };
 /** Texto que recibe la IA: una publicación por bloque, numerada. */
 export function prepararLote(novedades) {
   return novedades.map((n, i) => `<publicacion indice="${i}">
-Fuente: ${n.fuente_id === 'boe' ? 'BOE' : 'Agencia Tributaria'}${n.ambito_territorial ? ' · ' + n.ambito_territorial : ''}
+Fuente: ${NOMBRE_FUENTE[n.fuente_id] || n.fuente_id}${n.ambito_territorial ? ' · ' + n.ambito_territorial : ''}
 Fecha: ${n.fecha_publicacion}
 Título: ${n.titulo}${n.texto ? '\nTexto: ' + n.texto : ''}
 </publicacion>`).join('\n');
@@ -260,23 +329,29 @@ const nombrePropio = (t) => t.toLowerCase().split(' ').map((w, i) => (i && PEQUE
  */
 export function clasificarSinIA(nov) {
   const t = `${nov.titulo} ${nov.texto || ''}`;
-  const categoria = /ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) ? 'ayudas'
+  const categoria = nov.fuente_id === 'bdns' || /ayuda|subvenci|convocatoria|bases reguladoras/i.test(t) ? 'ayudas'
     : /seguridad social|cotizaci|salario|contrataci[oó]n|contratos? de trabajo|despido|jornada|laboral|n[oó]mina|convenio colectivo|trabajadores|prevenci[oó]n de riesgos|\bERTE\b|desempleo|incapacidad temporal/i.test(t) ? 'laboral'
       : /contabilid|auditor|cuentas anuales|registro mercantil/i.test(t) ? 'contable'
         : /financiaci|\bICO\b|morosidad|pr[eé]stamo|aval/i.test(t) ? 'financiera' : 'fiscal';
   const sociedades = /impuesto sobre sociedades/i.test(t);
   const personas = /renta de las personas f[ií]sicas|IRPF|aut[oó]nom|RETA|tarifa plana|estimaci[oó]n objetiva|m[oó]dulos/i.test(t);
   const formas = sociedades && !personas ? ['sl', 'slu', 'cooperativa'] : personas && !sociedades ? ['autonomo', 'comerciante', 'cb'] : null;
-  const comunidades = [];
-  if (/navarra/i.test(t)) comunidades.push('Comunidad Foral de Navarra');
-  if (/pa[ií]s vasco|bizkaia|gipuzkoa|[aá]lava|araba|euskadi/i.test(t)) comunidades.push('País Vasco');
-  if (/canarias|IGIC/.test(t)) comunidades.push('Canarias');
+  const deCcaa = nov.ambito_territorial && CCAA.includes(nov.ambito_territorial) ? nov.ambito_territorial : null;
+  const comunidades = deCcaa ? [deCcaa] : [];
+  if (!deCcaa && /navarra/i.test(t)) comunidades.push('Comunidad Foral de Navarra');
+  if (!deCcaa && /pa[ií]s vasco|bizkaia|gipuzkoa|[aá]lava|araba|euskadi/i.test(t)) comunidades.push('País Vasco');
+  if (!deCcaa && /canarias|IGIC/.test(t)) comunidades.push('Canarias');
   // Título: «Orden HAC/1/2026, de 3 de enero, por la que se aprueba…» → «Se aprueba…»
   const m = String(nov.titulo).match(/^(.{4,120}?),\s+por (?:la|el) que\s+(.+)$/i);
   const titulo = m ? capital(m[2].replace(/\.$/, '')) : String(nov.titulo).replace(/\.$/, '');
   const dep = (String(nov.texto || '').match(/^Departamento: (.+)$/) || [])[1];
-  const resumen = nov.fuente_id === 'boe'
-    ? `${m ? m[1] + '. ' : ''}Publicado en el BOE${dep ? ' (' + nombrePropio(dep) + ')' : ''}. Pulsa en «Fuente oficial» para leer el texto completo.`
+  const soloCcaa = deCcaa ? ` Es una norma de ${deCcaa}: solo afecta a quien tiene allí su domicilio fiscal o su actividad.` : '';
+  const resumen = nov.fuente_id === 'bdns'
+    ? `Convocatoria de ayuda publicada en la Base de Datos Nacional de Subvenciones. ${nov.texto ? nov.texto.replace(/^Convoca:/, 'La convoca:') + '.' : ''} Pulsa en «Fuente oficial» para ver los requisitos y el plazo.${deCcaa ? ` Es una ayuda de ${deCcaa}.` : ''}`
+    : nov.fuente_id === 'boe'
+    ? `${m ? m[1] + '. ' : ''}Publicado en el BOE${dep ? ' (' + nombrePropio(dep) + ')' : ''}. Pulsa en «Fuente oficial» para leer el texto completo.${soloCcaa}`
+    : deCcaa
+    ? `${m ? m[1] + '. ' : ''}Publicado en el boletín oficial de ${deCcaa}${dep ? ' (' + nombrePropio(dep) + ')' : ''}. Pulsa en «Fuente oficial» para leer el texto completo.${soloCcaa}`
     : (nov.texto && !/^Departamento:/.test(nov.texto) ? nov.texto : 'Novedad publicada por la Agencia Tributaria. Pulsa en «Fuente oficial» para leerla completa.');
   const n = normalizar({ relevante: true, titulo, resumen, categoria, formas_juridicas: formas || [], comunidades, cnaes: [], oportunidad: false, estrategia: null });
   return n && { ...n, solo_con_empleados: esSoloEmpleadores(t) };
@@ -314,6 +389,25 @@ async function leerFuente(f, hoy) {
       res.push(...(tipo.includes('json') ? itemsBoeJson(await r.json(), dia) : itemsBoeXml(await r.text(), dia)));
     }
     return res;
+  }
+  if (f.tipo === 'bdns') {
+    // Las convocatorias llegan de la más reciente a la más antigua: se leen páginas hasta pasar de 3 días.
+    const desde = diasBoe(hoy).pop();
+    const res = [];
+    for (let pagina = 0; pagina < 10; pagina++) {
+      const r = await fetch(`${f.url}?page=${pagina}&pageSize=100`, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`BDNS: respuesta ${r.status}`);
+      const datos = await r.json();
+      const items = itemsBdns(datos);
+      res.push(...items.filter((x) => !x.fecha || x.fecha >= desde));
+      if (datos.last || !items.length || items.some((x) => x.fecha && x.fecha < desde)) break;
+    }
+    return res;
+  }
+  if (f.tipo === 'atom') {
+    const r = await fetch(f.url, { headers: { Accept: 'application/atom+xml, application/xml' } });
+    if (!r.ok) throw new Error(`${f.nombre}: respuesta ${r.status}`);
+    return parsearAtom(await r.text(), f.comunidad || null);
   }
   if (f.tipo === 'rss') {
     const r = await fetch(f.url, { headers: { Accept: 'application/rss+xml, application/xml' } });
@@ -363,13 +457,20 @@ async function manejar(req) {
   const resumen = { nuevas: 0, revisadas: 0, noticias: 0, propuestas: 0 };
 
   // ---- 1. Leer fuentes y guardar lo nuevo ----
+  // Comunidades con algún cliente activo: solo se guardan noticias autonómicas de esas.
+  const [{ data: clientes }, { data: actividades }] = await Promise.all([
+    admin.from('clientes').select('id, forma_juridica, comunidad_autonoma, cnae, num_trabajadores').eq('estado', 'activo'),
+    admin.from('actividades').select('cliente_id, cnae').is('fecha_baja', null)
+  ]);
+  const ccaaClientes = new Set((clientes || []).map((c) => c.comunidad_autonoma).filter(Boolean));
   const { data: fuentes } = await admin.from('fuentes').select('*').eq('activa', true).not('tipo', 'is', null);
   const leidas = [];
   for (const f of fuentes || []) {
+    if (f.comunidad && !ccaaClientes.has(f.comunidad)) continue;   // boletín autonómico sin clientes allí: no se lee
     try {
-      const items = (await leerFuente(f, hoy)).filter((it) => esCandidata(it, f.id));
+      const items = (await leerFuente(f, hoy)).filter((it) => esCandidata(it, f.id) && (!it.comunidad || ccaaClientes.has(it.comunidad)));
       const filas = items.map((it) => ({ fuente_id: f.id, identificador_oficial: it.identificador, titulo: corta(it.titulo, 1000),
-        fecha_publicacion: it.fecha || hoy, url: it.url, texto: it.texto || null, ambito_territorial: f.ambito }));
+        fecha_publicacion: it.fecha || hoy, url: it.url, texto: it.texto || null, ambito_territorial: it.comunidad || f.comunidad || f.ambito }));
       if (filas.length) {
         const { data: ins, error } = await admin.from('novedades')
           .upsert(filas, { onConflict: 'fuente_id,identificador_oficial', ignoreDuplicates: true }).select('id');
@@ -389,10 +490,6 @@ async function manejar(req) {
   if (ajustes.usar_ia && !conIA) errores.push({ fuente: 'ia', error: 'La IA está activada en el CRM pero falta ANTHROPIC_API_KEY: se usa el modo gratuito.' });
   const { data: pendientes } = await admin.from('novedades').select('*').eq('procesada', false)
     .order('detectada_en').limit(conIA ? ajustes.max_por_ejecucion : 500);
-  const [{ data: clientes }, { data: actividades }] = await Promise.all([
-    admin.from('clientes').select('id, forma_juridica, comunidad_autonoma, cnae, num_trabajadores').eq('estado', 'activo'),
-    admin.from('actividades').select('cliente_id, cnae').is('fecha_baja', null)
-  ]);
   const cnaesDe = new Map();
   for (const c of clientes || []) cnaesDe.set(c.id, [c.cnae].filter(Boolean));
   for (const a of actividades || []) if (a.cnae && cnaesDe.has(a.cliente_id)) cnaesDe.get(a.cliente_id).push(a.cnae);

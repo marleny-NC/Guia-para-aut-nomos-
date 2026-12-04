@@ -62,12 +62,12 @@ test('subvenciones: solo empresas y autónomos, estatales y de la comunidad del 
   assert.equal(c[0].titulo, 'Ayudas para la digitalización de pymes');
   assert.equal(c[0].ambito, 'Comunitat Valenciana');
   assert.equal(c[0].url, 'https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/1');
-  const r = S.filtrar(c, c, 'Valencia');
+  const r = S.filtrar(c, c, 'Valencia', 40, '2026-12-04');
   assert.equal(r.comunidad, 'Comunitat Valenciana');
   assert.deepEqual(r.autonomicas.map((x) => x.id), ['1']);
   assert.deepEqual(r.estatales.map((x) => x.id), ['4']);
-  assert.deepEqual(S.filtrar(c, c, '').autonomicas, []);
-  assert.deepEqual(S.filtrar(c, c, 'Región de Murcia').autonomicas.map((x) => x.id), ['2']);
+  assert.deepEqual(S.filtrar(c, c, '', 40, '2026-12-04').autonomicas, []);
+  assert.deepEqual(S.filtrar(c, c, 'Región de Murcia', 40, '2026-12-04').autonomicas.map((x) => x.id), ['2']);
 });
 
 test('subvenciones: dirección de búsqueda y comunidades', () => {
@@ -75,4 +75,14 @@ test('subvenciones: dirección de búsqueda y comunidades', () => {
   assert.equal(S.comunidadDe('COMUNIDAD AUTÓNOMA DE LA REGIÓN DE MURCIA'), 'Región de Murcia');
   assert.equal(S.comunidadDe('MINISTERIO DE HACIENDA'), null);
   assert.ok(S.encaja('Ayudas para la hostelería y restauración', S.palabrasActividad(['Restauración y hostelería'])));
+});
+
+test('subvenciones: fuera cooperación exterior, concesiones directas a una entidad y convocatorias antiguas', () => {
+  const c = S.convocatorias({ content: [
+    { numeroConvocatoria: '10', descripcion: 'Bolivia. 2026. Hacia la digitalización del sector justicia', fechaRecepcion: '2026-11-01', nivel1: 'ESTADO', nivel2: 'MINISTERIO DE ASUNTOS EXTERIORES, UNIÓN EUROPEA Y COOPERACIÓN', nivel3: 'AECID' },
+    { numeroConvocatoria: '11', descripcion: 'Concesión directa de un anticipo reembolsable a la unión temporal de empresas X', fechaRecepcion: '2026-11-01', nivel1: 'ESTADO', nivel2: 'MINISTERIO DE INDUSTRIA Y TURISMO', nivel3: 'DG' },
+    { numeroConvocatoria: '12', descripcion: 'Ayudas a autónomos afectados por la DANA', fechaRecepcion: '2024-11-01', nivel1: 'ESTADO', nivel2: 'MINISTERIO DE HACIENDA', nivel3: 'AEAT' },
+    { numeroConvocatoria: '13', descripcion: 'Ayudas a empresas innovadoras (CDTI) 2026', fechaRecepcion: '2026-10-01', nivel1: 'ESTADO', nivel2: 'MINISTERIO DE CIENCIA', nivel3: 'CDTI' }
+  ] });
+  assert.deepEqual(S.filtrar(c, [], '', 40, '2026-12-04').estatales.map((x) => x.id), ['13']);
 });

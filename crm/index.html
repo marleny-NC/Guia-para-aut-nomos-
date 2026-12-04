@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>CRM · Negocios con Claridad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="/assets/marca/favicon.png">
+  <link rel="stylesheet" href="/assets/crm/crm.css">
+</head>
+<body>
+
+<!-- ======================= ACCESO ======================= -->
+<section id="v-acceso" class="acceso">
+  <div class="caja">
+    <img class="logo-acceso" src="/assets/marca/logo.jpg" alt="Negocios con Claridad · Fiscal y financiero" width="720" height="501">
+    <span class="eyebrow">Área privada del despacho</span>
+    <p style="color:var(--suave);margin:0">CRM fiscal y financiero</p>
+
+    <form id="f-login">
+      <div class="campo"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required></div>
+      <div class="campo"><label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-oro" type="submit">Entrar</button>
+    </form>
+
+    <form id="f-mfa-alta" class="oculto">
+      <p>Por seguridad, activa el <strong>doble factor</strong>: escanea este código con Google Authenticator, Microsoft Authenticator o similar.</p>
+      <img id="mfa-qr" class="qr" alt="Código QR para la app de autenticación">
+      <p class="campo ayuda">Si no puedes escanear, introduce esta clave: <span id="mfa-secreto" class="secreto"></span></p>
+      <div class="campo"><label for="mfa-alta-codigo">Código de 6 cifras</label><input id="mfa-alta-codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+      <button class="btn btn-oro" type="submit">Activar y entrar</button>
+    </form>
+
+    <form id="f-mfa" class="oculto">
+      <p>Introduce el código de tu app de autenticación.</p>
+      <div class="campo"><label for="mfa-codigo">Código de 6 cifras</label><input id="mfa-codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+      <button class="btn btn-oro" type="submit">Verificar</button>
+    </form>
+
+    <div id="acceso-msg"></div>
+  </div>
+</section>
+
+<!-- ======================= APLICACIÓN ======================= -->
+<div id="v-app" class="oculto">
+  <header class="barra">
+    <div class="marca"><img class="logo-img" src="/assets/marca/emblema.png" alt="" width="40" height="40"><h1>Negocios con Claridad</h1></div>
+    <nav>
+      <button data-vista="clientes" class="activo">Clientes</button>
+      <button data-vista="alertas">Alertas</button>
+      <button data-vista="importar">Importar</button>
+      <button data-vista="noticias">Noticias</button>
+      <button id="b-salir">Salir</button>
+    </nav>
+    <span class="usuario" id="usuario-email"></span>
+  </header>
+
+  <main>
+    <div id="app-msg"></div>
+
+    <!-- Lista de clientes -->
+    <section id="vista-clientes">
+      <div class="kpis" id="kpis"></div>
+      <div class="tarjeta">
+        <div class="ficha-cab">
+          <h2>Clientes</h2>
+          <button class="btn btn-oro" id="b-nuevo">+ Nuevo cliente</button>
+        </div>
+        <div class="filtros">
+          <input id="f-buscar" type="search" placeholder="Buscar por nombre, NIF, municipio o CNAE…">
+          <select id="f-estado"><option value="">Todos los estados</option><option value="activo" selected>Activos</option><option value="baja">Bajas</option><option value="potencial">Potenciales</option></select>
+          <select id="f-forma"><option value="">Todas las formas</option></select>
+          <select id="f-ccaa"><option value="">Todas las comunidades</option></select>
+        </div>
+        <div class="tabla-scroll">
+          <table>
+            <thead><tr><th>Cliente</th><th>Forma</th><th>Municipio</th><th>Comunidad</th><th>IAE / CNAE</th><th>Certificado</th><th>Tarifa plana</th><th>Estado</th></tr></thead>
+            <tbody id="t-clientes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ficha de cliente -->
+    <section id="vista-ficha" class="oculto">
+      <button class="btn" id="b-volver">← Volver a clientes</button>
+      <div class="tarjeta" style="margin-top:12px">
+        <div class="ficha-cab">
+          <div><span class="eyebrow" id="ficha-eyebrow">Ficha de cliente</span><h2 id="ficha-titulo">Nuevo cliente</h2></div>
+          <div class="fila-botones"><span id="ficha-estado"></span><button class="btn btn-peligro" id="b-baja">Dar de baja</button><button class="btn" id="b-reactivar">Reactivar</button></div>
+        </div>
+        <div class="pestanas" id="pestanas">
+          <button data-p="datos" class="activo">Datos</button>
+          <button data-p="actividades">Actividades IAE / CNAE</button>
+          <button data-p="finanzas">Finanzas</button>
+          <button data-p="tareas">Tareas</button>
+          <button data-p="certificados">Certificado digital</button>
+          <button data-p="notas">Notas privadas</button>
+          <button data-p="impuestos">Impuestos y fiscalidad</button>
+          <button data-p="portal">Portal</button>
+        </div>
+
+        <form id="p-datos" class="pestana">
+          <div class="rejilla">
+            <div class="campo"><label>Nombre o razón social *</label><input name="razon_social" required></div>
+            <div class="campo"><label>NIF / CIF</label><input name="nif" autocomplete="off"><div class="ayuda">Se guarda cifrado.</div></div>
+            <div class="campo"><label>Forma jurídica</label><select name="forma_juridica"></select></div>
+            <div class="campo"><label>Email</label><input name="email" type="email"></div>
+            <div class="campo"><label>Teléfono</label><input name="telefono"><div class="ayuda">Se guarda cifrado.</div></div>
+            <div class="campo"><label>Fecha de nacimiento</label><input name="fecha_nacimiento" type="date"></div>
+            <div class="campo" style="grid-column:1/-1"><label>Dirección</label><input name="direccion"><div class="ayuda">Se guarda cifrada.</div></div>
+            <div class="campo"><label>Código postal</label><input name="codigo_postal" maxlength="5"></div>
+            <div class="campo"><label>Municipio</label><input name="municipio"></div>
+            <div class="campo"><label>Provincia</label><input name="provincia"></div>
+            <div class="campo"><label>Comunidad autónoma</label><select name="comunidad_autonoma"></select></div>
+            <div class="campo"><label>País</label><select name="pais"><option value="ES">España</option><option value="IT">Italia</option></select></div>
+            <div class="campo"><label>Epígrafe IAE principal</label><input name="epigrafe_iae"></div>
+            <div class="campo"><label>CNAE principal</label><input name="cnae" maxlength="4"></div>
+            <div class="campo"><label>Régimen de IVA</label><select name="regimen_iva"><option value=""></option><option>General</option><option>Simplificado</option><option>Recargo de equivalencia</option><option>REAGP</option><option>Criterio de caja</option><option>Exento</option><option>Declaración anual (REDA)</option></select></div>
+            <div class="campo"><label>Régimen IRPF / IS</label><select name="regimen_directo"><option value=""></option><option>Estimación directa simplificada</option><option>Estimación directa normal</option><option>Estimación objetiva (módulos)</option><option>Impuesto sobre Sociedades</option><option>Atribución de rentas</option></select></div>
+            <div class="campo"><label>Modelos habituales</label><input name="modelos_habituales" placeholder="303 130 349"></div>
+            <div class="campo"><label>Nº de trabajadores</label><input name="num_trabajadores" type="number" min="0"></div>
+            <div class="campo"><label>Facturación anual (€)</label><input name="facturacion_anual" type="number" step="0.01" min="0"></div>
+            <div class="campo"><label>Sector</label><input name="sector"></div>
+            <div class="campo"><label>Web o red social</label><input name="web"></div>
+            <div class="campo"><label>Fuente del contacto</label><input name="fuente_contacto"></div>
+            <div class="campo"><label>Servicio contratado</label><input name="servicio_contratado"></div>
+            <div class="campo"><label>Frecuencia de pago</label><input name="frecuencia_pago"></div>
+            <div class="campo"><label>Fecha de alta</label><input name="fecha_alta" type="date"></div>
+            <div class="campo"><label>Fin de tarifa plana</label><input name="fin_tarifa_plana" type="date"></div>
+            <div class="campo"><label>Estado</label><select name="estado"><option value="activo">Activo</option><option value="potencial">Potencial</option><option value="baja">Baja</option></select></div>
+            <div class="campo"><label>Fecha de baja</label><input name="fecha_baja" type="date"></div>
+            <div class="campo"><label>Motivo de baja</label><input name="motivo_baja"></div>
+          </div>
+          <div class="fila-botones" style="margin-top:16px"><button class="btn btn-oro" type="submit">Guardar ficha</button></div>
+        </form>
+
+        <div id="p-actividades" class="pestana oculto">
+          <p class="campo ayuda">Pon todas sus actividades: la principal y las secundarias. Las noticias y la estrategia fiscal tienen en cuenta el CNAE de todas las que estén de alta.</p>
+          <ul class="lista-simple" id="l-actividades"></ul>
+          <form class="en-linea" id="f-actividad">
+            <div class="campo"><label>Epígrafe IAE</label><input name="epigrafe_iae" placeholder="849.9"></div>
+            <div class="campo"><label>CNAE</label><input name="cnae" placeholder="8299" maxlength="4"></div>
+            <div class="campo" style="flex:2 1 240px"><label>Descripción</label><input name="descripcion"></div>
+            <div class="campo"><label>Fecha de alta</label><input name="fecha_alta" type="date"></div>
+            <button class="btn btn-oro" type="submit">Añadir</button>
+          </form>
+        </div>
+
+
+        <div id="p-finanzas" class="pestana oculto">
+          <p>Sube el listado de <strong>sumas y saldos</strong> exportado de Shine (Excel o CSV) del periodo y, si quieres, también la <strong>cuenta de pérdidas y ganancias</strong>. Lo clasifico según el Plan General de Contabilidad,
+            compruebo que el balance cuadra y calculo márgenes, rentabilidad, liquidez, endeudamiento y plazos de cobro y pago. Nada se guarda hasta que pulses
+            <strong>Guardar</strong>, y el cliente no lo verá hasta que lo apruebes.</p>
+          <div class="en-linea">
+            <div class="campo"><label for="fi-desde">Desde</label><input type="date" id="fi-desde"></div>
+            <div class="campo"><label for="fi-hasta">Hasta (fecha de cierre)</label><input type="date" id="fi-hasta"></div>
+            <div class="campo"><label for="fi-periodo">Nombre del periodo</label><input id="fi-periodo" placeholder="2025 o 2026-3T"></div>
+            <div class="campo"><label for="fi-iva">IVA medio de ventas y compras (%)</label><input id="fi-iva" type="number" min="0" max="30" step="0.5" value="21"><div class="ayuda">Para calcular bien los días de cobro y pago (0 si exporta o está exento).</div></div>
+            <div class="campo"><label for="fi-pyg">1. Pérdidas y ganancias de Shine (opcional)</label><input type="file" id="fi-pyg" accept=".xlsx,.xls,.csv"><div class="ayuda">Trae las fechas y clasifica las cuentas igual que Shine.</div></div>
+            <div class="campo"><label for="fi-archivo">2. Sumas y saldos</label><input type="file" id="fi-archivo" accept=".xlsx,.xls,.csv"></div>
+          </div>
+          <div id="fi-resultado"></div>
+          <div class="fila-botones oculto" id="fi-acciones" style="margin-top:12px"><button class="btn btn-oro" id="fi-guardar">Guardar como borrador</button></div>
+          <h3 class="sub" style="margin-top:20px">Periodos guardados</h3>
+          <ul class="lista-simple" id="fi-periodos"></ul>
+          <div id="fi-detalle"></div>
+
+          <h3 class="sub" style="margin-top:28px">Ingresos y gastos mes a mes (libro mayor)</h3>
+          <p>Sube el <strong>libro mayor</strong> de los grupos 7 (ingresos) y 6 (gastos) exportado a Excel de Shine o de DELSOL. Puedes subir varios archivos a la vez.
+            Clasifico cada cuenta del grupo 7 según el Plan General de Contabilidad (ventas, subvenciones, alquileres, ingresos financieros, excesos…).
+            Solo se guarda el total de cada cuenta por mes: los conceptos y los nombres de clientes y proveedores no salen de tu ordenador.</p>
+          <div class="en-linea">
+            <div class="campo"><label for="my-archivos">Libros mayores (grupo 7 y grupo 6)</label><input type="file" id="my-archivos" accept=".xlsx,.xls,.csv" multiple></div>
+          </div>
+          <div id="my-resultado"></div>
+          <div class="fila-botones oculto" id="my-acciones" style="margin-top:12px"><button class="btn btn-oro" id="my-guardar">Guardar como borrador</button></div>
+          <div class="en-linea" style="margin:12px 0" id="my-guardado-caja">
+            <div class="campo"><label for="my-ejercicio">Ejercicio guardado</label><select id="my-ejercicio"></select></div>
+            <div class="fila-botones" id="my-botones"></div>
+          </div>
+          <div id="my-guardado"></div>
+        </div>
+
+        <div id="p-tareas" class="pestana oculto">
+          <ul class="lista-simple" id="l-tareas"></ul>
+          <form class="en-linea" id="f-tarea">
+            <div class="campo" style="flex:3 1 280px"><label>Próxima acción</label><input name="accion" required></div>
+            <div class="campo"><label>Fecha</label><input name="fecha" type="date"></div>
+            <div class="campo"><label>Prioridad</label><select name="prioridad"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja">Baja</option></select></div>
+            <button class="btn btn-oro" type="submit">Añadir</button>
+          </form>
+        </div>
+
+        <div id="p-certificados" class="pestana oculto">
+          <ul class="lista-simple" id="l-certificados"></ul>
+          <form class="en-linea" id="f-certificado">
+            <div class="campo"><label>Titular</label><input name="titular" required></div>
+            <div class="campo"><label>Tipo</label><select name="tipo"><option>Persona física</option><option>Representante de persona jurídica</option><option>Persona jurídica</option></select></div>
+            <div class="campo"><label>Emisor</label><input name="emisor" value="FNMT"></div>
+            <div class="campo"><label>Caduca el</label><input name="fecha_caducidad" type="date" required></div>
+            <button class="btn btn-oro" type="submit">Añadir</button>
+          </form>
+        </div>
+
+        <div id="p-notas" class="pestana oculto">
+          <p class="campo ayuda">Solo tú ves estas notas. Se guardan cifradas.</p>
+          <ul class="lista-simple" id="l-notas"></ul>
+          <form class="en-linea" id="f-nota">
+            <div class="campo" style="flex:1 1 100%"><label>Nueva nota</label><textarea name="texto" rows="3" required></textarea></div>
+            <button class="btn btn-oro" type="submit">Guardar nota</button>
+          </form>
+        </div>
+        <div id="p-impuestos" class="pestana oculto">
+          <h3 class="sub">Impuestos por trimestre</h3>
+          <p class="campo ayuda">Arrastra aquí la carpeta del año o del trimestre (o varios PDF). Leo cada PDF y lo coloco en su trimestre: declaraciones, justificantes de pago y aplazamientos o fraccionamientos. <strong>No hay que rellenar nada</strong>: lo que el PDF no diga se queda en blanco. Revisas la lista, pulsas guardar y el cliente lo ve en su portal (y, si quieres, le llega un correo).</p>
+          <div class="zona-subida" id="zs-cliente">
+            <p><strong>Arrastra aquí la carpeta</strong> (por ejemplo «IMPUESTOS 2026» o «2 T 2026»)</p>
+            <div class="fila-botones" style="justify-content:center"><label class="btn btn-oro">Elegir carpeta<input type="file" webkitdirectory multiple hidden data-subida="carpeta"></label><label class="btn">Elegir PDF<input type="file" multiple accept=".pdf,application/pdf" hidden data-subida="archivos"></label></div>
+          </div>
+          <div id="rev-cliente"></div>
+          <div class="en-linea" style="margin:16px 0 8px"><div class="campo"><label for="imp-ejercicio">Ejercicio</label><select id="imp-ejercicio"></select></div></div>
+          <div id="l-declaraciones"></div>
+          <div id="imp-analisis"></div>
+          <details id="d-declaracion" class="nueva">
+            <summary class="btn">Añadir una declaración a mano (opcional)</summary>
+            <form id="f-declaracion" class="rejilla" style="margin-top:12px">
+              <div class="campo" style="grid-column:1/-1"><label>1. PDF de la declaración presentada (máximo 20 MB)</label><input name="archivo" type="file" accept=".pdf,application/pdf">
+                <div class="ayuda">Al elegirlo, leo el modelo, el ejercicio, el periodo, la fecha de presentación y el resultado, y relleno los campos. Revísalos antes de guardar.</div><div id="decl-lectura"></div></div>
+              <div class="campo"><label>Modelo *</label><select name="modelo" required></select></div>
+              <div class="campo"><label>Ejercicio *</label><input name="ejercicio" type="number" min="2000" max="2100" required></div>
+              <div class="campo"><label>Periodo *</label><select name="periodo" required></select></div>
+              <div class="campo"><label>Fecha de presentación</label><input name="fecha_presentacion" type="date"></div>
+              <div class="campo"><label id="l-base">Base imponible (€)</label><input name="base_imponible" type="number" step="0.01"></div>
+              <div class="campo"><label id="l-cuota">Cuota (€)</label><input name="cuota" type="number" step="0.01"></div>
+              <div class="campo"><label>Resultado *</label><select name="tipo_resultado" required></select></div>
+              <div class="campo"><label>Importe del resultado (€, en positivo) *</label><input name="importe" type="number" step="0.01" min="0"></div>
+              <div class="campo" style="grid-column:1/-1"><label>Comentario para el cliente</label><input name="nota_cliente" maxlength="500" placeholder="Opcional. Lo verá junto a la declaración."></div>
+              <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="publicar" checked> Publicar ya en su portal (quítalo solo si quieres revisarla antes)</label>
+              <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar declaración</button></div>
+            </form>
+          </details>
+
+          <h3 class="sub" style="margin-top:24px">Trámites hechos (036, Seguridad Social…)</h3>
+          <p class="campo ayuda">Altas y cambios en Hacienda (036), la tarifa plana u otros trámites. Sube el PDF del 036 y leo la fecha y qué se ha cambiado. Lo que marques como visible lo ve y descarga el cliente en «Mis impuestos». Los avisos que marques como hechos en Alertas también aparecen aquí.</p>
+          <details id="d-tramite" class="nueva">
+            <summary class="btn btn-oro">+ Añadir trámite</summary>
+            <form id="f-tramite" class="rejilla" style="margin-top:12px">
+              <div class="campo" style="grid-column:1/-1"><label>1. Documento (PDF o imagen, máximo 20 MB)</label><input name="archivo" type="file" accept=".pdf,application/pdf,image/*">
+                <div class="ayuda">Si es un 036, leo la fecha de presentación y un resumen de lo que se ha cambiado. Revísalo antes de guardar.</div><div id="tram-lectura"></div></div>
+              <div class="campo"><label>Tipo *</label><select name="tipo"><option value="036">Modelo 036 (Hacienda)</option><option value="seguridad_social">Seguridad Social (tarifa plana, RETA…)</option><option value="otro">Otro trámite</option></select></div>
+              <div class="campo"><label>Fecha *</label><input name="fecha" type="date" required></div>
+              <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required maxlength="160" list="sug-tramite" placeholder="Escribe o elige uno de la lista"><datalist id="sug-tramite"></datalist></div>
+              <div class="campo" style="grid-column:1/-1"><label>Resumen para el cliente</label><textarea name="resumen" rows="3" maxlength="2000" placeholder="Corto: qué se ha hecho y desde cuándo."></textarea></div>
+              <div style="grid-column:1/-1" id="tram-propuestas"></div>
+              <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="visible" checked> Que el cliente lo vea y lo descargue en su portal</label>
+              <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar trámite</button></div>
+            </form>
+          </details>
+          <ul class="lista-simple" id="l-tramites"></ul>
+
+          <h3 class="sub" style="margin-top:24px">Plazos de las obligaciones</h3>
+          <p class="campo ayuda">El calendario de lo que hay que presentar. Al guardar una declaración, su plazo queda como presentado solo.</p>
+          <div class="tabla-scroll"><table><thead><tr><th>Modelo</th><th>Ejercicio</th><th>Periodo</th><th>Fecha límite</th><th>Presentada el</th><th>Estado</th><th>Justificante</th><th>Enviado</th></tr></thead><tbody id="t-obligaciones"></tbody></table></div>
+          <details class="nueva" style="margin-top:8px">
+            <summary class="btn">+ Añadir obligación (plazo)</summary>
+          <form class="en-linea" id="f-obligacion">
+            <div class="campo"><label>Modelo</label><select name="modelo" id="sel-modelos"></select></div>
+            <div class="campo"><label>Ejercicio</label><input name="ejercicio" type="number" min="2020" max="2100" required></div>
+            <div class="campo"><label>Periodo</label><select name="periodo"><option>1T</option><option>2T</option><option>3T</option><option>4T</option><option value="0A">Anual</option></select></div>
+            <div class="campo"><label>Fecha límite</label><input name="fecha_limite" type="date" required></div>
+            <button class="btn btn-oro" type="submit">Añadir</button>
+          </form>
+          </details>
+
+
+          <h3 class="sub" style="margin-top:24px">Estrategia fiscal y noticias</h3>
+          <h4>Estrategia fiscal orientativa de este cliente</h4>
+          <p class="campo ayuda">Propuestas para ahorrar impuestos o aprovechar ayudas. Las del motor automático se publican solas como <strong>orientativas</strong> (con el aviso de reunirse contigo antes de aplicarlas). Las que escribas tú nacen en borrador hasta que las apruebes. Puedes retirar cualquiera.</p>
+          <div class="fila-botones oculto" id="b-aprobar-todas-cli"><button class="btn btn-oro" type="button" data-prop-todas="1">Aprobar todas las pendientes</button></div>
+          <ul class="lista-simple" id="l-propuestas-cli"></ul>
+          <details id="d-propuesta" class="nueva">
+            <summary class="btn">+ Nueva propuesta</summary>
+            <form id="f-propuesta" class="rejilla" style="margin-top:12px">
+              <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required maxlength="160"></div>
+              <div class="campo" style="grid-column:1/-1"><label>Explicación para el cliente *</label><textarea name="texto_cliente" rows="3" required placeholder="En lenguaje sencillo: qué puede hacer y qué gana."></textarea></div>
+              <div class="campo" style="grid-column:1/-1"><label>Por qué le aplica (interno) *</label><textarea name="motivo" rows="2" required placeholder="Forma jurídica, comunidad, actividad, cifras…"></textarea></div>
+              <div class="campo"><label>Ahorro estimado (€)</label><input name="ahorro_estimado" type="number" step="0.01" min="0"></div>
+              <div class="campo"><label>Plazo</label><input name="plazo" type="date"></div>
+              <div class="campo"><label>Confianza</label><select name="nivel_confianza"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja">Baja</option></select></div>
+              <div class="campo" style="grid-column:1/-1"><label>Requisitos</label><input name="requisitos"></div>
+              <div class="campo"><label>Enlace a la fuente oficial *</label><input name="fuente_url" type="url" required placeholder="https://www.boe.es/…"></div>
+              <div class="campo"><label>Fecha de la fuente *</label><input name="fuente_fecha" type="date" required></div>
+              <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar como borrador</button></div>
+            </form>
+          </details>
+
+          <h4>Noticias que le afectan</h4>
+          <p class="campo ayuda">Las de tu bandeja de Noticias dirigidas a su forma jurídica, su comunidad y su actividad (CNAE). Las publicadas ya las ve en su portal.</p>
+          <ul class="lista-simple" id="l-noticias-cli"></ul>
+        </div>
+
+
+        <div id="p-portal" class="pestana oculto">
+          <h3 class="sub">Acceso al portal</h3>
+          <p class="campo ayuda">El cliente entra en <strong>/portal/</strong> con su email y una contraseña que elige él al abrir el enlace. Solo verá lo que tú hayas aprobado.</p>
+          <ul class="lista-simple" id="l-accesos"></ul>
+          <form class="en-linea" id="f-acceso">
+            <div class="campo"><label>Email del cliente</label><input name="email" type="email" required></div>
+            <div class="campo"><label>Nombre de la persona</label><input name="nombre" placeholder="p. ej. María José"></div>
+            <label class="casilla"><input type="checkbox" name="enviar"> Enviárselo por correo</label>
+            <button class="btn btn-oro" type="submit">Dar acceso</button>
+          </form>
+          <div id="acceso-enlace"></div>
+
+          <h3 class="sub">Felicitación de cumpleaños</h3>
+          <form class="en-linea" id="f-felicitar">
+            <div class="campo"><label>Nombre para saludar</label><input name="nombre_saludo" placeholder="Si lo dejas vacío, se toma de la razón social"></div>
+            <label class="casilla"><input type="checkbox" name="recibe_felicitacion"> Recibe felicitación</label>
+            <button class="btn" type="submit">Guardar</button>
+          </form>
+          <p class="campo ayuda" id="felicitar-info"></p>
+
+          <h3 class="sub">Documentos que ha enviado</h3>
+          <ul class="lista-simple" id="l-docs-cliente"></ul>
+
+          <h3 class="sub">Preguntas al asistente</h3>
+          <p class="campo ayuda">Las últimas 20. Te sirven para ver qué le preocupa y comprobar que las respuestas son correctas.</p>
+          <div id="l-consultas"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alertas -->
+    <section id="vista-alertas" class="oculto">
+      <div class="kpis" id="alertas-kpis"></div>
+      <div class="tarjeta">
+        <h2>Alertas de los próximos 30 días</h2>
+        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
+        <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th><th></th></tr></thead><tbody id="t-alertas"></tbody></table></div>
+      </div>
+      <div class="tarjeta" id="t-felicitaciones">
+        <h2>Felicitaciones de cumpleaños</h2>
+        <p class="campo ayuda">Cada mañana se envía este correo a los clientes activos que cumplen años, tienen email y no han pedido dejar de recibirlo. <strong>No sale ningún correo hasta que lo apruebes</strong>, y si cambias el texto vuelve a quedar pendiente de aprobación. Escribe <code>{{nombre}}</code> donde quieras el nombre.</p>
+        <div id="fel-estado"></div>
+        <form id="f-plantilla">
+          <div class="campo"><label>Asunto</label><input name="asunto" required maxlength="150"></div>
+          <div class="campo" style="margin-top:10px"><label>Texto</label><textarea name="cuerpo" rows="8" required></textarea></div>
+          <div class="fila-botones" style="margin-top:12px">
+            <button class="btn" type="submit">Guardar texto</button>
+            <button class="btn" type="button" id="b-fel-prueba">Enviarme una prueba</button>
+            <button class="btn btn-oro" type="button" id="b-fel-aprobar">Aprobar y activar</button>
+            <button class="btn btn-peligro" type="button" id="b-fel-pausar">Pausar envíos</button>
+          </div>
+        </form>
+        <div class="dos-col">
+          <div><h3 class="sub">Próximos 30 días</h3><ul class="lista-simple" id="l-cumples"></ul></div>
+          <div><h3 class="sub">Últimos envíos</h3><ul class="lista-simple" id="l-envios"></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Importar Excel -->
+    <section id="vista-importar" class="oculto">
+      <div class="tarjeta">
+        <h2>Importar clientes desde Excel</h2>
+        <p>Elige tu archivo <em>CRM Clientes – Gestión Fiscal y Contable</em>. Primero verás una vista previa; no se guarda nada hasta que pulses <strong>Importar</strong>. Si un cliente ya existe (mismo NIF), se actualiza su ficha en vez de duplicarlo.</p>
+        <input type="file" id="i-archivo" accept=".xlsx,.xls,.csv">
+        <div id="i-resumen"></div>
+        <div class="tabla-scroll"><table class="oculto" id="i-tabla"><thead><tr><th>Fila</th><th>Cliente</th><th>Forma</th><th>Municipio</th><th>Comunidad</th><th>Estado</th><th>Actividades</th><th>Obligaciones</th><th>Avisos</th></tr></thead><tbody></tbody></table></div>
+        <div class="fila-botones oculto" id="i-acciones" style="margin-top:12px">
+          <label class="campo"><input type="checkbox" id="i-bajas"> Importar también los clientes de baja</label>
+          <button class="btn btn-oro" id="b-importar">Importar</button>
+        </div>
+        <div id="i-progreso"></div>
+      </div>
+      <div class="tarjeta">
+        <h2>Subir carpetas de impuestos de varios clientes</h2>
+        <p>Arrastra tu carpeta «Clientes» entera (o varias carpetas de clientes). Cada PDF se asigna a su cliente por el nombre de su carpeta y, si no, por el NIF que aparece en la declaración. El NIF solo se usa para buscarlo y no se guarda. Los que no reconozca te los dejo para que elijas el cliente.</p>
+        <div class="zona-subida" id="zs-masiva">
+          <p><strong>Arrastra aquí la carpeta «Clientes»</strong></p>
+          <div class="fila-botones" style="justify-content:center"><label class="btn btn-oro">Elegir carpeta<input type="file" webkitdirectory multiple hidden data-subida="carpeta"></label></div>
+        </div>
+        <div id="rev-masiva"></div>
+      </div>
+    </section>
+
+    <!-- Noticias -->
+    <section id="vista-noticias" class="oculto">
+      <div class="tarjeta" id="t-motor">
+        <h2>Motor automático</h2>
+        <form id="f-motor" class="fila-botones" style="flex-wrap:wrap;gap:16px">
+          <label class="casilla"><input type="checkbox" name="publicar_noticias"> Publicar las noticias sin esperar mi aprobación</label>
+          <label class="casilla"><input type="checkbox" name="usar_ia"> Usar IA para resumir y crear estrategias (de pago por uso)</label>
+          <label class="casilla"><input type="checkbox" name="crear_propuestas"> Crear estrategias para los clientes a los que afecta (solo con IA)</label>
+          <label class="casilla"><input type="checkbox" name="publicar_propuestas"> Publicar las estrategias como orientativas sin esperar mi aprobación</label>
+        </form>
+        <div class="fila-botones" style="margin-top:12px"><button class="btn btn-oro" type="button" id="b-motor-ahora">Buscar novedades ahora</button>
+          <button class="btn" type="button" id="b-aprobar-todas">Aprobar todas las estrategias pendientes</button></div>
+        <div id="motor-msg"></div>
+        <h3 class="sub">Fuentes</h3><ul class="lista-simple" id="l-fuentes"></ul>
+        <h3 class="sub">Últimas ejecuciones</h3><ul class="lista-simple" id="l-ejecuciones"></ul>
+      </div>
+      <div class="tarjeta">
+        <h2>Noticias para el portal</h2>
+        <p>Cada día a las 9:00, el motor lee el BOE y la Agencia Tributaria y enseña lo que afecta a autónomos y empresas a los clientes de ese perfil (forma jurídica, comunidad y CNAE). Sin IA es gratis; con IA además lo resume en lenguaje sencillo y crea estrategias. Aquí también puedes añadir noticias a mano: esas nacen como borrador.</p>
+        <form id="f-noticia">
+          <div class="rejilla">
+            <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required></div>
+            <div class="campo" style="grid-column:1/-1"><label>Resumen en lenguaje sencillo *</label><textarea name="resumen" rows="3" required></textarea></div>
+            <div class="campo"><label>Categoría</label><select name="categoria"><option>fiscal</option><option>contable</option><option>financiera</option><option>ayudas</option><option>laboral</option></select></div>
+            <div class="campo"><label>Enlace a la fuente oficial</label><input name="fuente_url" type="url" placeholder="https://www.boe.es/…"></div>
+            <div class="campo"><label>Fecha de la fuente</label><input name="fuente_fecha" type="date"></div>
+            <div class="campo"><label>Solo para (forma jurídica)</label><select name="formas_juridicas" multiple size="3"></select><div class="ayuda">Sin selección = todas.</div></div>
+            <div class="campo"><label>Solo para (comunidad)</label><select name="comunidades" multiple size="3"></select><div class="ayuda">Sin selección = todas.</div></div>
+            <div class="campo"><label>Solo para CNAE</label><input name="cnaes" placeholder="8299 4101"><div class="ayuda">Vacío = todos.</div></div>
+          </div>
+          <div class="fila-botones" style="margin-top:12px"><button class="btn btn-oro" type="submit">Guardar como borrador</button></div>
+        </form>
+      </div>
+      <div class="tarjeta"><h2>Bandeja</h2><ul class="lista-simple" id="l-noticias"></ul></div>
+    </section>
+  </main>
+</div>
+
+<script src="/assets/config.js"></script>
+<script src="/assets/vendor/supabase-2.45.4.js"></script>
+<script src="/assets/vendor/xlsx-0.18.5.full.min.js"></script>
+<script src="/assets/crm/importar-excel.js"></script>
+<script src="/assets/crm/ratios.js"></script>
+<script src="/assets/crm/diagnostico.js"></script>
+<script src="/assets/crm/impuestos.js"></script>
+<script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
+<script src="/assets/crm/justificante.js"></script>
+  <script src="/assets/crm/carpetas.js"></script>
+<script src="/assets/crm/desglose.js"></script>
+<script src="/assets/crm/mayor.js"></script>
+<script src="/assets/crm/saludo.js"></script>
+<script src="/assets/crm/crm.js"></script>
+</body>
+</html>

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mi portal · Negocios con Claridad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="/assets/marca/favicon.png">
+  <link rel="stylesheet" href="/assets/crm/crm.css">
+  <link rel="stylesheet" href="/assets/portal/portal.css">
+</head>
+<body>
+
+<!-- ======================= ACCESO ======================= -->
+<section id="v-acceso" class="acceso">
+  <div class="caja">
+    <img class="logo-acceso" src="/assets/marca/logo.jpg" alt="Negocios con Claridad · Fiscal y financiero" width="720" height="501">
+    <span class="eyebrow">Portal del cliente</span>
+    <p style="color:var(--suave);margin:0">Tu asesoría fiscal y financiera, a mano.</p>
+
+    <form id="f-login">
+      <div class="campo"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required></div>
+      <div class="campo"><label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-oro" type="submit">Entrar</button>
+      <p class="campo ayuda" style="text-align:center"><a href="#" id="b-olvido">He olvidado mi contraseña</a></p>
+    </form>
+
+    <form id="f-olvido" class="oculto">
+      <p>Escribe tu email y, si tienes acceso al portal, te enviaremos un enlace para crear una contraseña nueva.</p>
+      <div class="campo"><label for="o-email">Email</label><input id="o-email" type="email" autocomplete="username" required></div>
+      <button class="btn btn-oro" type="submit">Enviar enlace</button>
+      <p class="campo ayuda" style="text-align:center"><a href="#" id="b-volver">Volver</a></p>
+    </form>
+
+    <form id="f-clave" class="oculto">
+      <p id="clave-intro"><strong>Bienvenida, bienvenido.</strong> Elige la contraseña con la que entrarás a partir de ahora.</p>
+      <div class="campo"><label for="c-pass">Contraseña nueva</label><input id="c-pass" type="password" autocomplete="new-password" minlength="10" required>
+        <div class="ayuda">Mínimo 10 caracteres. Mejor una frase que solo tú recuerdes.</div></div>
+      <div class="campo"><label for="c-pass2">Repítela</label><input id="c-pass2" type="password" autocomplete="new-password" minlength="10" required></div>
+      <button class="btn btn-oro" type="submit">Guardar y entrar</button>
+    </form>
+
+    <form id="f-mfa" class="oculto">
+      <p>Introduce el código de 6 cifras de tu app de autenticación.</p>
+      <div class="campo"><label for="mfa-codigo">Código</label><input id="mfa-codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+      <button class="btn btn-oro" type="submit">Verificar</button>
+    </form>
+
+    <div id="acceso-msg"></div>
+    <p class="legal">Tus datos se guardan cifrados en servidores de la Unión Europea y solo los ve tu asesora. Cada acceso queda registrado.</p>
+  </div>
+</section>
+
+<!-- ======================= PORTAL ======================= -->
+<div id="v-app" class="oculto">
+  <header class="barra">
+    <div class="marca"><img class="logo-img" src="/assets/marca/emblema.png" alt="" width="40" height="40"><h1>Negocios con Claridad</h1></div>
+    <nav id="menu">
+      <button data-vista="inicio" class="activo">Inicio</button>
+      <button data-vista="numeros">Mis números</button>
+      <button data-vista="impuestos">Mis impuestos</button>
+      <button data-vista="documentos">Documentos</button>
+      <button data-vista="asistente">Asistente</button>
+      <button data-vista="cuenta">Mi cuenta</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="app-msg"></div>
+
+    <!-- Inicio -->
+    <section id="vista-inicio">
+      <div class="saludo"><span class="eyebrow" id="i-fecha"></span><h2 id="i-hola"></h2></div>
+      <div class="kpis" id="i-kpis"></div>
+      <div class="dos-col">
+        <div class="tarjeta"><h2>Próximos impuestos</h2><ul class="lista-simple" id="i-impuestos"></ul></div>
+        <div class="tarjeta"><h2>Lo último de tu asesora</h2><ul class="lista-simple" id="i-ultimo"></ul></div>
+      </div>
+    </section>
+
+    <!-- Mis números -->
+    <section id="vista-numeros" class="oculto">
+      <div class="tarjeta">
+        <div class="ficha-cab"><h2>Mis números</h2>
+          <select id="n-periodo" aria-label="Periodo"></select></div>
+        <div id="n-resumen"></div>
+        <div id="n-ratios"></div>
+      </div>
+      <div class="tarjeta oculto" id="n-mensual-caja">
+        <div class="ficha-cab"><h2>Tus ingresos y gastos mes a mes</h2>
+          <select id="n-mensual-ej" aria-label="Ejercicio"></select></div>
+        <p class="campo ayuda">Sale de tu libro mayor. Las cifras son sin IVA. Pasa el ratón (o el dedo) por una columna para ver el importe exacto.</p>
+        <div id="n-mensual"></div>
+      </div>
+    </section>
+
+    <!-- Fiscalidad: estrategia fiscal y noticias que le afectan -->
+
+    <!-- Documentos -->
+    <section id="vista-impuestos" class="oculto">
+      <div class="tarjeta"><h2>Mis impuestos</h2>
+        <p class="campo ayuda">Todo lo que se ha presentado por ti, ordenado por trimestres: cada declaración con su PDF para descargar, y los justificantes de pago y aplazamientos. Al final, el resumen de lo que has pagado en el año.</p>
+        <div class="campo" id="m-ejercicio-c"><label for="m-ejercicio">Ejercicio</label><select id="m-ejercicio"></select></div>
+        <div id="l-declaraciones"></div>
+        <details class="nueva" id="d-subir-decl"><summary class="btn">+ Subir una declaración</summary>
+          <p class="campo ayuda">Si has presentado tú alguna declaración, súbela aquí para que quede junto a las demás. Tu asesora la verá.</p>
+          <form id="f-subir-decl" class="rejilla">
+            <div class="campo" style="grid-column:1/-1"><label for="sd-pdf">PDF de la declaración (máximo 20 MB)</label><input id="sd-pdf" type="file" accept=".pdf,application/pdf" required><div id="sd-lectura"></div></div>
+            <div class="campo"><label for="sd-modelo">Modelo</label><select id="sd-modelo" required></select></div>
+            <div class="campo"><label for="sd-ejercicio">Año</label><input id="sd-ejercicio" type="number" min="2000" max="2100" required></div>
+            <div class="campo"><label for="sd-periodo">Periodo</label><select id="sd-periodo" required></select></div>
+            <div class="campo"><label for="sd-resultado">Resultado</label><select id="sd-resultado" required></select></div>
+            <div class="campo"><label for="sd-importe">Importe del resultado (€)</label><input id="sd-importe" type="number" step="0.01" min="0"></div>
+            <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Subir</button></div>
+          </form>
+        </details>
+      </div>
+      <div class="tarjeta"><h2>Resumen de tus impuestos</h2>
+        <div id="m-analisis"></div>
+        <div class="fila-botones" id="m-ia"><button class="btn btn-oro" type="button" id="b-analizar-ia">Pedir al asistente que analice mis impuestos</button></div>
+      </div>
+      <div class="tarjeta oculto" id="c-tramites"><h2>Trámites hechos por tu asesora</h2>
+        <p class="ayuda">Altas y cambios en Hacienda (modelo 036), Seguridad Social y otros trámites, con su documento para descargar.</p>
+        <ul class="lista-simple" id="l-tramites"></ul></div>
+      <div class="tarjeta"><h2>Tu estrategia fiscal</h2>
+        <p class="campo ayuda">Ideas para ahorrar impuestos o aprovechar ayudas, elegidas según tu forma jurídica, tu comunidad y tu actividad a partir de las publicaciones oficiales. Son orientativas: antes de aplicar ninguna, reúnete con tu asesora.</p>
+        <div id="l-propuestas"></div></div>
+      <div class="tarjeta"><h2>Noticias que te afectan</h2>
+        <p class="campo ayuda">Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad.</p>
+        <div class="sugerencias" id="filtro-noticias"></div>
+        <div id="l-novedades"></div></div>
+    </section>
+
+    <section id="vista-documentos" class="oculto">
+      <div class="tarjeta"><h2>Documentos de tu empresa</h2>
+        <p class="campo ayuda">Guarda aquí los documentos importantes de tu negocio para tenerlos siempre a mano: alta de autónomo, escrituras, certificados o contratos. Las facturas no hace falta: siguen en tu Drive. Se guardan cifrados en un servidor de la Unión Europea, solo los ves tú y tu asesora, y cada descarga usa un enlace que caduca en un minuto.</p>
+        <form id="f-doc" class="rejilla">
+          <div class="campo"><label for="d-tipo">Tipo</label><select id="d-tipo" required>
+            <option value="alta_censal">Alta de autónomo o censal (036/037)</option><option value="escrituras">Escrituras y estatutos</option>
+            <option value="certificado">Certificado (corriente de pago, titularidad…)</option><option value="contrato">Contrato (alquiler, préstamo, trabajadores…)</option>
+            <option value="licencia">Licencia o permiso</option><option value="otro_empresa">Otro documento de empresa</option></select></div>
+          <div class="campo"><label for="d-periodo">Descripción o fecha</label><input id="d-periodo" maxlength="80" placeholder="p. ej. Contrato del local 2026"></div>
+          <div class="campo" style="grid-column:1/-1"><label for="d-archivos">Archivos (PDF, foto o Word; máximo 20 MB cada uno)</label>
+            <input id="d-archivos" type="file" multiple required accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx"></div>
+          <div class="fila-botones"><button class="btn btn-oro" type="submit">Enviar</button></div>
+        </form>
+      </div>
+      <div class="tarjeta"><h2>Guardados</h2><ul class="lista-simple" id="l-docs"></ul></div>
+    </section>
+
+    <!-- Asistente -->
+    <section id="vista-asistente" class="oculto">
+      <div class="tarjeta chat">
+        <h2>Pregunta sobre tu negocio</h2>
+        <p class="campo ayuda">Responde con tus números ya revisados por tu asesora. Es orientativo: para decidir algo fiscal o legal, habla con ella. Tus preguntas quedan guardadas para que pueda revisarlas.</p>
+        <div id="chat-sugerencias" class="sugerencias">
+          <button type="button" class="btn">¿Cómo ha ido mi último periodo?</button>
+          <button type="button" class="btn">¿Qué indicador debería mejorar primero?</button>
+          <button type="button" class="btn">¿Qué pasaría si vendo un 10 % más?</button>
+          <button type="button" class="btn">¿Qué impuestos tengo próximamente?</button>
+          <button type="button" class="btn">¿Cómo podría pagar menos impuestos?</button>
+        </div>
+        <div id="chat" class="conversacion" aria-live="polite"></div>
+        <form id="f-chat" class="en-linea">
+          <div class="campo"><label for="chat-pregunta" class="oculto">Tu pregunta</label>
+            <textarea id="chat-pregunta" rows="2" maxlength="1500" placeholder="Escribe tu pregunta…" required></textarea></div>
+          <button class="btn btn-oro" type="submit">Preguntar</button>
+        </form>
+        <p class="campo ayuda" id="chat-restantes"></p>
+      </div>
+    </section>
+
+    <!-- Mi cuenta -->
+    <section id="vista-cuenta" class="oculto">
+      <div class="dos-col">
+        <div class="tarjeta"><h2>Cambiar contraseña</h2>
+          <form id="f-cambio">
+            <div class="campo"><label for="m-pass">Contraseña nueva</label><input id="m-pass" type="password" autocomplete="new-password" minlength="10" required></div>
+            <div class="campo"><label for="m-pass2">Repítela</label><input id="m-pass2" type="password" autocomplete="new-password" minlength="10" required></div>
+            <div class="fila-botones" style="margin-top:12px"><button class="btn btn-oro" type="submit">Guardar</button></div>
+          </form>
+        </div>
+        <div class="tarjeta"><h2>Doble factor (recomendado)</h2>
+          <div id="mfa-estado"></div>
+          <form id="f-mfa-alta" class="oculto">
+            <p>Escanea este código con Google Authenticator, Microsoft Authenticator o similar y escribe el código que te muestre.</p>
+            <img id="mfa-qr" class="qr" alt="Código QR para la app de autenticación">
+            <p class="campo ayuda">Si no puedes escanear, introduce esta clave: <span id="mfa-secreto" class="secreto"></span></p>
+            <div class="campo"><label for="mfa-alta-codigo">Código de 6 cifras</label><input id="mfa-alta-codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+            <div class="fila-botones" style="margin-top:12px"><button class="btn btn-oro" type="submit">Activar</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="tarjeta"><h2>Tus datos y tu privacidad</h2>
+        <p>Tu asesora es la responsable de tus datos. Se guardan cifrados en servidores de la Unión Europea, cada acceso queda registrado y solo pueden verlos tú y ella. El asistente usa un servicio de inteligencia artificial que recibe únicamente tus cifras revisadas, nunca tu NIF, dirección ni teléfono.</p>
+        <p>Para consultar, corregir o borrar tus datos, escribe a tu asesora.</p>
+        <div class="fila-botones"><button class="btn" id="b-salir">Cerrar sesión</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/assets/config.js"></script>
+<script src="/assets/vendor/supabase-2.45.4.js"></script>
+<script src="/assets/crm/ratios.js"></script>
+<script src="/assets/crm/diagnostico.js"></script>
+<script src="/assets/crm/impuestos.js"></script>
+<script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
+<script src="/assets/crm/justificante.js"></script>
+  <script src="/assets/crm/carpetas.js"></script>
+<script src="/assets/crm/desglose.js"></script>
+<script src="/assets/crm/mayor.js"></script>
+<script src="/assets/portal/idioma.js"></script>
+<script src="/assets/portal/portal.js"></script>
+</body>
+</html>

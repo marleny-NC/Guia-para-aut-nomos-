@@ -215,11 +215,12 @@
 
   $$('#pestanas button').forEach((b) => b.addEventListener('click', () => mostrarPestana(b.dataset.p)));
   function mostrarPestana(p) {
+    aviso('#app-msg', '', '');                       // un aviso de otra pestaña no debe quedarse a la vista
     $$('#pestanas button').forEach((b) => b.classList.toggle('activo', b.dataset.p === p));
     $$('.pestana').forEach((el) => el.classList.toggle('oculto', el.id !== 'p-' + p));
-    if (p === 'fiscalidad') cargarFiscalidad().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
     if (p === 'portal') cargarPortal().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
-    if (p === 'impuestos') cargarImpuestos().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
+    if (p === 'impuestos') return Promise.all([cargarImpuestos(), cargarFiscalidad()]).catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
+    return Promise.resolve();
   }
 
   async function abrirFicha(id) {
@@ -274,6 +275,7 @@
   $('#b-baja').addEventListener('click', () => cambiarEstado('baja'));
   $('#b-reactivar').addEventListener('click', () => cambiarEstado('activo'));
 
+  let obligaciones = [];
   async function cargarSubtablas() {
     const id = actual.id;
     const [act, obl, tar, cer, not, mod] = await Promise.all([
@@ -289,9 +291,12 @@
     $('#l-actividades').innerHTML = (act.data || []).map((a) => `<li><div><strong>${esc([a.epigrafe_iae && 'IAE ' + a.epigrafe_iae, a.cnae && 'CNAE ' + a.cnae].filter(Boolean).join(' · '))}</strong> ${a.principal ? '<span class="etiqueta activo">principal</span>' : ''}
       <div class="meta">${esc(a.descripcion || '')}${a.fecha_alta ? ' · alta ' + fechaES(a.fecha_alta) : ''}${a.fecha_baja ? ' · baja ' + fechaES(a.fecha_baja) : ''}</div></div>
       ${a.fecha_baja ? '' : `<button class="btn" data-baja-act="${esc(a.id)}">Dar de baja</button>`}</li>`).join('') || '<li>Sin actividades registradas.</li>';
-    $('#t-obligaciones').innerHTML = (obl.data || []).map((o) => `<tr><td>${esc(o.modelo)}</td><td>${o.ejercicio}</td><td>${esc(o.periodo)}</td><td>${fechaES(o.fecha_limite)}</td>
+    obligaciones = obl.data || [];
+    $('#t-obligaciones').innerHTML = obligaciones.map((o) => `<tr><td>${esc(o.modelo)}</td><td>${o.ejercicio}</td><td>${esc(o.periodo)}</td><td>${fechaES(o.fecha_limite)}</td>
+      <td><input type="date" data-obl-fecha="${esc(o.id)}" value="${esc(o.fecha_presentacion || '')}" aria-label="Fecha de presentación"></td>
       <td><select data-obl="${esc(o.id)}">${['pendiente', 'presentada', 'aplazada', 'no_aplica'].map((e) => `<option ${e === o.estado ? 'selected' : ''} value="${e}">${e.replace('_', ' ')}</option>`).join('')}</select></td>
-      <td><input type="checkbox" data-obl-email="${esc(o.id)}" ${o.enviado_por_email ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="6">Sin obligaciones registradas.</td></tr>';
+      <td>${o.justificante_path ? `<button class="btn" type="button" data-obl-pdf="${esc(o.id)}">PDF</button>` : '<span class="meta">—</span>'}</td>
+      <td><input type="checkbox" data-obl-email="${esc(o.id)}" ${o.enviado_por_email ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="8">Sin obligaciones registradas.</td></tr>';
     $('#sel-modelos').innerHTML = (mod.data || []).map((m) => `<option value="${esc(m.codigo)}">${esc(m.codigo)} · ${esc(m.nombre)}</option>`).join('');
     $('[name=ejercicio]', $('#f-obligacion')).value = new Date().getFullYear();
     $('#l-tareas').innerHTML = (tar.data || []).map((t) => `<li><label class="check"><input type="checkbox" data-tarea="${esc(t.id)}" ${t.hecha ? 'checked' : ''}>
@@ -334,7 +339,20 @@
       const estado = ev.target.value;
       guardarYRecargar(sb.from('obligaciones').update({ estado, fecha_presentacion: estado === 'presentada' ? hoy() : null }).eq('id', ev.target.dataset.obl));
     }
+    if (ev.target.dataset.oblFecha) {
+      const f = ev.target.value || null;
+      guardarYRecargar(sb.from('obligaciones').update(f ? { fecha_presentacion: f, estado: 'presentada' } : { fecha_presentacion: null }).eq('id', ev.target.dataset.oblFecha));
+    }
     if (ev.target.dataset.oblEmail) guardarYRecargar(sb.from('obligaciones').update({ enviado_por_email: ev.target.checked }).eq('id', ev.target.dataset.oblEmail));
+  });
+
+  $('#t-obligaciones').addEventListener('click', async (ev) => {
+    const id = ev.target.dataset.oblPdf;
+    if (!id) return;
+    const o = obligaciones.find((x) => x.id === id);
+    const { data, error } = await sb.storage.from('documentos').createSignedUrl(o.justificante_path, 60);
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    window.open(data.signedUrl, '_blank', 'noopener');
   });
 
   $('#f-tarea').addEventListener('submit', (ev) => {
@@ -905,7 +923,7 @@
       || '<li>No hay noticias dirigidas a este cliente. Puedes añadirlas en «Noticias».</li>';
   }
 
-  $('#p-fiscalidad').addEventListener('click', async (ev) => {
+  $('#p-impuestos').addEventListener('click', async (ev) => {
     const d = ev.target.dataset;
     if (d.propDesde) {
       const n = noticiasCli.find((x) => x.id === d.propDesde);
@@ -964,9 +982,40 @@
   };
   fd.elements.modelo.addEventListener('change', etiquetasModelo);
 
+  // Lectura del PDF en el navegador (pdf.js, sin IA ni servidores): solo se extrae texto.
+  async function textoPdf(archivo) {
+    const pdfjs = window.pdfjsLib;
+    if (!pdfjs) throw new Error('No se ha cargado el lector de PDF.');
+    pdfjs.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs-3.11.174/pdf.worker.min.js';
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()), isEvalSupported: false }).promise;
+    let texto = '';
+    for (let i = 1; i <= Math.min(doc.numPages, 6); i++) {
+      const c = await (await doc.getPage(i)).getTextContent();
+      texto += c.items.map((x) => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n';
+    }
+    return texto;
+  }
+  async function leerPdfDeclaracion(archivo) {
+    const caja = $('#decl-lectura');
+    if (!archivo) return aviso(caja, '', '');
+    aviso(caja, 'info', 'Leyendo el PDF…');
+    try {
+      const r = Justificante.leer(await textoPdf(archivo), Object.keys(Impuestos.MODELOS));
+      const f = fd.elements;
+      if (r.modelo) { f.modelo.value = Impuestos.MODELOS[r.modelo] ? r.modelo : 'otro'; etiquetasModelo(); }
+      if (r.ejercicio) f.ejercicio.value = r.ejercicio;
+      if (r.periodo && [...f.periodo.options].some((o) => o.value === r.periodo)) f.periodo.value = r.periodo;
+      if (r.fecha_presentacion) f.fecha_presentacion.value = r.fecha_presentacion;
+      if (r.tipo_resultado) f.tipo_resultado.value = r.tipo_resultado;
+      if (r.importe != null) f.importe.value = r.importe;
+      aviso(caja, r.faltan.length ? 'info' : 'ok', Justificante.resumen(r));
+    } catch (e) { aviso(caja, 'ko', 'No he podido leer el PDF: ' + errorTexto(e) + ' Rellena los datos a mano.'); }
+  }
+  fd.elements.archivo.addEventListener('change', (ev) => leerPdfDeclaracion(ev.target.files[0]));
+
   async function cargarImpuestos() {
     if (!actual) return;
-    fd.reset();
+    if (!fd.elements.archivo.files.length) { fd.reset(); aviso('#decl-lectura', '', ''); }
     fd.elements.ejercicio.value = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0);
     etiquetasModelo();
     const [r, nt] = await Promise.all([
@@ -1028,8 +1077,16 @@
         if (fila.archivo_path) await sb.storage.from('documentos').remove([fila.archivo_path]);
         throw /duplicate|unique/i.test(error.message || '') ? new Error(`Ya hay un modelo ${fila.modelo} del ${fila.periodo} ${fila.ejercicio} para este cliente. Bórralo antes si quieres sustituirlo.`) : error;
       }
+      // Unificación: la obligación de ese modelo y periodo queda presentada, con fecha y PDF.
+      const cambios = { estado: 'presentada', fecha_presentacion: fila.fecha_presentacion || hoy() };
+      if (fila.archivo_path) cambios.justificante_path = fila.archivo_path;
+      const ob = await sb.from('obligaciones').update(cambios).eq('cliente_id', actual.id).eq('modelo', fila.modelo).eq('ejercicio', fila.ejercicio).eq('periodo', fila.periodo).select('id');
+      const marcada = !ob.error && ob.data && ob.data.length;
       $('#d-declaracion').open = false;
-      aviso('#app-msg', 'ok', fila.estado === 'publicada' ? 'Declaración guardada y publicada en su portal.' : 'Declaración guardada como borrador.');
+      fd.reset(); aviso('#decl-lectura', '', '');
+      cargarSubtablas();
+      aviso('#app-msg', 'ok', (fila.estado === 'publicada' ? 'Declaración guardada y publicada en su portal.' : 'Declaración guardada como borrador.') +
+        (marcada ? ' En la tabla de obligaciones ya figura como presentada.' : ' No había una obligación con ese modelo y periodo en la tabla (puedes añadirla abajo).'));
       $('#imp-ejercicio').value = fila.ejercicio;
       await cargarImpuestos();
       $('#imp-ejercicio').value = fila.ejercicio; pintarImpuestos();
@@ -1052,7 +1109,11 @@
         if (!confirm(`¿Borrar el modelo ${decl.modelo} ${decl.periodo} ${decl.ejercicio}? También se borra su PDF.`)) return;
         const { error } = await sb.from('declaraciones').delete().eq('id', id);
         if (error) throw error;
-        if (decl.archivo_path) await sb.storage.from('documentos').remove([decl.archivo_path]);
+        if (decl.archivo_path) {
+          await sb.storage.from('documentos').remove([decl.archivo_path]);
+          await sb.from('obligaciones').update({ justificante_path: null }).eq('cliente_id', actual.id).eq('justificante_path', decl.archivo_path);
+          cargarSubtablas();
+        }
       } else {
         const { error } = await sb.from('declaraciones').update({ estado: d.declPublicar ? 'publicada' : 'borrador' }).eq('id', id);
         if (error) throw error;

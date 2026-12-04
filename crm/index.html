@@ -95,13 +95,11 @@
         <div class="pestanas" id="pestanas">
           <button data-p="datos" class="activo">Datos</button>
           <button data-p="actividades">Actividades IAE / CNAE</button>
-          <button data-p="obligaciones">Obligaciones</button>
           <button data-p="finanzas">Finanzas</button>
           <button data-p="tareas">Tareas</button>
           <button data-p="certificados">Certificado digital</button>
           <button data-p="notas">Notas privadas</button>
-          <button data-p="impuestos">Impuestos</button>
-          <button data-p="fiscalidad">Fiscalidad</button>
+          <button data-p="impuestos">Impuestos y fiscalidad</button>
           <button data-p="portal">Portal</button>
         </div>
 
@@ -151,16 +149,6 @@
           </form>
         </div>
 
-        <div id="p-obligaciones" class="pestana oculto">
-          <div class="tabla-scroll"><table><thead><tr><th>Modelo</th><th>Ejercicio</th><th>Periodo</th><th>Fecha límite</th><th>Estado</th><th>Enviado</th></tr></thead><tbody id="t-obligaciones"></tbody></table></div>
-          <form class="en-linea" id="f-obligacion">
-            <div class="campo"><label>Modelo</label><select name="modelo" id="sel-modelos"></select></div>
-            <div class="campo"><label>Ejercicio</label><input name="ejercicio" type="number" min="2020" max="2100" required></div>
-            <div class="campo"><label>Periodo</label><select name="periodo"><option>1T</option><option>2T</option><option>3T</option><option>4T</option><option value="0A">Anual</option></select></div>
-            <div class="campo"><label>Fecha límite</label><input name="fecha_limite" type="date" required></div>
-            <button class="btn btn-oro" type="submit">Añadir</button>
-          </form>
-        </div>
 
         <div id="p-finanzas" class="pestana oculto">
           <p>Sube el listado de <strong>sumas y saldos</strong> exportado de Shine (Excel o CSV) del periodo y, si quieres, también la <strong>cuenta de pérdidas y ganancias</strong>. Lo clasifico según el Plan General de Contabilidad,
@@ -226,11 +214,13 @@
           </form>
         </div>
         <div id="p-impuestos" class="pestana oculto">
-          <h3 class="sub">Declaraciones presentadas</h3>
-          <p class="campo ayuda">Sube el PDF de cada declaración y apunta su resultado. El cliente la verá en «Mis impuestos» con sus totales por impuesto e ideas orientativas para pagar menos (calculadas por reglas, sin coste). Si la guardas como borrador, no la ve.</p>
+          <h3 class="sub">Obligaciones y declaraciones presentadas</h3>
+          <p class="campo ayuda">Sube el PDF de cada declaración presentada: leo el modelo, el ejercicio, el periodo, la fecha y el resultado. Al guardarla, su obligación queda marcada como presentada con el PDF, y el cliente la descarga en «Mis impuestos» como archivo definitivo.</p>
           <details id="d-declaracion" class="nueva">
             <summary class="btn btn-oro">+ Añadir declaración</summary>
             <form id="f-declaracion" class="rejilla" style="margin-top:12px">
+              <div class="campo" style="grid-column:1/-1"><label>1. PDF de la declaración presentada (máximo 20 MB)</label><input name="archivo" type="file" accept=".pdf,application/pdf">
+                <div class="ayuda">Al elegirlo, leo el modelo, el ejercicio, el periodo, la fecha de presentación y el resultado, y relleno los campos. Revísalos antes de guardar.</div><div id="decl-lectura"></div></div>
               <div class="campo"><label>Modelo *</label><select name="modelo" required></select></div>
               <div class="campo"><label>Ejercicio *</label><input name="ejercicio" type="number" min="2000" max="2100" required></div>
               <div class="campo"><label>Periodo *</label><select name="periodo" required></select></div>
@@ -239,19 +229,31 @@
               <div class="campo"><label id="l-cuota">Cuota (€)</label><input name="cuota" type="number" step="0.01"></div>
               <div class="campo"><label>Resultado *</label><select name="tipo_resultado" required></select></div>
               <div class="campo"><label>Importe del resultado (€, en positivo) *</label><input name="importe" type="number" step="0.01" min="0"></div>
-              <div class="campo" style="grid-column:1/-1"><label>PDF de la declaración (máximo 20 MB)</label><input name="archivo" type="file" accept=".pdf,application/pdf"></div>
               <div class="campo" style="grid-column:1/-1"><label>Comentario para el cliente</label><input name="nota_cliente" maxlength="500" placeholder="Opcional. Lo verá junto a la declaración."></div>
-              <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="publicar" checked> Publicar ya en su portal</label>
+              <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="publicar" checked> Publicar ya en su portal (quítalo solo si quieres revisarla antes)</label>
               <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar declaración</button></div>
             </form>
           </details>
+          <div class="tabla-scroll"><table><thead><tr><th>Modelo</th><th>Ejercicio</th><th>Periodo</th><th>Fecha límite</th><th>Presentada el</th><th>Estado</th><th>Justificante</th><th>Enviado</th></tr></thead><tbody id="t-obligaciones"></tbody></table></div>
+          <details class="nueva" style="margin-top:8px">
+            <summary class="btn">+ Añadir obligación (plazo)</summary>
+          <form class="en-linea" id="f-obligacion">
+            <div class="campo"><label>Modelo</label><select name="modelo" id="sel-modelos"></select></div>
+            <div class="campo"><label>Ejercicio</label><input name="ejercicio" type="number" min="2020" max="2100" required></div>
+            <div class="campo"><label>Periodo</label><select name="periodo"><option>1T</option><option>2T</option><option>3T</option><option>4T</option><option value="0A">Anual</option></select></div>
+            <div class="campo"><label>Fecha límite</label><input name="fecha_limite" type="date" required></div>
+            <button class="btn btn-oro" type="submit">Añadir</button>
+          </form>
+          </details>
+
+          <h3 class="sub" style="margin-top:24px">Archivo de declaraciones</h3>
+          <p class="campo ayuda">Lo que el cliente ve y descarga en su portal, con sus totales por impuesto.</p>
           <div class="en-linea" style="margin:12px 0"><div class="campo"><label for="imp-ejercicio">Ejercicio</label><select id="imp-ejercicio"></select></div></div>
           <ul class="lista-simple" id="l-declaraciones"></ul>
           <div id="imp-analisis"></div>
-        </div>
 
-        <div id="p-fiscalidad" class="pestana oculto">
-          <h3 class="sub">Estrategia fiscal de este cliente</h3>
+          <h3 class="sub" style="margin-top:24px">Estrategia fiscal y noticias</h3>
+          <h4>Estrategia fiscal orientativa de este cliente</h4>
           <p class="campo ayuda">Propuestas para ahorrar impuestos o aprovechar ayudas. Las del motor automático se publican solas como <strong>orientativas</strong> (con el aviso de reunirse contigo antes de aplicarlas). Las que escribas tú nacen en borrador hasta que las apruebes. Puedes retirar cualquiera.</p>
           <div class="fila-botones oculto" id="b-aprobar-todas-cli"><button class="btn btn-oro" type="button" data-prop-todas="1">Aprobar todas las pendientes</button></div>
           <ul class="lista-simple" id="l-propuestas-cli"></ul>
@@ -271,10 +273,11 @@
             </form>
           </details>
 
-          <h3 class="sub">Noticias que le afectan</h3>
+          <h4>Noticias que le afectan</h4>
           <p class="campo ayuda">Las de tu bandeja de Noticias dirigidas a su forma jurídica, su comunidad y su actividad (CNAE). Las publicadas ya las ve en su portal.</p>
           <ul class="lista-simple" id="l-noticias-cli"></ul>
         </div>
+
 
         <div id="p-portal" class="pestana oculto">
           <h3 class="sub">Acceso al portal</h3>
@@ -396,6 +399,8 @@
 <script src="/assets/crm/ratios.js"></script>
 <script src="/assets/crm/diagnostico.js"></script>
 <script src="/assets/crm/impuestos.js"></script>
+<script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
+<script src="/assets/crm/justificante.js"></script>
 <script src="/assets/crm/desglose.js"></script>
 <script src="/assets/crm/mayor.js"></script>
 <script src="/assets/crm/saludo.js"></script>

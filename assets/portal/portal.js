@@ -247,6 +247,12 @@
       sb.from('certificados_digitales').select('titular, fecha_caducidad').order('fecha_caducidad')
     ]);
     registrar('select', 'inicio');
+    // Vista rápida mes a mes (mismo libro mayor publicado que «Mis números»); si no hay, no se muestra
+    sb.from('mayor_mensual').select('ejercicio, mes, cuenta, nombre, debe, haber').then(({ data, error }) => {
+      const h = !error && data && data.length ? Mayor.vistazo(data) : '';
+      $('#i-mensual').innerHTML = h;
+      $('#i-mensual-caja').classList.toggle('oculto', !h);
+    }, () => {});
 
     const p = ps[0];
     if (p) {
@@ -331,7 +337,7 @@
     if (anterior) html += `<p class="campo ayuda">Comparamos con el periodo ${esc(anterior.periodo)}.</p>`;
     html += '<div class="leyenda"><span><i class="sem verde"></i> va bien</span><span><i class="sem ambar"></i> a vigilar</span><span><i class="sem rojo"></i> a mejorar</span><span><i class="sem"></i> sin referencia</span></div>';
     const diag = Diagnostico.diagnosticar(Ratios.desdeEstado(p), ratios);
-    html += `<div class="diag-resumenes">${Diagnostico.htmlResumen(diag.pyg)}${p.tiene_balance !== false ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
+    html += `<div class="diag-resumenes">${window.Graficos ? `<section class="diag diag-salud">${Graficos.salud(ratios)}</section>` : ''}${Diagnostico.htmlResumen(diag.pyg)}${p.tiene_balance !== false ? Diagnostico.htmlResumen(diag.balance) : ''}</div>`;
     html += '<p class="campo ayuda">Estas recomendaciones son orientativas y se calculan solas con tus números. Antes de tomar una decisión importante, coméntala con tu asesora.</p>';
     html += '<div class="desglose-hueco"></div>';
     $('#n-resumen').innerHTML = html;

@@ -257,7 +257,13 @@
       `${c ? `. ${c.parcial ? `Comparando solo las declaraciones que hay en los dos años, son` : 'Son'} ${eur(Math.abs(c.diferencia))} ${c.diferencia >= 0 ? 'más' : 'menos'} que en ${ejercicio - 1}` : ''}.` +
       `${r.retenciones ? ` Además ingresaste ${eur(r.retenciones)} de retenciones por cuenta de otros (trabajadores, profesionales o el casero): no es un coste tuyo, es dinero que adelantas por ellos.` : ''}</p>`;
     h += '<div class="imp-tarjetas">' + r.por_impuesto.map((x) => `<div class="imp-tarjeta"><div class="t">${ESC(x.impuesto)}</div><div class="v">${eur(x.ingresado - x.devuelto)}</div>` +
-      `<div class="s">Ingresado ${eur(x.ingresado)}${x.devuelto ? ` · devuelto ${eur(x.devuelto)}` : ''}${x.a_compensar ? ` · a compensar ${eur(x.a_compensar)}` : ''}</div></div>`).join('') + '</div></section>';
+      `<div class="s">Ingresado ${eur(x.ingresado)}${x.devuelto ? ` · devuelto ${eur(x.devuelto)}` : ''}${x.a_compensar ? ` · a compensar ${eur(x.a_compensar)}` : ''}</div></div>`).join('') + '</div>';
+    const G = typeof globalThis !== 'undefined' && globalThis.Graficos;
+    const pagados = r.por_impuesto.filter((x) => x.propio && x.ingresado - x.devuelto > 0);
+    if (G && pagados.length > 1) h += G.dona(pagados.map((x) => ({ nombre: x.impuesto, valor: x.ingresado - x.devuelto,
+      lineas: [`Neto pagado: ${eur(x.ingresado - x.devuelto)}`, `Ingresado ${eur(x.ingresado)}`, x.devuelto ? `Devuelto ${eur(x.devuelto)}` : null, x.a_compensar ? `A compensar ${eur(x.a_compensar)}` : null].filter(Boolean) })),
+    { titulo: 'Cómo se reparten tus impuestos', sub: 'netos', total: 'de lo que has pagado' });
+    h += '</section>';
     const es = estrategias(decl, cliente, hoy);
     h += `<section class="diag"><h3>Ideas para pagar menos impuestos</h3>` + (es.length
       ? es.map((e) => `<div class="imp-estrategia"><h4>${ESC(e.titulo)}${e.plazo ? ` <span class="etiqueta aviso">antes del ${fechaES(e.plazo)}</span>` : ''}</h4><p>${ESC(e.texto)}</p>` +

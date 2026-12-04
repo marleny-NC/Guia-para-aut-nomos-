@@ -205,19 +205,88 @@
   const p100 = (v) => (v * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' %';
   const eurCorto = (v) => (Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' mil' : Math.round(v).toLocaleString('es-ES'));
 
-  function columnas(meses, clave, titulo, clase) {
+  const G = () => (typeof globalThis !== 'undefined' && globalThis.Graficos) || { tip: () => '' };
+  const NOMBRE_SERIE = { ventas: 'Ventas', gastos: 'Gastos', diferencia: 'Resultado' };
+  const pSigno = (v) => (v >= 0 ? '+' : '−') + p100(Math.abs(v));
+
+  /** Líneas de la ayuda al pasar el ratón por un mes. */
+  function ayudaMes(meses, i, clave, anterior, ejercicio) {
+    const v = meses[i][clave];
+    const conDatos = meses.filter((m) => m.ventas || m.otros_ingresos || m.gastos);
+    const media = conDatos.length ? conDatos.reduce((s, m) => s + m[clave], 0) / conDatos.length : 0;
+    const totalAno = meses.reduce((s, m) => s + Math.max(0, m[clave]), 0);
+    const l = [`${NOMBRE_SERIE[clave]}: ${eur(v)}`];
+    if (clave === 'diferencia') l.push(`Ingresos ${eur(meses[i].ventas + meses[i].otros_ingresos)} · gastos ${eur(meses[i].gastos)}`);
+    if (media && v) l.push(`${pSigno(v / Math.abs(media) - Math.sign(media))} frente a la media del año (${eur(media)})`);
+    if (clave !== 'diferencia' && totalAno > 0 && v > 0) l.push(`${p100(v / totalAno)} del total del año`);
+    if (anterior) {
+      const a = anterior.meses[i][clave];
+      if (a) l.push(`Mismo mes de ${ejercicio - 1}: ${eur(a)} (${pSigno(v / Math.abs(a) - Math.sign(a))})`);
+    }
+    return G().tip(`${MESES_LARGOS[i]} ${ejercicio}`, l);
+  }
+
+  /** Columnas por mes con rejilla, línea de la media y ayuda con el detalle de cada mes. */
+  function columnas(meses, clave, titulo, clase, anterior, ejercicio) {
     const max = Math.max(...meses.map((m) => Math.abs(m[clave])), 1);
-    const W = 600, H = 190, top = 14, base = 160, ancho = W / 12;
+    const W = 420, H = 210, top = 22, base = 176, ancho = W / 12;
+    const vs = meses.map((m) => m[clave]).filter((v) => v);
+    const destacar = (v) => v && (v === Math.max(...vs) || v === Math.min(...vs));
+    const alto = (v) => (Math.abs(v) / max) * (base - top);
+    const conDatos = meses.filter((m) => m.ventas || m.otros_ingresos || m.gastos);
+    const media = conDatos.length ? conDatos.reduce((s, m) => s + m[clave], 0) / conDatos.length : 0;
+    const rejilla = [0.25, 0.5, 0.75, 1].map((f) => `<line x1="0" x2="${W}" y1="${(base - f * (base - top)).toFixed(1)}" y2="${(base - f * (base - top)).toFixed(1)}" class="rejilla"></line>`).join('');
+    const yMedia = media > 0 ? base - alto(media) : null;
     const barras = meses.map((m, i) => {
-      const v = m[clave], alto = Math.max(v ? 2 : 0, Math.round((Math.abs(v) / max) * (base - top)));
-      const x = i * ancho + ancho * 0.2, w = ancho * 0.6, y = v >= 0 ? base - alto : base;
-      return `<g><title>${ESC(MESES_LARGOS[i])}: ${ESC(eur(v))}</title><rect class="hit" x="${i * ancho}" y="0" width="${ancho}" height="${H}" fill="transparent"></rect>` +
-        (!v ? '' : `<path class="col ${clase}${v < 0 ? ' neg' : ''}" d="${v >= 0 ? `M${x},${base} V${y + 4} q0,-4 4,-4 H${x + w - 4} q4,0 4,4 V${base} Z` : `M${x},${base} V${y + alto - 4} q0,4 4,4 H${x + w - 4} q4,0 4,-4 V${base} Z`}"></path>`) +
-        (v ? `<text x="${x + w / 2}" y="${v >= 0 ? y - 4 : y + alto + 12}" text-anchor="middle" class="etq">${ESC(eurCorto(v))}</text>` : '') +
-        `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" class="mes">${MESES[i]}</text></g>`;
+      const v = m[clave], h = Math.max(v ? 2 : 0, Math.round(alto(v)));
+      const x = i * ancho + ancho * 0.2, w = ancho * 0.6, y = v >= 0 ? base - h : base;
+      return `<g class="mes-g"${v ? ayudaMes(meses, i, clave, anterior, ejercicio) + ` aria-label="${ESC(MESES_LARGOS[i])}: ${ESC(eur(v))}"` : ''}><rect class="hit" x="${i * ancho}" y="0" width="${ancho}" height="${H}" fill="transparent"></rect>` +
+        (!v ? '' : `<path class="col ${clase}${v < 0 ? ' neg' : ''}" d="${v >= 0 ? `M${x},${base} V${y + 5} q0,-5 5,-5 H${x + w - 5} q5,0 5,5 V${base} Z` : `M${x},${base} V${y + h - 5} q0,5 5,5 H${x + w - 5} q5,0 5,-5 V${base} Z`}"></path>`) +
+        (destacar(v) ? `<text x="${x + w / 2}" y="${v >= 0 ? y - 6 : y + h + 13}" text-anchor="middle" class="etq">${ESC(eurCorto(v))}</text>` : '') +
+        `<text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" class="mes">${MESES[i]}</text></g>`;
     }).join('');
+    const lineaMedia = yMedia != null ? `<line x1="0" x2="${W}" y1="${yMedia.toFixed(1)}" y2="${yMedia.toFixed(1)}" class="media"></line><text x="${W}" y="${(yMedia - 4).toFixed(1)}" text-anchor="end" class="media-etq">media ${ESC(eurCorto(media))}</text>` : '';
     return `<figure class="columnas"><figcaption>${ESC(titulo)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ESC(titulo)}">` +
-      `<line x1="0" x2="${W}" y1="${base}" y2="${base}" class="eje"></line>${barras}</svg></figure>`;
+      `${rejilla}<line x1="0" x2="${W}" y1="${base}" y2="${base}" class="eje"></line>${barras}${lineaMedia}</svg></figure>`;
+  }
+
+  let contadorArea = 0;
+  /** Resultado de cada mes (ingresos − gastos) como línea con área: verde si gana, rojo si pierde. */
+  function lineaResultado(meses, titulo, anterior, ejercicio) {
+    const idx = meses.map((m, i) => i).filter((i) => meses[i].ventas || meses[i].otros_ingresos || meses[i].gastos);
+    if (idx.length < 2) return '';
+    const W = 420, H = 210, top = 24, bot = 172, ancho = W / 12;
+    const vals = idx.map((i) => meses[i].diferencia);
+    const mx = Math.max(...vals, 0), mn = Math.min(...vals, 0), rango = (mx - mn) || 1;
+    const y = (v) => top + ((mx - v) / rango) * (bot - top);
+    const x = (i) => i * ancho + ancho / 2;
+    const cero = y(0);
+    const id = 'g-area-' + ejercicio + '-' + (++contadorArea);
+    const pts = idx.map((i) => `${x(i).toFixed(1)},${y(meses[i].diferencia).toFixed(1)}`);
+    const area = `M${x(idx[0]).toFixed(1)},${cero.toFixed(1)} L${pts.join(' L')} L${x(idx[idx.length - 1]).toFixed(1)},${cero.toFixed(1)} Z`;
+    const puntos = meses.map((m, i) => {
+      const con = idx.includes(i);
+      return `<g class="mes-g"${con ? ayudaMes(meses, i, 'diferencia', anterior, ejercicio) + ` aria-label="${ESC(MESES_LARGOS[i])}: ${ESC(eur(m.diferencia))}"` : ''}><rect class="hit" x="${i * ancho}" y="0" width="${ancho}" height="${H}" fill="transparent"></rect>` +
+        (con ? `<circle cx="${x(i).toFixed(1)}" cy="${y(m.diferencia).toFixed(1)}" r="4" class="punto ${m.diferencia < 0 ? 'neg' : 'pos'}"></circle>` +
+          (m.diferencia !== mx && m.diferencia !== mn ? '' : `<text x="${x(i).toFixed(1)}" y="${(m.diferencia >= 0 ? y(m.diferencia) - 10 : y(m.diferencia) + 18).toFixed(1)}" text-anchor="middle" class="etq">${ESC(eurCorto(m.diferencia))}</text>`) : '') +
+        `<text x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="middle" class="mes">${MESES[i]}</text></g>`;
+    }).join('');
+    return `<figure class="columnas linea-resultado"><figcaption>${ESC(titulo)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ESC(titulo)}">` +
+      `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4af37" stop-opacity=".45"></stop><stop offset="1" stop-color="#d4af37" stop-opacity="0"></stop></linearGradient></defs>` +
+      `<line x1="0" x2="${W}" y1="${cero.toFixed(1)}" y2="${cero.toFixed(1)}" class="eje"></line>` +
+      `<path d="${area}" fill="url(#${id})"></path><polyline points="${pts.join(' ')}" class="trazo"></polyline>${puntos}</svg></figure>`;
+  }
+
+  /** Vista rápida para la portada: ventas por mes y resultado de cada mes del último ejercicio. */
+  function vistazo(filas) {
+    const ej = ejercicios(filas)[0];
+    if (!ej) return '';
+    const s = serieMensual(filas, ej);
+    if (!s.meses_con_datos) return '';
+    const ant = serieMensual(filas, ej - 1);
+    const anterior = ant.meses_con_datos ? ant : null;
+    return '<div class="mayor-graficas vistazo">' + columnas(s.meses, 'ventas', `Ventas por mes · ${ej}`, 'c-ventas', anterior, ej) +
+      columnas(s.meses, 'gastos', `Gastos por mes · ${ej}`, 'c-gastos', anterior, ej) + lineaResultado(s.meses, `Resultado de cada mes · ${ej}`, anterior, ej) + '</div>';
   }
 
   /** Bloque completo. filas: tabla guardada (o resumirPorMes). */
@@ -228,7 +297,8 @@
     const anterior = ant.meses_con_datos ? ant : null;
     let h = `<div class="mayor">`;
     h += `<ul class="mayor-lectura">${lectura(s, anterior).map((t) => `<li>${ESC(t)}</li>`).join('')}</ul>`;
-    h += '<div class="mayor-graficas">' + columnas(s.meses, 'ventas', `Ventas por mes · ${ejercicio}`, 'c-ventas') + columnas(s.meses, 'gastos', `Gastos por mes · ${ejercicio}`, 'c-gastos') + '</div>';
+    h += '<div class="mayor-graficas">' + columnas(s.meses, 'ventas', `Ventas por mes · ${ejercicio}`, 'c-ventas', anterior, ejercicio) + columnas(s.meses, 'gastos', `Gastos por mes · ${ejercicio}`, 'c-gastos', anterior, ejercicio) +
+      lineaResultado(s.meses, `Resultado de cada mes · ${ejercicio}`, anterior, ejercicio) + '</div>';
     h += `<div class="tabla-scroll"><table class="mayor-tabla"><thead><tr><th>Mes</th><th class="num">Ventas</th><th class="num">Otros ingresos</th><th class="num">Gastos</th><th class="num">Diferencia</th>${anterior ? `<th class="num">Ventas ${ejercicio - 1}</th>` : ''}</tr></thead><tbody>` +
       s.meses.map((m, i) => { const vacio = !(m.ventas || m.otros_ingresos || m.gastos); const c = (v) => (vacio ? '—' : eur(v));
         return `<tr><td>${MESES_LARGOS[i]}</td><td class="num">${c(m.ventas)}</td><td class="num">${c(m.otros_ingresos)}</td><td class="num">${c(m.gastos)}</td><td class="num ${m.diferencia < 0 ? 'neg' : ''}">${c(m.diferencia)}</td>${anterior ? `<td class="num">${eur(anterior.meses[i].ventas)}</td>` : ''}</tr>`; }).join('') +
@@ -238,5 +308,5 @@
     return h + '</div>';
   }
 
-  return { GRUPOS_7, tipoIngreso, importe, fecha, leerMayor, resumirPorMes, serieMensual, ejercicios, lectura, html };
+  return { GRUPOS_7, tipoIngreso, importe, fecha, leerMayor, resumirPorMes, serieMensual, ejercicios, lectura, html, vistazo };
 });

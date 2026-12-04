@@ -272,7 +272,15 @@
       `Tu negocio tiene ${fmt(g.activo_total, '€')} en bienes y derechos: ${pct(g.activo_no_corriente, g.activo_total)} % duraderos (inmovilizado) y ${pct(g.activo_corriente, g.activo_total)} % a corto plazo (almacén, clientes y bancos).`,
       `Se financia en un ${pct(g.patrimonio_neto, total)} % con dinero propio, un ${pct(g.pasivo_no_corriente, total)} % con deuda a largo plazo y un ${pct(g.pasivo_corriente, total)} % con deuda a corto plazo.`
     ];
-    return { titulo: 'Resumen del balance', frases, ...separar(ev) };
+    const graficos = [];
+    if (g.activo_no_corriente >= 0 && g.activo_corriente >= 0) graficos.push({ titulo: 'Lo que tiene tu negocio', partes: [
+      { nombre: 'Inmovilizado (duradero)', valor: (g.activo_no_corriente / g.activo_total) * 100, lineas: [fmt(g.activo_no_corriente, '€'), 'Locales, maquinaria, vehículos, equipos…'] },
+      { nombre: 'Corto plazo (almacén, clientes y bancos)', valor: (g.activo_corriente / g.activo_total) * 100, lineas: [fmt(g.activo_corriente, '€'), 'Se convierte en dinero en menos de un año'] }] });
+    if (total > 0 && g.patrimonio_neto >= 0) graficos.push({ titulo: 'Cómo se financia', partes: [
+      { nombre: 'Dinero propio', valor: (g.patrimonio_neto / total) * 100, lineas: [fmt(g.patrimonio_neto, '€'), 'Capital, reservas y beneficios no repartidos'] },
+      { nombre: 'Deuda a largo plazo', valor: (g.pasivo_no_corriente / total) * 100, lineas: [fmt(g.pasivo_no_corriente, '€'), 'Se devuelve en más de un año'] },
+      { nombre: 'Deuda a corto plazo', valor: (g.pasivo_corriente / total) * 100, lineas: [fmt(g.pasivo_corriente, '€'), 'Se paga en menos de un año'] }] });
+    return { titulo: 'Resumen del balance', frases, graficos, ...separar(ev) };
   }
 
   /** Resumen de la cuenta de pérdidas y ganancias: cuánto se vende, cuánto se gasta y qué queda. */
@@ -287,7 +295,16 @@
         ? `Al final te quedan ${p(g.resultado_ejercicio)} € de beneficio por cada 100 € vendidos (${fmt(g.resultado_ejercicio, '€')} en total).`
         : `Al final pierdes ${Math.abs(p(g.resultado_ejercicio))} € por cada 100 € vendidos (${fmt(g.resultado_ejercicio, '€')} en total).`
     ];
-    return { titulo: 'Resumen de la cuenta de pérdidas y ganancias', frases, ...separar(ev) };
+    const graficos = [];
+    const c = { compras: g.aprovisionamientos || 0, personal: g.gastos_personal || 0, otros: g.otros_gastos_explotacion || 0, beneficio: g.resultado_ejercicio || 0 };
+    const resto = v - c.compras - c.personal - c.otros - c.beneficio;
+    if (v > 0 && c.compras >= 0 && c.personal >= 0 && c.otros >= 0 && c.beneficio >= 0 && resto >= -0.01 * v) graficos.push({ titulo: 'De cada 100 € que vendes', unidad: '€', partes: [
+      { nombre: 'Compras y materiales', valor: (c.compras / v) * 100, lineas: [fmt(c.compras, '€') + ' en el periodo'] },
+      { nombre: 'Personal', valor: (c.personal / v) * 100, lineas: [fmt(c.personal, '€') + ' en el periodo'] },
+      { nombre: 'Otros gastos', valor: (c.otros / v) * 100, lineas: [fmt(c.otros, '€') + ' en el periodo', 'Alquileres, suministros, servicios…'] },
+      { nombre: 'Amortizaciones, intereses e impuestos', valor: (Math.max(0, resto) / v) * 100, lineas: [fmt(Math.max(0, resto), '€') + ' en el periodo'] },
+      { nombre: 'Beneficio', valor: (c.beneficio / v) * 100, color: '#16a34a', lineas: [fmt(c.beneficio, '€') + ' en el periodo', 'Lo que te queda al final'] }] });
+    return { titulo: 'Resumen de la cuenta de pérdidas y ganancias', frases, graficos, ...separar(ev) };
   }
 
   /** Todo junto, para pintar y para el asistente. */
@@ -325,7 +342,9 @@
   /** Tarjeta de resumen del balance o de la cuenta de resultados. */
   function htmlResumen(r) {
     if (!r) return '';
-    return `<section class="diag"><h3>${ESC(r.titulo)}</h3>${r.frases.map((f) => `<p>${ESC(f)}</p>`).join('')}` +
+    const G = typeof globalThis !== 'undefined' && globalThis.Graficos;
+    const graf = G && r.graficos && r.graficos.length ? `<div class="diag-graficos">${r.graficos.map((x) => G.pila(x.partes, { titulo: x.titulo, unidad: x.unidad || '%' })).join('')}</div>` : '';
+    return `<section class="diag"><h3>${ESC(r.titulo)}</h3>${r.frases.map((f) => `<p>${ESC(f)}</p>`).join('')}${graf}` +
       htmlListas(r, 'Ningún indicador de este bloque está en verde todavía.', 'Ningún indicador de este bloque está fuera de su rango recomendable.') + '</section>';
   }
 

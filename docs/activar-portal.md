@@ -12,8 +12,8 @@ Crea lo que el portal necesita: las preguntas al asistente, la plantilla de cump
 
 Supabase → **Authentication → URL Configuration**:
 
-- **Site URL**: `https://crm-negociosconclaridad.netlify.app/portal/`
-- **Redirect URLs** → Add URL: `https://crm-negociosconclaridad.netlify.app/portal/`
+- **Site URL**: `https://portal-negociosconclaridad.netlify.app/portal/`
+- **Redirect URLs** → Add URL: `https://portal-negociosconclaridad.netlify.app/portal/`
 
 Sirve para que los enlaces de invitación y de «he olvidado mi contraseña» lleven al portal y no a otra web. Si más adelante usas un dominio propio, añade también esa dirección.
 

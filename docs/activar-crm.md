@@ -20,7 +20,7 @@ Tiempo estimado: 15 minutos. No hace falta saber programar: son copiar y pegar.
 Edita [`assets/config.js`](../assets/config.js) con la **Project URL** y la clave **anon public** (Settings → API Keys, clave *publishable*). La clave *service_role* no se pone nunca en la web.
 
 ## 3. Entrar
-Abre `https://crm-negociosconclaridad.netlify.app/crm/`. La primera vez te pedirá escanear un código QR con Google Authenticator o similar (doble factor). Después, cada entrada pide contraseña + código del móvil.
+Abre `https://portal-negociosconclaridad.netlify.app/crm/`. La primera vez te pedirá escanear un código QR con Google Authenticator o similar (doble factor). Después, cada entrada pide contraseña + código del móvil.
 
 ## 4. Importar el Excel
 Menú **Importar Excel** → elige el archivo → revisa la vista previa y los avisos → **Importar**. Puedes repetirlo cuando actualices el Excel: los clientes con el mismo NIF se actualizan, no se duplican.

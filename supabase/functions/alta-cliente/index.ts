@@ -88,7 +88,7 @@ async function manejar(req) {
   const p = validarPeticion(await req.json().catch(() => ({})));
   if (p.error) return json({ error: p.error }, 400);
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
-  const portal = Deno.env.get('PORTAL_URL') || 'https://crm-negociosconclaridad.netlify.app/portal/';
+  const portal = Deno.env.get('PORTAL_URL') || 'https://portal-negociosconclaridad.netlify.app/portal/';
   const brevoListo = Boolean(Deno.env.get('BREVO_API_KEY') && Deno.env.get('REMITENTE_EMAIL'));
   const registrar = (cliente_id, accion) =>
     admin.from('registro_accesos').insert({ usuario_id: yo.user.id, accion: 'portal_' + accion, tabla: 'usuarios', cliente_id });

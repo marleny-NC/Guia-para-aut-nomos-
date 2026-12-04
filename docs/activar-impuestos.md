@@ -102,4 +102,6 @@ Comprobado con libros mayores reales de Shine y DELSOL: los totales leídos coin
 - **Obligación fiscal:** queda presentada, con el justificante si lo adjuntas.
 - **Tarea:** queda hecha, y el documento, si lo adjuntas, queda como trámite.
 
+Al escribir el título de un trámite te propongo los habituales según el tipo. En Seguridad Social: renovación de la tarifa plana, cambio de cuenta bancaria de domiciliación, alta de otra actividad (CNAE) en el RETA, cambio de base de cotización, cambio de domicilio, alta o baja en el RETA. También puedes escribir cualquier otro.
+
 La renovación de la tarifa plana no es un 036. Se pide a la Seguridad Social (art. 38 ter de la Ley 20/2007 del Trabajo Autónomo), por eso se guarda como «Seguridad Social».

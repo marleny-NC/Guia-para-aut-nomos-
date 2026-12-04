@@ -256,7 +256,7 @@
                 <div class="ayuda">Si es un 036, leo la fecha de presentación y un resumen de lo que se ha cambiado. Revísalo antes de guardar.</div><div id="tram-lectura"></div></div>
               <div class="campo"><label>Tipo *</label><select name="tipo"><option value="036">Modelo 036 (Hacienda)</option><option value="seguridad_social">Seguridad Social (tarifa plana, RETA…)</option><option value="otro">Otro trámite</option></select></div>
               <div class="campo"><label>Fecha *</label><input name="fecha" type="date" required></div>
-              <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required maxlength="160" placeholder="p. ej. Modelo 036 · Alta de actividad"></div>
+              <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required maxlength="160" list="sug-tramite" placeholder="Escribe o elige uno de la lista"><datalist id="sug-tramite"></datalist></div>
               <div class="campo" style="grid-column:1/-1"><label>Resumen para el cliente</label><textarea name="resumen" rows="3" maxlength="2000" placeholder="Corto: qué se ha hecho y desde cuándo."></textarea></div>
               <div style="grid-column:1/-1" id="tram-propuestas"></div>
               <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="visible" checked> Que el cliente lo vea y lo descargue en su portal</label>

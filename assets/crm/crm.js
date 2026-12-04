@@ -1153,7 +1153,7 @@
       const r = Justificante.leer036(await textoPdf(archivo));
       const f = ft.elements;
       if (!r.modelo && !r.causas.length) return aviso(caja, 'info', 'No parece un 036 de la sede de la AEAT. Rellena los datos a mano.');
-      f.tipo.value = r.modelo === '037' ? 'otro' : '036';
+      f.tipo.value = r.modelo === '037' ? 'otro' : '036'; pintarSugerencias();
       if (r.fecha_presentacion) f.fecha.value = r.fecha_presentacion;
       f.titulo.value = r.titulo;
       f.resumen.value = r.resumen;
@@ -1178,10 +1178,20 @@
     } catch (e) { aviso(caja, 'ko', 'No he podido leer el PDF: ' + errorTexto(e) + ' Rellena los datos a mano.'); }
   }
   ft.elements.archivo.addEventListener('change', (ev) => leerPdfTramite(ev.target.files[0]));
+  // Títulos habituales según el tipo (se puede escribir cualquier otro)
+  const SUGERENCIAS_TRAMITE = {
+    '036': ['Modelo 036 · Alta de actividad', 'Modelo 036 · Baja de actividad', 'Modelo 036 · Alta en el modelo 111', 'Modelo 036 · Cambio de domicilio fiscal', 'Modelo 036 · Modificación censal'],
+    seguridad_social: ['Renovación de la tarifa plana', 'Cambio de cuenta bancaria de domiciliación de cuotas', 'Alta de otra actividad (CNAE) en el RETA',
+      'Cambio de base de cotización', 'Cambio de domicilio en la Seguridad Social', 'Alta en el RETA', 'Baja en el RETA'],
+    otro: []
+  };
+  const pintarSugerencias = () => { $('#sug-tramite').innerHTML = (SUGERENCIAS_TRAMITE[ft.elements.tipo.value] || []).map((x) => `<option value="${esc(x)}">`).join(''); };
+  ft.elements.tipo.addEventListener('change', pintarSugerencias);
+  pintarSugerencias();
 
   async function cargarTramites() {
     if (!actual) return;
-    if (!ft.elements.archivo.files.length) { ft.reset(); ft.elements.fecha.value = hoy(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null; }
+    if (!ft.elements.archivo.files.length) { ft.reset(); ft.elements.fecha.value = hoy(); pintarSugerencias(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null; }
     const r = await sb.from('tramites').select('*').eq('cliente_id', actual.id).order('fecha', { ascending: false });
     if (r.error) { $('#l-tramites').innerHTML = `<li><div class="mensaje info">Para guardar trámites, ejecuta primero <strong>db/fase8.sql</strong> en Supabase (${esc(errorTexto(r.error))}).</div></li>`; return; }
     tramites = r.data || [];
@@ -1233,7 +1243,7 @@
       ruta = null;
       const hechas = lectura036 ? await aplicarPropuestas036(lectura036) : [];
       $('#d-tramite').open = false;
-      ft.reset(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null;
+      ft.reset(); pintarSugerencias(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null;
       aviso('#app-msg', 'ok', 'Trámite guardado' + (f.elements.visible.checked ? ' y visible en su portal.' : '.') + (hechas.length ? ' En la ficha: ' + hechas.join('; ') + '.' : ''));
       if (hechas.length) cargarSubtablas();
       await cargarTramites();

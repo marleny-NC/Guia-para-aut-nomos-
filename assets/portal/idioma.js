@@ -792,6 +792,10 @@
     'IVA trimestral': 'Quarterly VAT',
     'Presentado ✓': 'Filed ✓',
     'Margen neto': 'Net margin',
+    'Tu portal del cliente': 'Your client portal',
+    'Tus números, tus impuestos y las recomendaciones de tu asesora, en un solo lugar privado y seguro. Entra cuando quieras, desde el ordenador o el móvil.': 'Your figures, your taxes and your advisor’s recommendations, in one private and secure place. Sign in whenever you like, from your computer or your phone.',
+    'Próximo plazo': 'Next deadline',
+    '20 de enero': '20 January',
   };
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();

@@ -169,7 +169,7 @@
         ? 'Este es el portal de clientes. Tu acceso de asesora está en /crm/.'
         : 'Tu usuario no está vinculado a ningún cliente. Habla con tu asesora.');
     }
-    const { data: c } = await sb.from('clientes').select('id, razon_social, forma_juridica, nombre_saludo').eq('id', u.cliente_id).maybeSingle();
+    const { data: c } = await sb.from('clientes').select('id, razon_social, forma_juridica, nombre_saludo, comunidad_autonoma').eq('id', u.cliente_id).maybeSingle();
     cliente = c || { id: u.cliente_id, razon_social: '' };
     cliente.nombre_usuario = u.nombre;
     $('#v-acceso').classList.add('oculto');
@@ -185,8 +185,8 @@
   // Asistente de preguntas: encendido (2026-12-02) con topes de 20 preguntas al mes por
   // cliente. Para ocultarlo del portal, poner false.
   const ASISTENTE_ACTIVO = true;
-  if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); $('#m-ia').remove(); }
-  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: () => Promise.all([cargarImpuestos(), cargarFiscalidad()]), documentos: cargarDocumentos, cuenta: cargarCuenta };
+  if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); $$('#m-ia, .ia-caja').forEach((x) => x.remove()); }
+  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: () => Promise.all([cargarImpuestos(), cargarFiscalidad()]), subvenciones: cargarSubvenciones, documentos: cargarDocumentos, cuenta: cargarCuenta };
   if (ASISTENTE_ACTIVO) CARGAR.asistente = () => {};
   async function irA(vista) {
     Object.keys(CARGAR).forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
@@ -412,9 +412,19 @@
     const lista = noticias.filter((n) => !categoria || n.categoria === categoria);
     $('#l-novedades').innerHTML = lista.map((n) => `<div class="aviso-card"><span class="etiqueta">${esc(CATEGORIAS[n.categoria] || n.categoria)}</span>
       <h3 style="margin-top:6px">${esc(n.titulo)}</h3><p style="margin:0;white-space:pre-line">${esc(n.resumen)}</p>
-      ${n.fuente_url ? `<div class="meta">Fuente oficial: ${enlaceSeguro(n.fuente_url)}${n.fuente_fecha ? ` (${fechaES(n.fuente_fecha)})` : ''}</div>` : ''}</div>`).join('')
+      ${n.fuente_url ? `<div class="meta">Fuente oficial: ${enlaceSeguro(n.fuente_url)}${n.fuente_fecha ? ` (${fechaES(n.fuente_fecha)})` : ''}</div>` : ''}
+      ${ASISTENTE_ACTIVO ? `<div class="fila-botones ia-fila"><button type="button" class="btn btn-ia" data-noticia-ia="${noticias.indexOf(n)}">✦ Preguntar a la IA</button>
+        <button type="button" class="btn" data-noticia-ia="${noticias.indexOf(n)}" data-q="¿Qué ideas prácticas puedo sacar de esta noticia para mi negocio?">¿Qué ideas saco?</button></div>` : ''}</div>`).join('')
       || '<p>No hay noticias para tu perfil todavía.</p>';
   }
+  $('#l-novedades').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-noticia-ia]');
+    if (!b) return;
+    const n = noticias[Number(b.dataset.noticiaIa)];
+    if (!n) return;
+    abrirChat({ tema: 'noticia', noticia: n, etiqueta: 'Noticia: ' + n.titulo },
+      b.dataset.q || '¿Cómo me afecta esta noticia a mi negocio y qué debería tener en cuenta?');
+  });
   $('#filtro-noticias').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-cat]');
     if (!b) return;
@@ -570,6 +580,66 @@
   }
 
   // ===========================================================================
+  // SUBVENCIONES (Base de Datos Nacional de Subvenciones, a través de /api/subvenciones)
+  // ===========================================================================
+  let subv = null;              // { comunidad, estatales, autonomicas, actualizado }
+  let subvFiltro = '';          // '', 'autonomica', 'estatal', 'encaja'
+  let palabrasAct = null;       // palabras de sus actividades, para marcar «encaja con tu actividad»
+  const sinAcentos = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const VACIAS = new Set(['servicios', 'actividades', 'actividad', 'otros', 'otras', 'comercio', 'venta', 'ncop']);
+  const encajaAct = (titulo) => (palabrasAct || []).some((p) => sinAcentos(titulo).includes(p.slice(0, Math.max(5, p.length - 2))));
+
+  async function cargarSubvenciones() {
+    if (!palabrasAct) {
+      const { data } = await sb.from('actividades').select('descripcion').is('fecha_baja', null);
+      palabrasAct = [...new Set((data || []).map((a) => sinAcentos(a.descripcion)).join(' ').split(/[^a-zñ0-9]+/).filter((p) => p.length >= 5 && !VACIAS.has(p)))];
+    }
+    if (!subv) {
+      $('#l-subvenciones').innerHTML = '<div class="mensaje info">Buscando las convocatorias más recientes…</div>';
+      const r = await fetch('/api/subvenciones?comunidad=' + encodeURIComponent(cliente.comunidad_autonoma || ''));
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { $('#l-subvenciones').innerHTML = `<div class="mensaje ko">${esc(d.error || 'No se han podido cargar las subvenciones. Prueba más tarde.')}</div>`; return; }
+      subv = d;
+      registrar('select', 'subvenciones');
+    }
+    pintarSubvenciones();
+  }
+  function pintarSubvenciones() {
+    const todas = [...subv.autonomicas, ...subv.estatales].map((x) => ({ ...x, encaja: encajaAct(x.titulo), nueva: diasHasta(x.fecha) != null && diasHasta(x.fecha) >= -7 }));
+    const nEnc = todas.filter((x) => x.encaja).length;
+    $('#s-actualizado').textContent = subv.actualizado ? 'Revisado ' + new Date(subv.actualizado).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    $('#s-kpis').innerHTML = [
+      [subv.comunidad ? 'De ' + subv.comunidad : 'De tu comunidad', subv.autonomicas.length, 'autonomica'],
+      ['Del Estado', subv.estatales.length, 'estatal'],
+      ['Nuevas esta semana', todas.filter((x) => x.nueva).length, 'nueva'],
+      ['Encajan con tu actividad', nEnc, 'encaja']
+    ].map(([t, n, f]) => `<button type="button" class="kpi kpi-boton${subvFiltro === f ? ' activo' : ''}" data-sfiltro="${f}"><div class="t">${esc(t)}</div><div class="v">${n}</div><div class="s">${subvFiltro === f ? "Filtrando · pulsa para quitar" : "Pulsa para filtrar"}</div></button>`).join('');
+    $('#s-filtro').innerHTML = [['', 'Todas'], ['autonomica', subv.comunidad || 'Mi comunidad'], ['estatal', 'Estatales'], ['nueva', 'Nuevas'], ['encaja', 'Encajan conmigo']]
+      .map(([f, t]) => `<button type="button" class="btn${subvFiltro === f ? ' btn-oro' : ''}" data-sfiltro="${f}">${esc(t)}</button>`).join('');
+    const q = sinAcentos($('#s-buscar').value.trim());
+    const lista = todas.filter((x) => (!subvFiltro || (subvFiltro === 'encaja' ? x.encaja : subvFiltro === 'nueva' ? x.nueva : x.nivel === subvFiltro))
+      && (!q || sinAcentos(x.titulo + ' ' + x.organismo).includes(q)))
+      .sort((a, b) => (b.encaja - a.encaja) || String(b.fecha).localeCompare(String(a.fecha)));
+    $('#l-subvenciones').innerHTML = lista.map((x) => `<div class="aviso-card subv-card">
+      <div class="subv-etiquetas"><span class="etiqueta ${x.nivel === 'estatal' ? 'subv-estatal' : 'subv-ccaa'}">${esc(x.ambito)}</span>
+        ${x.nueva ? '<span class="etiqueta activo">Nueva</span>' : ''}${x.encaja ? '<span class="ahorro">Encaja con tu actividad</span>' : ''}</div>
+      <h3 style="margin-top:6px">${esc(x.titulo)}</h3>
+      <div class="meta">Convoca: ${esc(x.organismo)} · Publicada el ${fechaES(x.fecha)} · Fuente: Base de Datos Nacional de Subvenciones</div>
+      <div class="fila-botones ia-fila"><a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Ver convocatoria oficial</a>
+        ${ASISTENTE_ACTIVO ? `<button type="button" class="btn btn-ia" data-subv-ia="${esc(x.id)}">✦ ¿Me encaja? Pregunta a la IA</button>` : ''}</div></div>`).join('')
+      || `<p>No hay convocatorias con ese filtro${subvFiltro === 'encaja' ? '. Prueba «Todas»: la marca «Encaja» solo busca palabras de tu actividad en el título' : ''}.</p>`;
+  }
+  $('#vista-subvenciones').addEventListener('click', (ev) => {
+    const f = ev.target.closest('[data-sfiltro]');
+    if (f) { subvFiltro = subvFiltro === f.dataset.sfiltro && f.classList.contains('kpi') ? '' : f.dataset.sfiltro; return pintarSubvenciones(); }
+    const b = ev.target.closest('[data-subv-ia]');
+    if (!b || !subv) return;
+    const x = [...subv.autonomicas, ...subv.estatales].find((s) => s.id === b.dataset.subvIa);
+    if (x) abrirChat({ tema: 'subvenciones', subvencion: x, etiqueta: 'Ayuda: ' + x.titulo }, '¿Podría encajar esta ayuda con mi negocio? ¿Qué suelen pedir y qué debería preparar?');
+  });
+  $('#s-buscar').addEventListener('input', () => subv && pintarSubvenciones());
+
+  // ===========================================================================
   // DOCUMENTOS
   // ===========================================================================
   const TIPOS_DOC = { alta_censal: 'Alta de autónomo o censal', escrituras: 'Escrituras y estatutos', certificado: 'Certificado', contrato: 'Contrato', licencia: 'Licencia o permiso', otro_empresa: 'Otro documento de empresa', factura_emitida: 'Facturas emitidas', factura_recibida: 'Facturas recibidas', extracto: 'Extracto del banco', nomina: 'Nóminas y seguros sociales', justificante: 'Justificante o notificación', otro: 'Otro' };
@@ -621,7 +691,29 @@
   // ===========================================================================
   // ASISTENTE
   // ===========================================================================
-  const historial = [];
+  let historial = [];
+  let tema = { tema: 'numeros' };      // de qué se está hablando: números, una noticia o las subvenciones
+  function ponerTema(t) {
+    const nuevo = t || { tema: 'numeros' };
+    if (nuevo.tema !== tema.tema || nuevo.etiqueta !== tema.etiqueta) { historial = []; $('#chat').innerHTML = ''; }   // conversación nueva para cada tema
+    tema = nuevo;
+    const caja = $('#chat-tema');
+    if (tema.tema === 'numeros') { caja.classList.add('oculto'); caja.innerHTML = ''; return; }
+    caja.classList.remove('oculto');
+    caja.innerHTML = `<span>Hablando de: <strong>${esc(tema.etiqueta || 'ayudas y subvenciones')}</strong></span>
+      <button type="button" class="btn" id="b-tema-fuera">Volver a mis números</button>`;
+  }
+  $('#chat-tema').addEventListener('click', (ev) => {
+    if (ev.target.id !== 'b-tema-fuera') return;
+    ponerTema(null);
+    burbuja('asistente', 'Perfecto, volvemos a tus números. ¿Qué quieres saber?');
+  });
+  /** Abre la vista de la IA con un tema (noticia, subvenciones…) y lanza la primera pregunta. */
+  async function abrirChat(t, pregunta) {
+    await irA('asistente');
+    ponerTema(t);
+    if (pregunta) preguntar(pregunta);
+  }
   function burbuja(rol, texto, clase = '') {
     const div = document.createElement('div');
     div.className = `burbuja ${rol} ${clase}`.trim();
@@ -637,21 +729,22 @@
     if (!pregunta) return;
     $('#chat-sugerencias').classList.add('oculto');
     burbuja('cliente', pregunta);
-    const espera = burbuja('asistente', 'Pensando con tus números… (puede tardar hasta un minuto)', 'pensando');
+    const espera = burbuja('asistente', tema.tema === 'numeros' ? 'Pensando con tus números… (unos segundos)' : 'Leyendo y pensando… (unos segundos)', 'pensando');
     $('#f-chat button').disabled = true;
     try {
-      const { data, error } = await sb.functions.invoke('asistente', { body: { pregunta, historial: historial.slice(-4) } });
-      let respuesta = data && data.respuesta;
-      if (error) {
-        let msg = 'El asistente no está disponible ahora mismo. Inténtalo más tarde.';
-        try { const c = await error.context.json(); if (c && c.error) msg = c.error; } catch (e) { /* sin detalle */ }
-        throw new Error(msg);
-      }
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) throw new Error('Tu sesión ha caducado. Vuelve a entrar.');
+      const cuerpo = { pregunta, historial: historial.slice(-4), tema: tema.tema };
+      if (tema.noticia) cuerpo.noticia = { titulo: tema.noticia.titulo, resumen: tema.noticia.resumen, categoria: tema.noticia.categoria, fuente_url: tema.noticia.fuente_url, fuente_fecha: tema.noticia.fuente_fecha };
+      if (tema.subvencion) cuerpo.subvencion = { titulo: tema.subvencion.titulo, organismo: tema.subvencion.organismo, url: tema.subvencion.url };
+      const r = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(cuerpo) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) throw new Error(data.error || 'El asistente no está disponible ahora mismo. Inténtalo más tarde.');
+      const respuesta = data.respuesta || '';
       espera.classList.remove('pensando');
-      espera.textContent = limpiarFormato(respuesta || '');
-      historial.push({ rol: 'cliente', texto: pregunta }, { rol: 'asistente', texto: respuesta || '' });
-      if (data.restantes != null) $('#chat-restantes').textContent = data.restantes_hoy != null && data.restantes_hoy < data.restantes
-        ? `Te quedan ${data.restantes_hoy} preguntas hoy.` : `Te quedan ${data.restantes} preguntas este mes.`;
+      espera.textContent = limpiarFormato(respuesta);
+      historial.push({ rol: 'cliente', texto: pregunta }, { rol: 'asistente', texto: respuesta });
+      if (data.restantes != null) $('#chat-restantes').textContent = `Te quedan ${data.restantes} preguntas este mes.`;
     } catch (e) {
       espera.classList.remove('pensando');
       espera.classList.add('error');
@@ -662,6 +755,11 @@
   $('#f-chat').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#chat-pregunta').value; $('#chat-pregunta').value = ''; preguntar(t); });
   $('#chat-pregunta').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('#f-chat').requestSubmit(); } });
   $('#chat-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) preguntar(ev.target.textContent); });
+  // Caja «Pregunta a la IA sobre tus números» (Mis números)
+  $('#n-ia-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) abrirChat(null, ev.target.textContent); });
+  $('#f-n-ia').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#n-ia-pregunta').value.trim(); if (!t) return; $('#n-ia-pregunta').value = ''; abrirChat(null, t); });
+  // Caja «Pregunta a la IA por las ayudas» (Subvenciones)
+  $('#s-ia-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) abrirChat({ tema: 'subvenciones', etiqueta: 'ayudas y subvenciones' }, ev.target.textContent); });
   }
 
   // ===========================================================================

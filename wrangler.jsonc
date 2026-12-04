@@ -1,14 +1,31 @@
 // Configuración de Cloudflare: publica la web (CRM y portal) como archivos estáticos.
 // Cloudflare la vuelve a publicar sola cada vez que se guarda un cambio en "main".
+// worker/index.js solo atiende /api/... (IA del portal y subvenciones); el resto son archivos tal cual.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "portal-negociosconclaridad",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": ".",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "none"
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*"]
   },
+  // IA gratuita de Cloudflare (plan Free: 10.000 «neuronas» al día; al llegar al límite se corta, nunca cobra)
+  "ai": { "binding": "AI" },
+  // Contadores de preguntas por cliente y día
+  "kv_namespaces": [{ "binding": "LIMITES", "id": "ae1307012af840edbdce5f196b17404b" }],
+  "vars": {
+    // Públicos por diseño (los mismos que assets/config.js). Nunca poner aquí la clave service_role.
+    "SUPABASE_URL": "https://akljwhvuqfnafracwkbn.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_MvLDpGDLahxtQ7FFP9-J9A_p8AgadgE",
+    "ASISTENTE_ACTIVO": "true",
+    "ASISTENTE_LIMITE_MENSUAL": "20",
+    "ASISTENTE_LIMITE_DIARIO_TOTAL": "150"
+  },
+  "observability": { "enabled": true },
   "workers_dev": true,
   "preview_urls": false
 }

@@ -10,6 +10,7 @@ CRM del despacho, portal del cliente, motor de noticias y felicitaciones.
 |---|---|
 | `crm/`, `portal/`, `assets/` | La web: panel de la asesora (`/crm/`) y portal del cliente (`/portal/`). |
 | `db/` | Estructura de la base de datos (`esquema.sql` y las fases 3 a 8). |
+| `worker/` | Servidor de Cloudflare: IA gratuita del portal (`/api/asistente`, Workers AI) y subvenciones (`/api/subvenciones`, BDNS). |
 | `supabase/functions/` | Funciones del servidor: alta de clientes, motor de noticias, felicitaciones. |
 | `docs/` | Guías de activación, arquitectura y fuentes de los ratios. |
 | `tests/` | Pruebas automáticas (`node --test tests/*.test.js tests/*.test.mjs`). |

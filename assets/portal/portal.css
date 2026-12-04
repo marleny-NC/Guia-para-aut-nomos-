@@ -63,3 +63,40 @@ main { max-width: 1000px; }
   header.barra nav { width: auto; flex: 1 1 0; }
   header.barra .btn-idioma { align-self: flex-start; margin-top: 4px; }
 }
+
+/* ---- IA del portal y subvenciones (2026-12-04) ---- */
+.ia-cab { display: flex; gap: 14px; align-items: flex-start; }
+.ia-cab h2 { margin-bottom: 4px; }
+.ia-icono { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; color: #fff;
+  background: linear-gradient(135deg, var(--oro, #d4af37), #b8901f); box-shadow: 0 8px 22px rgba(212, 175, 55, .35); }
+.ia-caja { border: 1px solid rgba(212, 175, 55, .45); background: linear-gradient(135deg, rgba(212, 175, 55, .10), rgba(255, 255, 255, .6)); }
+.ia-caja .en-linea { display: flex; gap: 8px; align-items: flex-end; }
+.ia-caja .en-linea .campo { flex: 1; margin: 0; }
+.ia-caja .sugerencias .btn { transition: transform .15s, box-shadow .15s; }
+.ia-caja .sugerencias .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(11, 26, 48, .12); }
+.btn.btn-ia { border-color: rgba(212, 175, 55, .6); color: var(--navy); background: rgba(212, 175, 55, .14); font-weight: 600; }
+.btn.btn-ia:hover { background: rgba(212, 175, 55, .28); }
+.ia-fila { margin-top: 10px; flex-wrap: wrap; }
+.chat-tema { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 8px 12px;
+  border-radius: 12px; background: rgba(212, 175, 55, .14); border: 1px solid rgba(212, 175, 55, .4); font-size: 13px; }
+.chat-tema strong { color: var(--navy); }
+.fila-filtros { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.s-buscar { margin: 0; min-width: 240px; flex: 0 1 320px; }
+.kpi-boton { text-align: left; cursor: pointer; font: inherit; border: 1px solid var(--linea); width: 100%; }
+.kpi-boton.activo { outline: 2px solid var(--oro, #d4af37); outline-offset: 2px; }
+.subv-etiquetas { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.subv-etiquetas .ahorro { margin: 0; }
+.etiqueta.subv-estatal { background: #e0e7ff; color: #3730a3; }
+.etiqueta.subv-ccaa { background: #fef3c7; color: #92400e; }
+.subv-card { transition: transform .15s, box-shadow .15s; }
+.subv-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(11, 26, 48, .12); }
+@media (max-width: 640px) { .ia-caja .en-linea { flex-direction: column; align-items: stretch; } .s-buscar { min-width: 0; flex: 1 1 100%; } }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+/* Icono de «Subvenciones» en el menú (monedas) */
+#menu [data-vista="subvenciones"] { --ico: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cellipse cx=%229%22 cy=%227%22 rx=%226%22 ry=%223%22/%3E%3Cpath d=%22M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7%22/%3E%3Cpath d=%22M3 12v5c0 1.7 2.7 3 6 3 1.4 0 2.7-.2 3.7-.6%22/%3E%3Ccircle cx=%2217.5%22 cy=%2216.5%22 r=%224.5%22/%3E%3Cpath d=%22M17.5 14.5v4M15.5 16.5h4%22/%3E%3C/svg%3E"); }
+/* Móvil: con 7 apartados, el menú de abajo se desliza en horizontal en vez de apretar las palabras */
+@media (max-width: 720px) {
+  #v-app header.barra nav { justify-content: flex-start; scrollbar-width: none; }
+  #v-app header.barra nav::-webkit-scrollbar { display: none; }
+  #v-app header.barra nav button { flex: 0 0 auto; min-width: 66px; max-width: 84px; }
+}

@@ -781,6 +781,17 @@
     'Gasto': 'Expense',
     'Neto pagado': 'Net paid',
     'Margen': 'Margin',
+    // --- Entrada rediseñada ---
+    'Tus números, claros.': 'Your numbers, clear.',
+    'Tus impuestos, al día.': 'Your taxes, up to date.',
+    'Tu espacio privado para ver cómo va tu negocio, qué impuestos vienen y qué te recomienda tu asesora, cuando quieras y desde cualquier dispositivo.': 'Your private space to see how your business is doing, which taxes are coming and what your advisor recommends, whenever you like and from any device.',
+    'Datos cifrados en la Unión Europea': 'Data encrypted in the European Union',
+    'Gráficos claros de tus ventas y gastos': 'Clear charts of your sales and expenses',
+    'Avisos antes de cada plazo de impuestos': 'Reminders before every tax deadline',
+    'Fiscal y financiero': 'Tax and finance',
+    'IVA trimestral': 'Quarterly VAT',
+    'Presentado ✓': 'Filed ✓',
+    'Margen neto': 'Net margin',
   };
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();

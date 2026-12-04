@@ -253,3 +253,27 @@ select ejercicio, cuenta from mayor_mensual order by cuenta;
 update mayor_mensual set haber = 1 returning id;
 delete from mayor_mensual returning id;
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- Fase 8: trámites (036, Seguridad Social…)
+-- ---------------------------------------------------------------------------
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into tramites (cliente_id, tipo, titulo, resumen, fecha, visible_cliente, aviso) values
+  (:'c1', '036', 'Modelo 036 · Alta de actividad', 'Alta de la actividad ficticia.', '2027-03-01', true, null),
+  (:'c1', 'seguridad_social', 'Renovación de la tarifa plana', null, '2027-03-02', false, 'tarifa_plana:2027-03-31'),
+  (:'c2', '036', 'Modelo 036 · Modificación censal', null, '2027-03-03', true, null);
+\set ON_ERROR_STOP 0
+\echo '--- fase 8: deben fallar 2: tipo desconocido y título vacío'
+insert into tramites (cliente_id, tipo, titulo, fecha) values (:'c1', 'xyz', 'Algo', '2027-01-01');
+insert into tramites (cliente_id, tipo, titulo, fecha) values (:'c1', 'otro', '', '2027-01-01');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+\echo '--- fase 8: el cliente 1 no puede crear trámites (falla 1)'
+insert into tramites (cliente_id, tipo, titulo, fecha) values (:'c1', 'otro', 'Mío', '2027-01-01');
+\set ON_ERROR_STOP 1
+\echo '--- fase 8: cliente 1 ve solo su trámite visible (1 fila: Alta de actividad)'
+select titulo from tramites order by fecha;
+\echo '--- fase 8: cliente 1 no puede cambiar ni borrar (0; 0)'
+update tramites set titulo = 'x' returning id;
+delete from tramites returning id;
+reset role;

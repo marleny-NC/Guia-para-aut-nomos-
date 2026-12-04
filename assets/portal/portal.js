@@ -186,7 +186,7 @@
   // cliente. Para ocultarlo del portal, poner false.
   const ASISTENTE_ACTIVO = true;
   if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); $('#m-ia').remove(); }
-  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: () => Promise.all([cargarImpuestos(), cargarFiscalidad()]), documentos: cargarDocumentos, cuenta: cargarCuenta };
+  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: () => Promise.all([cargarImpuestos(), cargarTramites(), cargarFiscalidad()]), documentos: cargarDocumentos, cuenta: cargarCuenta };
   if (ASISTENTE_ACTIVO) CARGAR.asistente = () => {};
   async function irA(vista) {
     Object.keys(CARGAR).forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
@@ -469,7 +469,7 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs-3.11.174/pdf.worker.min.js';
       const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()), isEvalSupported: false }).promise;
       const pags = [];
-      for (let i = 1; i <= Math.min(doc.numPages, 6); i++) pags.push((await (await doc.getPage(i)).getTextContent()).items);
+      for (let i = 1; i <= Math.min(doc.numPages, 15); i++) pags.push((await (await doc.getPage(i)).getTextContent()).items);
       const r = Justificante.leer(Justificante.textoPorLineas(pags), Object.keys(Impuestos.MODELOS));
       if (r.modelo) { $('#sd-modelo').value = Impuestos.MODELOS[r.modelo] ? r.modelo : 'otro'; $('#sd-modelo').dispatchEvent(new Event('change')); }
       if (r.ejercicio) $('#sd-ejercicio').value = r.ejercicio;
@@ -542,6 +542,28 @@
     const { data, error } = await sb.storage.from('documentos').createSignedUrl(d.archivo_path, 60, { download: `modelo-${d.modelo}-${d.periodo}-${d.ejercicio}.pdf` });
     if (error) return aviso('#app-msg', 'ko', errorTexto(error));
     registrar('descarga', 'declaraciones');
+    location.href = data.signedUrl;
+  });
+
+  // Trámites (036, Seguridad Social…) que la asesora ha marcado como visibles
+  let tramites = [];
+  async function cargarTramites() {
+    const { data, error } = await sb.from('tramites').select('id, tipo, titulo, resumen, fecha, archivo_path').order('fecha', { ascending: false });
+    if (error) { $('#c-tramites').classList.add('oculto'); return; }   // aún sin activar: no se muestra la tarjeta
+    tramites = data || [];
+    registrar('select', 'tramites');
+    $('#c-tramites').classList.toggle('oculto', !tramites.length);
+    $('#l-tramites').innerHTML = tramites.map((t) => `<li><div><strong>${esc(t.titulo)}</strong>
+      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · ' + esc(t.resumen) : ''}</div></div>
+      <div class="fila-botones">${t.archivo_path ? `<button class="btn" data-tram-doc="${esc(t.id)}">Descargar</button>` : ''}</div></li>`).join('');
+  }
+  $('#l-tramites').addEventListener('click', async (ev) => {
+    const t = tramites.find((x) => x.id === ev.target.dataset.tramDoc);
+    if (!t) return;
+    const ext = (t.archivo_path.match(/\.([a-z0-9]+)$/i) || [, 'pdf'])[1];
+    const { data, error } = await sb.storage.from('documentos').createSignedUrl(t.archivo_path, 60, { download: `tramite-${t.fecha}.${ext}` });
+    if (error) return aviso('#app-msg', 'ko', errorTexto(error));
+    registrar('descarga', 'tramites');
     location.href = data.signedUrl;
   });
 

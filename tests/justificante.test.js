@@ -102,3 +102,52 @@ test('303 con resultado cero pero cuotas pendientes: a compensar con el saldo a 
   const r2 = J.leer('Modelo 303 NEGATIVA La autenticidad de este documento Ejercicio 2026 Período 3T importe a compensar 72 C 200,00 pendientes para periodos posteriores (110 - 78) ... 87 100,50', MODELOS);
   assert.deepEqual([r2.tipo_resultado, r2.importe], ['compensar', 300.5]);
 });
+
+// Modelo 036 con datos ficticios, imitando el texto que sale del PDF de la sede (líneas rehechas).
+const C036_ACT = [
+  'INFORMACIÓN DE LA PRESENTACIÓN DE LA DECLARACIÓN', 'Modelo 036', 'Presentación realizada el: 05-03-2027 a las 10:00:00',
+  'Número de justificante: 0360000000001', 'La autenticidad de este documento puede ser comprobada',
+  '1. Causas de presentación', '111 Alta en el censo de empr esarios, profesionales y retenedores.',
+  '127 X Modificación datos r elativos a actividades económicas y locales. (página 4)', '131 Modificación datos r elativos al Impuesto sobre el Valor Añadido. (página 5)',
+  '4. Declaración de actividades económicas y locales',
+  '400 ACTIVIDAD FICTICIA DE PRUEBA 402 999 2 403 PROFESIONALES 404 A05',
+  'Causa de presentación 405 X Alta Fecha 406 01/03/2027 N.º referencia 407', '408 Baja Fecha 409 N.º referencia 410',
+  'Causa de presentación 424 Alta Fecha 425 N.º referencia 426'
+].join('\n');
+const C036_RET = [
+  'Modelo 036', 'Presentación realizada el: 10-04-2027 a las 18:00:00', 'Número de justificante: 0360000000002',
+  '136 X Modificación datos relativos a retenciones e ingresos a cuenta. (página 7)', '137 Modificación datos relativos a otros Impuestos y registros. (página 7)',
+  'Obligación de realizar retenciones o ingresos a cuenta sobre rendimientos del trabajo personal (modelo 111) ......... 700 720',
+  'u otras actividades económicas, premios, determinadas imputaciones de renta o determinadas ganancias patrimoniales (modelo 111) ..... 701 X 721 01/04/2027',
+  'inmuebles urbanos (modelo 115) ........................ 702 722 X 31/03/2027'
+].join('\n');
+
+test('036: alta de actividad con su epígrafe y fecha, y propuesta de título', () => {
+  const r = J.leer036(C036_ACT);
+  assert.equal(r.modelo, '036');
+  assert.equal(r.fecha_presentacion, '2027-03-05');
+  assert.deepEqual(r.causas.map((c) => c.casilla), [127]);     // la 111 no lleva X: no cuenta
+  assert.equal(r.actividades.length, 1);
+  assert.deepEqual({ ...r.actividades[0] }, { descripcion: 'ACTIVIDAD FICTICIA DE PRUEBA', epigrafe: '999', seccion: 2, accion: 'alta', fecha: '2027-03-01' });
+  assert.equal(r.titulo, 'Modelo 036 · Alta de actividad (epígrafe 999)');
+  assert.equal(r.resumen, 'Alta de la actividad «Actividad ficticia de prueba» (epígrafe IAE 999, actividad profesional) desde el 01/03/2027.');
+});
+
+test('036: altas y bajas en retenciones (111 y 115) sin repetir la causa genérica', () => {
+  const r = J.leer036(C036_RET);
+  assert.deepEqual(r.obligaciones, [
+    { modelo: '111', que: 'retenciones a profesionales y otras actividades', accion: 'alta', fecha: '2027-04-01' },
+    { modelo: '115', que: 'retenciones de alquileres', accion: 'baja', fecha: '2027-03-31' }
+  ]);
+  assert.equal(r.titulo, 'Modelo 036 · Modificación censal');
+  assert.doesNotMatch(r.resumen, /Cambio en retenciones/);
+  assert.match(r.resumen, /Baja en retenciones de alquileres \(modelo 115\) con fecha 31\/03\/2027/);
+});
+
+test('036: una causa sin detalle leído se resume con su nombre; un PDF que no es 036 no inventa nada', () => {
+  const r = J.leer036('Modelo 036\nPresentación realizada el: 02-02-2027\n122 X Modificación domicilio fiscal. (páginas 2A, 2B y 2C)');
+  assert.equal(r.resumen, 'Cambio de domicilio fiscal.');
+  const v = J.leer036('Hola, esto es otra cosa');
+  assert.equal(v.modelo, null);
+  assert.deepEqual([v.causas, v.actividades, v.obligaciones], [[], [], []]);
+});

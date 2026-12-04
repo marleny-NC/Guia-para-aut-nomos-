@@ -82,3 +82,24 @@ Cómo se cuenta:
 Protección de datos: los conceptos, documentos y contrapartidas (nombres de clientes y proveedores) se leen en tu navegador y **no se guardan**. Solo se guarda el total de cada cuenta por mes.
 
 Comprobado con libros mayores reales de Shine y DELSOL: los totales leídos coinciden al céntimo con las filas «Total ejercicio» y «Total de cuenta» de cada archivo.
+
+## Trámites hechos (036, Seguridad Social) y «Ya está hecho» en Alertas
+
+**Activarlo (una vez):** pega `db/fase8.sql` en Supabase → SQL Editor → Run y sube el ZIP nuevo a Netlify.
+
+**036 y otros trámites.** Ficha del cliente → «Impuestos y fiscalidad» → «Trámites hechos» → **+ Añadir trámite**. Elige el PDF del 036:
+
+- Leo la fecha de presentación y las casillas marcadas con «X».
+- Escribo un resumen corto, por ejemplo «Alta de la actividad Personal docente enseñanzas diversas (epígrafe IAE 826) desde el 30/11/2026» o «Alta en retenciones a profesionales (modelo 111) desde el 26/02/2026».
+- Si ves que falta algo, corrígelo. Las causas que no detallo (IVA, IRPF, domicilio…) aparecen con su nombre; el detalle está en el PDF.
+- Debajo te propongo actualizar la ficha: añadir la actividad, dar de baja la que se cierra o añadir el modelo a sus modelos habituales. Solo se hace lo que dejes marcado.
+- Lo que marques como visible, el cliente lo ve y lo descarga en «Mis impuestos» → «Trámites hechos por tu asesora».
+
+**«Ya está hecho» en Alertas.**
+
+- **Tarifa plana:** apunta la fecha y, si se ha renovado, la nueva fecha de fin, que viene propuesta con 12 meses más. Puedes adjuntar la resolución de la Seguridad Social. El aviso desaparece y queda como trámite del cliente.
+- **Certificado digital:** pon la nueva fecha de caducidad.
+- **Obligación fiscal:** queda presentada, con el justificante si lo adjuntas.
+- **Tarea:** queda hecha, y el documento, si lo adjuntas, queda como trámite.
+
+La renovación de la tarifa plana no es un 036. Se pide a la Seguridad Social (art. 38 ter de la Ley 20/2007 del Trabajo Autónomo), por eso se guarda como «Seguridad Social».

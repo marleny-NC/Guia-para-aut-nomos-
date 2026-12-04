@@ -247,6 +247,24 @@
           </form>
           </details>
 
+          <h3 class="sub" style="margin-top:24px">Trámites hechos (036, Seguridad Social…)</h3>
+          <p class="campo ayuda">Altas y cambios en Hacienda (036), la tarifa plana u otros trámites. Sube el PDF del 036 y leo la fecha y qué se ha cambiado. Lo que marques como visible lo ve y descarga el cliente en «Mis impuestos». Los avisos que marques como hechos en Alertas también aparecen aquí.</p>
+          <details id="d-tramite" class="nueva">
+            <summary class="btn btn-oro">+ Añadir trámite</summary>
+            <form id="f-tramite" class="rejilla" style="margin-top:12px">
+              <div class="campo" style="grid-column:1/-1"><label>1. Documento (PDF o imagen, máximo 20 MB)</label><input name="archivo" type="file" accept=".pdf,application/pdf,image/*">
+                <div class="ayuda">Si es un 036, leo la fecha de presentación y un resumen de lo que se ha cambiado. Revísalo antes de guardar.</div><div id="tram-lectura"></div></div>
+              <div class="campo"><label>Tipo *</label><select name="tipo"><option value="036">Modelo 036 (Hacienda)</option><option value="seguridad_social">Seguridad Social (tarifa plana, RETA…)</option><option value="otro">Otro trámite</option></select></div>
+              <div class="campo"><label>Fecha *</label><input name="fecha" type="date" required></div>
+              <div class="campo" style="grid-column:1/-1"><label>Título *</label><input name="titulo" required maxlength="160" placeholder="p. ej. Modelo 036 · Alta de actividad"></div>
+              <div class="campo" style="grid-column:1/-1"><label>Resumen para el cliente</label><textarea name="resumen" rows="3" maxlength="2000" placeholder="Corto: qué se ha hecho y desde cuándo."></textarea></div>
+              <div style="grid-column:1/-1" id="tram-propuestas"></div>
+              <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="visible" checked> Que el cliente lo vea y lo descargue en su portal</label>
+              <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar trámite</button></div>
+            </form>
+          </details>
+          <ul class="lista-simple" id="l-tramites"></ul>
+
           <h3 class="sub" style="margin-top:24px">Archivo de declaraciones</h3>
           <p class="campo ayuda">Lo que el cliente ve y descarga en su portal, con sus totales por impuesto.</p>
           <div class="en-linea" style="margin:12px 0"><div class="campo"><label for="imp-ejercicio">Ejercicio</label><select id="imp-ejercicio"></select></div></div>
@@ -316,7 +334,7 @@
       <div class="tarjeta">
         <h2>Alertas de los próximos 30 días</h2>
         <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
-        <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th></tr></thead><tbody id="t-alertas"></tbody></table></div>
+        <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th><th></th></tr></thead><tbody id="t-alertas"></tbody></table></div>
       </div>
       <div class="tarjeta" id="t-felicitaciones">
         <h2>Felicitaciones de cumpleaños</h2>

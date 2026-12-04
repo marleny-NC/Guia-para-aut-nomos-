@@ -219,7 +219,7 @@
     $$('#pestanas button').forEach((b) => b.classList.toggle('activo', b.dataset.p === p));
     $$('.pestana').forEach((el) => el.classList.toggle('oculto', el.id !== 'p-' + p));
     if (p === 'portal') cargarPortal().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
-    if (p === 'impuestos') return Promise.all([cargarImpuestos(), cargarFiscalidad()]).catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
+    if (p === 'impuestos') return Promise.all([cargarImpuestos(), cargarTramites(), cargarFiscalidad()]).catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
     return Promise.resolve();
   }
 
@@ -998,7 +998,7 @@
     pdfjs.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs-3.11.174/pdf.worker.min.js';
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()), isEvalSupported: false }).promise;
     const paginas = [];
-    for (let i = 1; i <= Math.min(doc.numPages, 6); i++) paginas.push((await (await doc.getPage(i)).getTextContent()).items);
+    for (let i = 1; i <= Math.min(doc.numPages, 15); i++) paginas.push((await (await doc.getPage(i)).getTextContent()).items);
     return Justificante.textoPorLineas(paginas);
   }
   async function leerPdfDeclaracion(archivo) {
@@ -1125,6 +1125,146 @@
         if (error) throw error;
       }
       await cargarImpuestos();
+    } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+  });
+
+  // ===========================================================================
+  // TRÁMITES (Fase 8): 036, Seguridad Social y avisos marcados como hechos
+  // ===========================================================================
+  let tramites = [], lectura036 = null;
+  const ft = $('#f-tramite');
+  const TIPOS_TRAMITE = { '036': 'Hacienda · 036', '037': 'Hacienda · 037', seguridad_social: 'Seguridad Social', otro: 'Otro trámite' };
+  const extension = (archivo) => ((archivo.name.match(/\.([a-z0-9]{1,5})$/i) || [])[1] || 'pdf').toLowerCase();
+  async function subirTramite(cid, archivo) {
+    if (!archivo) return null;
+    if (archivo.size > 20 * 1024 * 1024) throw new Error('El documento supera 20 MB.');
+    const ruta = `${cid}/tramites/${Date.now()}-tramite.${extension(archivo)}`;
+    const up = await sb.storage.from('documentos').upload(ruta, archivo, { contentType: archivo.type || 'application/pdf', upsert: false });
+    if (up.error) throw up.error;
+    return ruta;
+  }
+
+  async function leerPdfTramite(archivo) {
+    const caja = $('#tram-lectura');
+    lectura036 = null; $('#tram-propuestas').innerHTML = '';
+    if (!archivo || !/pdf$/i.test(archivo.type || archivo.name)) return aviso(caja, '', '');
+    aviso(caja, 'info', 'Leyendo el PDF…');
+    try {
+      const r = Justificante.leer036(await textoPdf(archivo));
+      const f = ft.elements;
+      if (!r.modelo && !r.causas.length) return aviso(caja, 'info', 'No parece un 036 de la sede de la AEAT. Rellena los datos a mano.');
+      f.tipo.value = r.modelo === '037' ? 'otro' : '036';
+      if (r.fecha_presentacion) f.fecha.value = r.fecha_presentacion;
+      f.titulo.value = r.titulo;
+      f.resumen.value = r.resumen;
+      lectura036 = r;
+      aviso(caja, r.fecha_presentacion && r.lineas.length ? 'ok' : 'info',
+        `He leído: ${r.lineas.length ? r.lineas.join(' ') : 'no veo casillas marcadas.'}${r.fecha_presentacion ? '' : ' No encuentro la fecha de presentación; ponla a mano.'} Revísalo antes de guardar.`);
+      // Propuestas para la ficha, que se aplican solo si dejas marcada la casilla
+      const act = await sb.from('actividades').select('id, epigrafe_iae, fecha_baja').eq('cliente_id', actual.id);
+      const activas = (act.data || []).filter((a) => !a.fecha_baja);
+      const habituales = actual.modelos_habituales || [];
+      const props = [];
+      r.actividades.forEach((a, i) => {
+        const existe = activas.find((x) => String(x.epigrafe_iae || '').replace(/\D/g, '') === a.epigrafe.replace(/\D/g, ''));
+        if (a.accion === 'alta' && !existe) props.push(`<label class="casilla"><input type="checkbox" data-p036="act-alta:${i}" checked> Añadir la actividad «${esc(a.descripcion.charAt(0) + a.descripcion.slice(1).toLowerCase())}» (IAE ${esc(a.epigrafe)}) a sus actividades</label>`);
+        if (a.accion === 'baja' && existe) props.push(`<label class="casilla"><input type="checkbox" data-p036="act-baja:${i}:${esc(existe.id)}" checked> Dar de baja su actividad IAE ${esc(a.epigrafe)}</label>`);
+      });
+      [...new Set(r.obligaciones.filter((o) => o.accion === 'alta').map((o) => o.modelo))].filter((m) => !habituales.includes(m))
+        .forEach((m) => props.push(`<label class="casilla"><input type="checkbox" data-p036="mod-alta:${m}" checked> Añadir el modelo ${m} a sus modelos habituales</label>`));
+      [...new Set(r.obligaciones.filter((o) => o.accion === 'baja').map((o) => o.modelo))].filter((m) => habituales.includes(m) && !r.obligaciones.some((o) => o.modelo === m && o.accion === 'alta'))
+        .forEach((m) => props.push(`<label class="casilla"><input type="checkbox" data-p036="mod-baja:${m}"> Quitar el modelo ${m} de sus modelos habituales (compruébalo: puede tener otras retenciones del ${m})</label>`));
+      $('#tram-propuestas').innerHTML = props.length ? '<p class="ayuda"><strong>Al guardar, actualizar también la ficha</strong> (desmarca lo que no quieras):</p>' + props.join('') : '';
+    } catch (e) { aviso(caja, 'ko', 'No he podido leer el PDF: ' + errorTexto(e) + ' Rellena los datos a mano.'); }
+  }
+  ft.elements.archivo.addEventListener('change', (ev) => leerPdfTramite(ev.target.files[0]));
+
+  async function cargarTramites() {
+    if (!actual) return;
+    if (!ft.elements.archivo.files.length) { ft.reset(); ft.elements.fecha.value = hoy(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null; }
+    const r = await sb.from('tramites').select('*').eq('cliente_id', actual.id).order('fecha', { ascending: false });
+    if (r.error) { $('#l-tramites').innerHTML = `<li><div class="mensaje info">Para guardar trámites, ejecuta primero <strong>db/fase8.sql</strong> en Supabase (${esc(errorTexto(r.error))}).</div></li>`; return; }
+    tramites = r.data || [];
+    $('#l-tramites').innerHTML = tramites.map((t) => `<li><div><strong>${esc(t.titulo)}</strong> <span class="etiqueta">${esc(TIPOS_TRAMITE[t.tipo] || t.tipo)}</span>
+      <span class="etiqueta ${t.visible_cliente ? 'activo' : 'borrador'}">${t.visible_cliente ? 'visible para el cliente' : 'solo tú'}</span>
+      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · ' + esc(t.resumen) : ''}${t.archivo_path ? '' : ' · sin documento'}</div></div>
+      <div class="fila-botones">${t.archivo_path ? `<button class="btn" data-tram-doc="${esc(t.id)}">Documento</button>` : ''}
+      <button class="btn" data-tram-ver="${esc(t.id)}">${t.visible_cliente ? 'Ocultar' : 'Mostrar al cliente'}</button>
+      <button class="btn btn-peligro" data-tram-borrar="${esc(t.id)}">Borrar</button></div></li>`).join('')
+      || '<li>Todavía no hay trámites de este cliente.</li>';
+  }
+
+  async function aplicarPropuestas036(r) {
+    const hechas = [];
+    for (const el of $$('#tram-propuestas [data-p036]')) {
+      if (!el.checked) continue;
+      const [que, a, b] = el.dataset.p036.split(':');
+      if (que === 'act-alta') {
+        const x = r.actividades[Number(a)];
+        const hay = await sb.from('actividades').select('id').eq('cliente_id', actual.id);
+        const { error } = await sb.from('actividades').insert({ cliente_id: actual.id, epigrafe_iae: x.epigrafe, descripcion: x.descripcion.charAt(0) + x.descripcion.slice(1).toLowerCase(),
+          fecha_alta: x.fecha, modelo_censal: r.modelo || '036', principal: !(hay.data || []).length });
+        if (!error) hechas.push(`actividad IAE ${x.epigrafe} añadida`);
+      } else if (que === 'act-baja') {
+        const x = r.actividades[Number(a)];
+        const { error } = await sb.from('actividades').update({ fecha_baja: x.fecha || hoy() }).eq('id', b);
+        if (!error) hechas.push(`actividad IAE ${x.epigrafe} dada de baja`);
+      } else if (que === 'mod-alta' || que === 'mod-baja') {
+        const lista = new Set(actual.modelos_habituales || []);
+        if (que === 'mod-alta') lista.add(a); else lista.delete(a);
+        const nuevos = [...lista].sort();
+        const { error } = await sb.from('clientes').update({ modelos_habituales: nuevos }).eq('id', actual.id);
+        if (!error) { actual.modelos_habituales = nuevos; hechas.push(`modelo ${a} ${que === 'mod-alta' ? 'añadido a' : 'quitado de'} sus modelos habituales`); }
+      }
+    }
+    return hechas;
+  }
+
+  ft.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target, b = ev.submitter; b.disabled = true;
+    let ruta = null;
+    try {
+      const v = (k) => f.elements[k].value.trim();
+      ruta = await subirTramite(actual.id, f.elements.archivo.files[0]);
+      const { error } = await sb.from('tramites').insert({ cliente_id: actual.id, tipo: v('tipo'), titulo: v('titulo'), resumen: v('resumen') || null,
+        fecha: v('fecha') || hoy(), archivo_path: ruta, visible_cliente: f.elements.visible.checked });
+      if (error) throw error;
+      ruta = null;
+      const hechas = lectura036 ? await aplicarPropuestas036(lectura036) : [];
+      $('#d-tramite').open = false;
+      ft.reset(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null;
+      aviso('#app-msg', 'ok', 'Trámite guardado' + (f.elements.visible.checked ? ' y visible en su portal.' : '.') + (hechas.length ? ' En la ficha: ' + hechas.join('; ') + '.' : ''));
+      if (hechas.length) cargarSubtablas();
+      await cargarTramites();
+    } catch (e) {
+      if (ruta) await sb.storage.from('documentos').remove([ruta]);
+      aviso('#app-msg', 'ko', errorTexto(e));
+    } finally { b.disabled = false; }
+  });
+
+  async function abrirDocumento(ruta) {
+    const { data, error } = await sb.storage.from('documentos').createSignedUrl(ruta, 60);
+    if (error) throw error;
+    window.open(data.signedUrl, '_blank', 'noopener');
+  }
+  $('#l-tramites').addEventListener('click', async (ev) => {
+    const d = ev.target.dataset;
+    const id = d.tramDoc || d.tramVer || d.tramBorrar;
+    if (!id) return;
+    const t = tramites.find((x) => x.id === id);
+    try {
+      if (d.tramDoc) return await abrirDocumento(t.archivo_path);
+      if (d.tramBorrar) {
+        if (!confirm(`¿Borrar «${t.titulo}»? También se borra su documento.`)) return;
+        const { error } = await sb.from('tramites').delete().eq('id', id);
+        if (error) throw error;
+        if (t.archivo_path) await sb.storage.from('documentos').remove([t.archivo_path]);
+      } else {
+        const { error } = await sb.from('tramites').update({ visible_cliente: !t.visible_cliente }).eq('id', id);
+        if (error) throw error;
+      }
+      await cargarTramites();
     } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
   });
 
@@ -1351,33 +1491,124 @@
     if (!clientes.length) await cargarClientes();
     await cargarFelicitaciones();
     const limite = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
-    const [obl, tar] = await Promise.all([
-      sb.from('obligaciones').select('cliente_id, modelo, ejercicio, periodo, fecha_limite').eq('estado', 'pendiente').lte('fecha_limite', limite).order('fecha_limite'),
-      sb.from('tareas').select('cliente_id, accion, fecha, prioridad').eq('hecha', false).lte('fecha', hoy()).order('fecha')
+    const [obl, tar, hechos] = await Promise.all([
+      sb.from('obligaciones').select('id, cliente_id, modelo, ejercicio, periodo, fecha_limite').eq('estado', 'pendiente').lte('fecha_limite', limite).order('fecha_limite'),
+      sb.from('tareas').select('id, cliente_id, accion, fecha, prioridad').eq('hecha', false).lte('fecha', hoy()).order('fecha'),
+      sb.from('tramites').select('cliente_id, aviso')
     ]);
+    // Avisos ya atendidos (si aún no se ha ejecutado fase8.sql, no se oculta ninguno)
+    const atendidos = new Set((hechos.error ? [] : hechos.data || []).filter((h) => h.aviso).map((h) => h.cliente_id + '|' + h.aviso));
     if (obl.error || tar.error) return aviso('#app-msg', 'ko', errorTexto(obl.error || tar.error));
     const activos = new Map(clientes.filter((c) => c.estado === 'activo').map((c) => [c.id, c]));
     const filas = [];
-    const add = (cliente, dias, tipo, texto) => filas.push({ cliente, dias, tipo, texto });
+    const add = (cliente, dias, tipo, texto, hecho) => { if (!hecho || !atendidos.has(cliente.id + '|' + hecho.clave)) filas.push({ cliente, dias, tipo, texto, hecho }); };
     for (const c of activos.values()) {
       const dt = diasHasta(c.fin_tarifa_plana);
-      if (dt != null && dt <= 90 && dt >= -30) add(c, dt, 'Tarifa plana', `Termina el ${fechaES(c.fin_tarifa_plana)}. Si prevé rendimientos netos inferiores al salario mínimo, puede pedir 12 meses más de cuota reducida (art. 38 ter de la Ley 20/2007 del Trabajo Autónomo, redacción del RDL 13/2022). Comprueba requisitos y plazo vigentes.`);
+      if (dt != null && dt <= 90 && dt >= -30) add(c, dt, 'Tarifa plana', `Termina el ${fechaES(c.fin_tarifa_plana)}. Si prevé rendimientos netos inferiores al salario mínimo, puede pedir 12 meses más de cuota reducida (art. 38 ter de la Ley 20/2007 del Trabajo Autónomo, redacción del RDL 13/2022). Comprueba requisitos y plazo vigentes.`,
+        { clave: 'tarifa_plana:' + c.fin_tarifa_plana, fecha: c.fin_tarifa_plana });
       const dc = diasHasta(certificados.get(c.id));
-      if (dc != null && dc <= 60) add(c, dc, 'Certificado digital', dc < 0 ? `Caducado el ${fechaES(certificados.get(c.id))}.` : `Caduca el ${fechaES(certificados.get(c.id))}.`);
+      if (dc != null && dc <= 60) add(c, dc, 'Certificado digital', dc < 0 ? `Caducado el ${fechaES(certificados.get(c.id))}.` : `Caduca el ${fechaES(certificados.get(c.id))}.`,
+        { clave: 'certificado:' + certificados.get(c.id), fecha: certificados.get(c.id) });
       const db = proximoCumple(c.fecha_nacimiento);
       if (db != null && db <= 30) add(c, db, 'Cumpleaños', db === 0 ? '¡Hoy es su cumpleaños!' : `Cumple años el ${fechaES(c.fecha_nacimiento).slice(0, 5)}. ${textoFelicitacion(c)}`);
     }
-    (obl.data || []).forEach((o) => { const c = activos.get(o.cliente_id); if (c) add(c, diasHasta(o.fecha_limite), 'Obligación fiscal', `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}: vence el ${fechaES(o.fecha_limite)}.`); });
-    (tar.data || []).forEach((t) => { const c = activos.get(t.cliente_id); if (c) add(c, diasHasta(t.fecha), 'Tarea vencida', `${t.accion} (prioridad ${t.prioridad || 'media'}).`); });
+    (obl.data || []).forEach((o) => { const c = activos.get(o.cliente_id); if (c) add(c, diasHasta(o.fecha_limite), 'Obligación fiscal', `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}: vence el ${fechaES(o.fecha_limite)}.`, { obligacion: o }); });
+    (tar.data || []).forEach((t) => { const c = activos.get(t.cliente_id); if (c) add(c, diasHasta(t.fecha), 'Tarea vencida', `${t.accion} (prioridad ${t.prioridad || 'media'}).`, { tarea: t }); });
     filas.sort((a, b) => a.dias - b.dias);
     const cuenta = (t) => filas.filter((f) => f.tipo === t).length;
     $('#alertas-kpis').innerHTML = ['Obligación fiscal', 'Tarifa plana', 'Certificado digital', 'Tarea vencida', 'Cumpleaños']
       .map((t) => `<div class="kpi${cuenta(t) && t !== 'Cumpleaños' ? ' alerta' : ''}"><div class="t">${t}</div><div class="v">${cuenta(t)}</div></div>`).join('');
     const cuando = (d) => (d < 0 ? `<span class="etiqueta baja">hace ${-d} días</span>` : d === 0 ? '<span class="etiqueta baja">hoy</span>' : `<span class="etiqueta ${d <= 15 ? 'aviso' : ''}">en ${d} días</span>`);
-    $('#t-alertas').innerHTML = filas.map((f) => `<tr class="clic" data-id="${esc(f.cliente.id)}"><td>${cuando(f.dias)}</td><td><span class="etiqueta">${esc(f.tipo)}</span></td>
-      <td><strong>${esc(f.cliente.razon_social)}</strong></td><td>${esc(f.texto)}</td></tr>`).join('') || '<tr><td colspan="4">No hay nada pendiente en los próximos 30 días.</td></tr>';
+    filasAlertas = filas;
+    $('#t-alertas').innerHTML = filas.map((f, i) => `<tr class="clic" data-id="${esc(f.cliente.id)}"><td>${cuando(f.dias)}</td><td><span class="etiqueta">${esc(f.tipo)}</span></td>
+      <td><strong>${esc(f.cliente.razon_social)}</strong></td><td>${esc(f.texto)}</td>
+      <td>${f.hecho ? `<button class="btn" type="button" style="white-space:nowrap" data-hecho="${i}">Ya está hecho</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5">No hay nada pendiente en los próximos 30 días.</td></tr>';
   }
-  $('#t-alertas').addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-id]'); if (tr) abrirFicha(tr.dataset.id); });
+  let filasAlertas = [];
+  const masMeses = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); const f = new Date(Date.UTC(a, m - 1 + n, d)); return f.toISOString().slice(0, 10); };
+  const TITULO_HECHO = { 'Tarifa plana': 'Renovación de la tarifa plana solicitada', 'Certificado digital': 'Certificado digital renovado' };
+
+  // «Marcar como hecho»: una fila con fecha, nota, documento opcional y, si toca, la nueva fecha.
+  function abrirHecho(tr, f) {
+    const sig = tr.nextElementSibling;
+    if (sig && sig.classList.contains('fila-hecho')) { sig.remove(); return; }
+    $$('#t-alertas .fila-hecho').forEach((x) => x.remove());
+    const h = f.hecho;
+    const titulo = h.tarea ? h.tarea.accion : h.obligacion ? `Modelo ${h.obligacion.modelo} · ${h.obligacion.periodo} ${h.obligacion.ejercicio} presentado` : TITULO_HECHO[f.tipo];
+    const nuevaFecha = f.tipo === 'Tarifa plana' ? `<div class="campo"><label>Nueva fecha de fin, si se ha renovado</label><input name="nueva_fecha" type="date" value="${masMeses(h.fecha, 12)}"><div class="ayuda">La prórroga es de 12 meses más. Déjalo vacío si no se renueva.</div></div>`
+      : f.tipo === 'Certificado digital' ? '<div class="campo"><label>Nueva fecha de caducidad</label><input name="nueva_fecha" type="date"></div>' : '';
+    const fila = document.createElement('tr');
+    fila.className = 'fila-hecho';
+    fila.innerHTML = `<td colspan="5"><form class="rejilla" data-hecho-form="${filasAlertas.indexOf(f)}">
+      <div class="campo"><label>Fecha en que se hizo</label><input name="fecha" type="date" value="${hoy()}" required></div>
+      ${nuevaFecha}
+      <div class="campo" style="grid-column:1/-1"><label>Qué se ha hecho</label><input name="titulo" maxlength="160" value="${esc(titulo)}" required></div>
+      <div class="campo" style="grid-column:1/-1"><label>${h.obligacion ? 'Justificante (PDF), opcional' : 'Documento (PDF o imagen), opcional'}</label><input name="archivo" type="file" accept=".pdf,application/pdf,image/*"></div>
+      ${h.obligacion ? '' : `<label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="visible" ${f.tipo === 'Tarifa plana' ? 'checked' : ''}> Que el cliente lo vea en su portal («Mis impuestos», trámites)</label>`}
+      <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar como hecho</button><button class="btn" type="button" data-hecho-cancelar="1">Cancelar</button></div>
+    </form></td>`;
+    tr.after(fila);
+  }
+
+  async function guardarHecho(form) {
+    const f = filasAlertas[Number(form.dataset.hechoForm)], h = f.hecho, cid = f.cliente.id;
+    const v = (k) => (form.elements[k] ? form.elements[k].value.trim() : '');
+    const archivo = form.elements.archivo.files[0];
+    let ruta = null;
+    try {
+      if (h.obligacion) {
+        if (archivo) {
+          if (archivo.size > 20 * 1024 * 1024) throw new Error('El documento supera 20 MB.');
+          ruta = `${cid}/declaraciones/${h.obligacion.ejercicio}/${Date.now()}-modelo-${h.obligacion.modelo}-${h.obligacion.periodo}.${extension(archivo)}`;
+          const up = await sb.storage.from('documentos').upload(ruta, archivo, { contentType: archivo.type || 'application/pdf', upsert: false });
+          if (up.error) throw up.error;
+        }
+        const cambios = { estado: 'presentada', fecha_presentacion: v('fecha') || hoy() };
+        if (ruta) cambios.justificante_path = ruta;
+        const { error } = await sb.from('obligaciones').update(cambios).eq('id', h.obligacion.id);
+        if (error) throw error;
+        ruta = null;
+        aviso('#app-msg', 'ok', 'Obligación marcada como presentada.' + (archivo ? ' Para que el cliente la vea con su resultado, súbela también en «Impuestos y fiscalidad».' : ''));
+      } else {
+        if (h.tarea) { const { error } = await sb.from('tareas').update({ hecha: true }).eq('id', h.tarea.id); if (error) throw error; }
+        ruta = await subirTramite(cid, archivo);
+        if (h.clave || ruta) {
+          const { error } = await sb.from('tramites').insert({ cliente_id: cid, tipo: f.tipo === 'Tarifa plana' ? 'seguridad_social' : 'otro', titulo: v('titulo') || TITULO_HECHO[f.tipo] || 'Trámite hecho',
+            fecha: v('fecha') || hoy(), archivo_path: ruta, visible_cliente: Boolean(form.elements.visible && form.elements.visible.checked), aviso: h.clave || null });
+          if (error) throw /tramites/.test(error.message || '') ? new Error('Para guardar avisos hechos, ejecuta primero db/fase8.sql en Supabase.') : error;
+          ruta = null;
+        }
+        const nueva = v('nueva_fecha');
+        if (nueva && f.tipo === 'Tarifa plana') {
+          const { error } = await sb.from('clientes').update({ fin_tarifa_plana: nueva }).eq('id', cid);
+          if (error) throw error;
+          f.cliente.fin_tarifa_plana = nueva;
+        }
+        if (nueva && f.tipo === 'Certificado digital') {
+          const { error } = await sb.from('certificados_digitales').update({ fecha_caducidad: nueva }).eq('cliente_id', cid).eq('fecha_caducidad', h.fecha);
+          if (error) throw error;
+          certificados.set(cid, nueva);
+        }
+        aviso('#app-msg', 'ok', `Hecho: ${v('titulo') || f.tipo}. ` + (h.clave || ruta ? 'Queda apuntado en los trámites del cliente' + (form.elements.visible && form.elements.visible.checked ? ', visible en su portal.' : '.') : ''));
+      }
+      await cargarAlertas();
+    } catch (e) {
+      if (ruta) await sb.storage.from('documentos').remove([ruta]);
+      aviso('#app-msg', 'ko', errorTexto(e));
+    }
+  }
+
+  $('#t-alertas').addEventListener('click', (ev) => {
+    if (ev.target.closest('.fila-hecho')) { if (ev.target.dataset.hechoCancelar) ev.target.closest('.fila-hecho').remove(); return; }
+    const bh = ev.target.closest('[data-hecho]');
+    if (bh) { abrirHecho(bh.closest('tr'), filasAlertas[Number(bh.dataset.hecho)]); return; }
+    const tr = ev.target.closest('tr[data-id]'); if (tr) abrirFicha(tr.dataset.id);
+  });
+  $('#t-alertas').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const b = ev.submitter; if (b) b.disabled = true;
+    guardarHecho(ev.target).finally(() => { if (b) b.disabled = false; });
+  });
 
   comprobarSesion();
 })();

@@ -132,5 +132,92 @@
     }).join('\n');
   }
 
-  return { leer, resumen, textoPorLineas, TIPOS };
+  // ---------------------------------------------------------------------------
+  // Declaración censal (modelo 036): qué casillas se han marcado con «X».
+  // Solo se resume lo que el PDF dice; el detalle completo sigue en el PDF.
+  // ---------------------------------------------------------------------------
+  const CAUSAS_036 = {
+    110: 'Solicitud de NIF', 111: 'Alta en el censo de empresarios, profesionales y retenedores',
+    120: 'Solicitud de NIF definitivo', 144: 'Rehabilitación del NIF', 121: 'Nueva tarjeta del NIF',
+    142: 'Cambio de teléfonos o correos para avisos de la AEAT', 122: 'Cambio de domicilio fiscal',
+    123: 'Cambio de domicilio social o de gestión', 124: 'Cambio de domicilio para notificaciones',
+    125: 'Cambio de otros datos identificativos', 126: 'Cambio de representantes',
+    127: 'Cambio en actividades económicas y locales', 128: 'Cambio en la condición de gran empresa',
+    129: 'Alta o baja en el registro de devolución mensual (REDEME)', 130: 'Alta o baja en el registro de operadores intracomunitarios (ROI)',
+    143: 'Opción o renuncia a llevar los libros de IVA en la Sede electrónica', 131: 'Cambio en datos de IVA',
+    132: 'Cambio en datos de IRPF', 133: 'Cambio en datos del Impuesto sobre Sociedades', 134: 'Cambio en datos de no residentes',
+    135: 'Opción o renuncia al régimen de la Ley 49/2002', 136: 'Cambio en retenciones e ingresos a cuenta',
+    137: 'Cambio en otros impuestos y registros', 138: 'Cambio en regímenes especiales del comercio intracomunitario',
+    139: 'Cambio en la relación de socios o partícipes', 145: 'Cambio en titulares reales', 146: 'Entidad en liquidación',
+    140: 'Cese de todas las actividades (sin liquidación)', 150: 'Baja en el censo'
+  };
+  // Casilla de «Alta» de cada obligación de retener (página 7 del 036)
+  const RETENCIONES_036 = {
+    700: 'retenciones a trabajadores', 701: 'retenciones a profesionales y otras actividades', 702: 'retenciones de alquileres',
+    703: 'retenciones de fondos de inversión', 704: 'retenciones de activos financieros', 705: 'retenciones de cuentas financieras',
+    706: 'retenciones de seguros de vida', 707: 'retenciones de otras rentas del capital mobiliario'
+  };
+  const SECCIONES_IAE = { 1: 'empresarial', 2: 'profesional', 3: 'artística' };
+
+  function leer036(texto) {
+    const lineas = String(texto || '').split('\n').map((l) => l.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim());
+    const t = lineas.join(' ');
+    const r = { modelo: null, fecha_presentacion: null, justificante: null, causas: [], actividades: [], obligaciones: [] };
+    const mod = t.match(/\bmodelo\s*:?\s*(03[67])\b/i);
+    const just = t.match(/numero de justificante\s*:?\s*(\d{13})\b/i) || t.match(/\bjustificante\s*:?\s*(03[67]\d{10})\b/i);
+    if (just) r.justificante = just[1];
+    r.modelo = mod ? mod[1] : (r.justificante ? r.justificante.slice(0, 3) : null);
+    const fec = t.match(/presentacion realizada (?:el|en)\s*:?\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/i);
+    if (fec) r.fecha_presentacion = iso(fec[1], fec[2], fec[3]);
+    const fechaDe = (s) => { const m = s && s.match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? iso(m[1], m[2], m[3]) : null; };
+
+    let act = null;
+    for (const l of lineas) {
+      // Causas de presentación: «127 X Modificación…»
+      const c = l.match(/^(1[0-5]\d) X\b/);
+      if (c && CAUSAS_036[c[1]] && !r.causas.some((x) => x.casilla === Number(c[1]))) r.causas.push({ casilla: Number(c[1]), texto: CAUSAS_036[c[1]] });
+      // Actividad: «400 DESCRIPCIÓN 402 826 2 403 PROFESIONALES 404 A05»
+      const a = l.match(/^400 (.+?) 402 ([\d.]+)(?: ([123]))?\b(?: 403 (\S+))?/);
+      if (a) { act = { descripcion: a[1].trim().replace(/\bENSENANZA/g, 'ENSEÑANZA').replace(/\bESPANA/g, 'ESPAÑA'), epigrafe: a[2], seccion: a[3] ? Number(a[3]) : null, accion: null, fecha: null }; r.actividades.push(act); continue; }
+      if (act && !act.accion) {
+        const alta = l.match(/\b405 X Alta Fecha 406 (\d{2}\/\d{2}\/\d{4})?/);
+        const baja = l.match(/\b408 X Baja Fecha 409 (\d{2}\/\d{2}\/\d{4})?/);
+        if (alta) { act.accion = 'alta'; act.fecha = fechaDe(alta[1]); }
+        else if (baja) { act.accion = 'baja'; act.fecha = fechaDe(baja[1]); }
+      }
+      // Obligación de retener: «… (modelo 111) ...... 701 X 721 26/02/2026»
+      const o = l.match(/\(modelo (\d{3})\)[ .]*(7\d\d)( X)? (7\d\d)( X)?(?: (\d{2}\/\d{2}\/\d{4}))?/i);
+      if (o && (o[3] || o[5])) r.obligaciones.push({ modelo: o[1], que: RETENCIONES_036[o[2]] || 'modelo ' + o[1], accion: o[3] ? 'alta' : 'baja', fecha: fechaDe(o[6]) });
+    }
+    r.actividades = r.actividades.filter((x) => x.accion);
+    r.tipo = r.causas.some((x) => x.casilla === 150 || x.casilla === 140) ? 'baja' : r.causas.some((x) => x.casilla === 110 || x.casilla === 111) ? 'alta' : 'modificacion';
+    const que = r.tipo === 'alta' ? 'Alta en el censo' : r.tipo === 'baja' ? 'Baja en el censo'
+      : r.actividades.length === 1 && !r.obligaciones.length ? `${r.actividades[0].accion === 'alta' ? 'Alta' : 'Baja'} de actividad (epígrafe ${r.actividades[0].epigrafe})`
+      : r.obligaciones.length === 1 && !r.actividades.length ? `${r.obligaciones[0].accion === 'alta' ? 'Alta' : 'Baja'} en el modelo ${r.obligaciones[0].modelo}`
+      : 'Modificación censal';
+    r.titulo = `Modelo ${r.modelo || '036'} · ${que}`;
+    r.lineas = resumenLineas036(r);
+    r.resumen = r.lineas.join(' ');
+    return r;
+  }
+
+  const fechaTexto = (d) => (d ? ' desde el ' + d.split('-').reverse().join('/') : '');
+  function resumenLineas036(r) {
+    const out = [];
+    const detalle = new Set();
+    r.actividades.forEach((a) => {
+      detalle.add(127);
+      const desc = a.descripcion.charAt(0) + a.descripcion.slice(1).toLowerCase();
+      const sec = a.seccion ? `, actividad ${SECCIONES_IAE[a.seccion]}` : '';
+      out.push(`${a.accion === 'alta' ? 'Alta' : 'Baja'} de la actividad «${desc}» (epígrafe IAE ${a.epigrafe}${sec})${a.accion === 'baja' && a.fecha ? ' con fecha ' + a.fecha.split('-').reverse().join('/') : fechaTexto(a.fecha)}.`);
+    });
+    r.obligaciones.forEach((o) => {
+      detalle.add(136);
+      out.push(`${o.accion === 'alta' ? 'Alta' : 'Baja'} en ${o.que} (modelo ${o.modelo})${o.accion === 'baja' && o.fecha ? ' con fecha ' + o.fecha.split('-').reverse().join('/') : fechaTexto(o.fecha)}.`);
+    });
+    r.causas.filter((c) => !detalle.has(c.casilla)).forEach((c) => out.push(c.texto + '.'));
+    return out;
+  }
+
+  return { leer, resumen, textoPorLineas, leer036, TIPOS, CAUSAS_036 };
 });

@@ -51,7 +51,7 @@
     <nav>
       <button data-vista="clientes" class="activo">Clientes</button>
       <button data-vista="alertas">Alertas</button>
-      <button data-vista="importar">Importar Excel</button>
+      <button data-vista="importar">Importar</button>
       <button data-vista="noticias">Noticias</button>
       <button id="b-salir">Salir</button>
     </nav>
@@ -215,10 +215,18 @@
           </form>
         </div>
         <div id="p-impuestos" class="pestana oculto">
-          <h3 class="sub">Obligaciones y declaraciones presentadas</h3>
-          <p class="campo ayuda">Sube el PDF de cada declaración presentada: leo el modelo, el ejercicio, el periodo, la fecha y el resultado. Al guardarla, su obligación queda marcada como presentada con el PDF, y el cliente la descarga en «Mis impuestos» como archivo definitivo.</p>
+          <h3 class="sub">Impuestos por trimestre</h3>
+          <p class="campo ayuda">Arrastra aquí la carpeta del año o del trimestre (o varios PDF). Leo cada PDF y lo coloco en su trimestre: declaraciones, justificantes de pago y aplazamientos o fraccionamientos. <strong>No hay que rellenar nada</strong>: lo que el PDF no diga se queda en blanco. Revisas la lista, pulsas guardar y el cliente lo ve en su portal (y, si quieres, le llega un correo).</p>
+          <div class="zona-subida" id="zs-cliente">
+            <p><strong>Arrastra aquí la carpeta</strong> (por ejemplo «IMPUESTOS 2026» o «2 T 2026»)</p>
+            <div class="fila-botones" style="justify-content:center"><label class="btn btn-oro">Elegir carpeta<input type="file" webkitdirectory multiple hidden data-subida="carpeta"></label><label class="btn">Elegir PDF<input type="file" multiple accept=".pdf,application/pdf" hidden data-subida="archivos"></label></div>
+          </div>
+          <div id="rev-cliente"></div>
+          <div class="en-linea" style="margin:16px 0 8px"><div class="campo"><label for="imp-ejercicio">Ejercicio</label><select id="imp-ejercicio"></select></div></div>
+          <div id="l-declaraciones"></div>
+          <div id="imp-analisis"></div>
           <details id="d-declaracion" class="nueva">
-            <summary class="btn btn-oro">+ Añadir declaración</summary>
+            <summary class="btn">Añadir una declaración a mano (opcional)</summary>
             <form id="f-declaracion" class="rejilla" style="margin-top:12px">
               <div class="campo" style="grid-column:1/-1"><label>1. PDF de la declaración presentada (máximo 20 MB)</label><input name="archivo" type="file" accept=".pdf,application/pdf">
                 <div class="ayuda">Al elegirlo, leo el modelo, el ejercicio, el periodo, la fecha de presentación y el resultado, y relleno los campos. Revísalos antes de guardar.</div><div id="decl-lectura"></div></div>
@@ -234,17 +242,6 @@
               <label class="casilla" style="grid-column:1/-1"><input type="checkbox" name="publicar" checked> Publicar ya en su portal (quítalo solo si quieres revisarla antes)</label>
               <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Guardar declaración</button></div>
             </form>
-          </details>
-          <div class="tabla-scroll"><table><thead><tr><th>Modelo</th><th>Ejercicio</th><th>Periodo</th><th>Fecha límite</th><th>Presentada el</th><th>Estado</th><th>Justificante</th><th>Enviado</th></tr></thead><tbody id="t-obligaciones"></tbody></table></div>
-          <details class="nueva" style="margin-top:8px">
-            <summary class="btn">+ Añadir obligación (plazo)</summary>
-          <form class="en-linea" id="f-obligacion">
-            <div class="campo"><label>Modelo</label><select name="modelo" id="sel-modelos"></select></div>
-            <div class="campo"><label>Ejercicio</label><input name="ejercicio" type="number" min="2020" max="2100" required></div>
-            <div class="campo"><label>Periodo</label><select name="periodo"><option>1T</option><option>2T</option><option>3T</option><option>4T</option><option value="0A">Anual</option></select></div>
-            <div class="campo"><label>Fecha límite</label><input name="fecha_limite" type="date" required></div>
-            <button class="btn btn-oro" type="submit">Añadir</button>
-          </form>
           </details>
 
           <h3 class="sub" style="margin-top:24px">Trámites hechos (036, Seguridad Social…)</h3>
@@ -265,11 +262,20 @@
           </details>
           <ul class="lista-simple" id="l-tramites"></ul>
 
-          <h3 class="sub" style="margin-top:24px">Archivo de declaraciones</h3>
-          <p class="campo ayuda">Lo que el cliente ve y descarga en su portal, con sus totales por impuesto.</p>
-          <div class="en-linea" style="margin:12px 0"><div class="campo"><label for="imp-ejercicio">Ejercicio</label><select id="imp-ejercicio"></select></div></div>
-          <ul class="lista-simple" id="l-declaraciones"></ul>
-          <div id="imp-analisis"></div>
+          <h3 class="sub" style="margin-top:24px">Plazos de las obligaciones</h3>
+          <p class="campo ayuda">El calendario de lo que hay que presentar. Al guardar una declaración, su plazo queda como presentado solo.</p>
+          <div class="tabla-scroll"><table><thead><tr><th>Modelo</th><th>Ejercicio</th><th>Periodo</th><th>Fecha límite</th><th>Presentada el</th><th>Estado</th><th>Justificante</th><th>Enviado</th></tr></thead><tbody id="t-obligaciones"></tbody></table></div>
+          <details class="nueva" style="margin-top:8px">
+            <summary class="btn">+ Añadir obligación (plazo)</summary>
+          <form class="en-linea" id="f-obligacion">
+            <div class="campo"><label>Modelo</label><select name="modelo" id="sel-modelos"></select></div>
+            <div class="campo"><label>Ejercicio</label><input name="ejercicio" type="number" min="2020" max="2100" required></div>
+            <div class="campo"><label>Periodo</label><select name="periodo"><option>1T</option><option>2T</option><option>3T</option><option>4T</option><option value="0A">Anual</option></select></div>
+            <div class="campo"><label>Fecha límite</label><input name="fecha_limite" type="date" required></div>
+            <button class="btn btn-oro" type="submit">Añadir</button>
+          </form>
+          </details>
+
 
           <h3 class="sub" style="margin-top:24px">Estrategia fiscal y noticias</h3>
           <h4>Estrategia fiscal orientativa de este cliente</h4>
@@ -371,6 +377,15 @@
         </div>
         <div id="i-progreso"></div>
       </div>
+      <div class="tarjeta">
+        <h2>Subir carpetas de impuestos de varios clientes</h2>
+        <p>Arrastra tu carpeta «Clientes» entera (o varias carpetas de clientes). Cada PDF se asigna a su cliente por el nombre de su carpeta y, si no, por el NIF que aparece en la declaración. El NIF solo se usa para buscarlo y no se guarda. Los que no reconozca te los dejo para que elijas el cliente.</p>
+        <div class="zona-subida" id="zs-masiva">
+          <p><strong>Arrastra aquí la carpeta «Clientes»</strong></p>
+          <div class="fila-botones" style="justify-content:center"><label class="btn btn-oro">Elegir carpeta<input type="file" webkitdirectory multiple hidden data-subida="carpeta"></label></div>
+        </div>
+        <div id="rev-masiva"></div>
+      </div>
     </section>
 
     <!-- Noticias -->
@@ -420,6 +435,7 @@
 <script src="/assets/crm/impuestos.js"></script>
 <script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
 <script src="/assets/crm/justificante.js"></script>
+  <script src="/assets/crm/carpetas.js"></script>
 <script src="/assets/crm/desglose.js"></script>
 <script src="/assets/crm/mayor.js"></script>
 <script src="/assets/crm/saludo.js"></script>

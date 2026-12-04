@@ -48,3 +48,8 @@ main { max-width: 1000px; }
   .burbuja { max-width: 100%; }
 }
 .burbuja.error { color: var(--ko); background: var(--ko-bg); border-color: #fecdd3; }
+/* Mis impuestos por trimestres */
+.trimestres { display: grid; gap: 12px; margin-top: 10px; }
+.trimestre { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; background: #fff; }
+.trimestre h4 { margin: 4px 0 6px; color: #0b1a30; }
+.trimestre .doc-extra { padding-left: 14px; border-left: 3px solid #e2e8f0; }

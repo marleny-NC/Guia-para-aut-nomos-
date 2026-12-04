@@ -7,6 +7,8 @@
  *   - enlace:      enlace nuevo para un usuario que ya existe (contraseña olvidada
  *                  o invitación caducada).
  *   - bloquear / desbloquear: corta o devuelve el acceso sin borrar nada.
+ *   - avisar:      correo al cliente «tienes documentación nueva en tu portal» con la
+ *                  lista de lo subido (si Brevo no está configurado, lo dice y no falla).
  *
  * Crear usuarios exige la clave de servicio, que Supabase pone sola en esta función
  * (SUPABASE_SERVICE_ROLE_KEY): nunca sale del servidor ni se copia a mano.
@@ -32,6 +34,12 @@ export function validarPeticion(b) {
     if (!UUID.test(String(b.cliente_id || ''))) return { error: 'Falta el cliente.' };
     if (!EMAIL.test(email)) return { error: 'El email no parece válido.' };
     return { accion, cliente_id: b.cliente_id, email, nombre: String(b.nombre || '').trim().slice(0, 120) || null, enviar: b.enviar === true };
+  }
+  if (accion === 'avisar') {
+    if (!UUID.test(String(b.cliente_id || ''))) return { error: 'Falta el cliente.' };
+    const novedades = (Array.isArray(b.novedades) ? b.novedades : []).map((x) => String(x || '').trim().slice(0, 160)).filter(Boolean).slice(0, 20);
+    if (!novedades.length) return { error: 'No hay novedades que avisar.' };
+    return { accion, cliente_id: b.cliente_id, novedades };
   }
   if (['enlace', 'bloquear', 'desbloquear'].includes(accion)) {
     if (!UUID.test(String(b.usuario_id || ''))) return { error: 'Falta el usuario.' };
@@ -59,6 +67,25 @@ export function correoAcceso(enlace, nombre, nuevo, remitente = 'Negocios con Cl
 <tr><td style="padding:26px 24px 6px;font-size:15px;line-height:1.6"><p style="margin:0 0 14px">${escHtml(saludo)}</p>${lineas.map((l) => `<p style="margin:0 0 14px">${escHtml(l)}</p>`).join('')}
 <p style="margin:22px 0"><a href="${escHtml(enlace)}" style="background:#d4af37;color:#0b1a30;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">Entrar y elegir contraseña</a></p></td></tr>
 <tr><td style="padding:12px 24px 22px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0">Si no esperabas este correo, ignóralo: sin pulsar el enlace no se crea ninguna contraseña.</td></tr>
+</table></td></tr></table></body></html>`;
+  return { asunto, texto, html };
+}
+
+/** Correo «tienes documentación nueva en tu portal». */
+export function correoNovedades(portal, nombre, novedades, remitente = 'Negocios con Claridad') {
+  const saludo = nombre ? `Hola, ${nombre}:` : 'Hola:';
+  const intro = novedades.length === 1 ? 'Tienes un documento nuevo en tu portal de cliente:' : `Tienes ${novedades.length} documentos nuevos en tu portal de cliente:`;
+  const cierre = 'Entra cuando quieras para verlos o descargarlos. Quedan guardados ahí, ordenados por trimestres, para que los tengas siempre a mano.';
+  const asunto = 'Tienes documentación nueva en tu portal';
+  const texto = `${saludo}\n\n${intro}\n${novedades.map((x) => '- ' + x).join('\n')}\n\n${cierre}\n\n${portal}\n\n${remitente}`;
+  const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f4f6f9;font-family:Helvetica,Arial,sans-serif;color:#1e293b">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0">
+<tr><td style="background:#0b1a30;border-bottom:3px solid #d4af37;padding:20px 24px;color:#d4af37;font-family:Georgia,serif;font-size:20px;letter-spacing:.06em;text-transform:uppercase">${escHtml(remitente)}</td></tr>
+<tr><td style="padding:26px 24px 6px;font-size:15px;line-height:1.6"><p style="margin:0 0 14px">${escHtml(saludo)}</p><p style="margin:0 0 8px">${escHtml(intro)}</p>
+<ul style="margin:0 0 14px;padding-left:20px">${novedades.map((x) => `<li>${escHtml(x)}</li>`).join('')}</ul><p style="margin:0 0 14px">${escHtml(cierre)}</p>
+<p style="margin:22px 0"><a href="${escHtml(portal)}" style="background:#d4af37;color:#0b1a30;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">Entrar en mi portal</a></p></td></tr>
+<tr><td style="padding:12px 24px 22px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0">Te escribimos porque eres cliente de ${escHtml(remitente)}. Por seguridad, los documentos no van adjuntos: están en tu portal privado.</td></tr>
 </table></td></tr></table></body></html>`;
   return { asunto, texto, html };
 }
@@ -113,6 +140,18 @@ async function manejar(req) {
     if (eu) { await admin.auth.admin.deleteUser(data.user.id); return json({ error: 'No se pudo vincular el usuario: ' + eu.message }, 500); }
     await registrar(p.cliente_id, 'invitar');
     return json({ ok: true, ...(await entregar(data.properties.action_link, p.email, p.nombre, true)) });
+  }
+
+  if (p.accion === 'avisar') {
+    const { data: cli } = await comoUsuario.from('clientes').select('id, razon_social, nombre_saludo, email').eq('id', p.cliente_id).maybeSingle();
+    if (!cli) return json({ error: 'No encuentro ese cliente.' }, 404);
+    if (!cli.email || !EMAIL.test(cli.email)) return json({ ok: true, enviado: false, aviso: 'su ficha no tiene email' });
+    if (!brevoListo) return json({ ok: true, enviado: false, aviso: 'Brevo aún no está configurado' });
+    const c = correoNovedades(portal, cli.nombre_saludo || null, p.novedades, Deno.env.get('REMITENTE_NOMBRE') || 'Negocios con Claridad');
+    try { await enviarConBrevo({ para: cli.email, nombre: cli.nombre_saludo || cli.razon_social, ...c }); }
+    catch (e) { return json({ ok: true, enviado: false, aviso: 'no se pudo enviar (' + e.message + ')' }); }
+    await registrar(p.cliente_id, 'aviso_documentos');
+    return json({ ok: true, enviado: true });
   }
 
   // Resto de acciones: solo sobre usuarios con rol de cliente (nunca sobre la asesora).

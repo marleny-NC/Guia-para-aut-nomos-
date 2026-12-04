@@ -219,7 +219,7 @@
     $$('#pestanas button').forEach((b) => b.classList.toggle('activo', b.dataset.p === p));
     $$('.pestana').forEach((el) => el.classList.toggle('oculto', el.id !== 'p-' + p));
     if (p === 'portal') cargarPortal().catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
-    if (p === 'impuestos') return Promise.all([cargarImpuestos(), cargarTramites(), cargarFiscalidad()]).catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
+    if (p === 'impuestos') return Promise.all([cargarImpuestos(), cargarFiscalidad()]).catch((e) => aviso('#app-msg', 'ko', errorTexto(e)));
     return Promise.resolve();
   }
 
@@ -1036,30 +1036,27 @@
     declaraciones = r.data || [];
     // Noticias de su perfil (mismo filtro que ve el cliente, sin el CNAE)
     noticiasImp = (nt.data || []).filter((x) => (!x.formas_juridicas || x.formas_juridicas.includes(actual.forma_juridica)) && (!x.comunidades || x.comunidades.includes(actual.comunidad_autonoma)));
-    const anos = Impuestos.ejercicios(declaraciones);
+    await cargarTramites();   // también pinta los trimestres
+  }
+  function opcionesEjercicio() {
+    const anos = Carpetas.ejercicios(declaraciones, tramites);
     const sel = $('#imp-ejercicio'), previo = Number(sel.value);
     sel.innerHTML = anos.map((a) => `<option>${a}</option>`).join('') || '<option>—</option>';
     if (anos.includes(previo)) sel.value = previo;
-    pintarImpuestos();
   }
   let noticiasImp = [];
   $('#imp-ejercicio').addEventListener('change', () => pintarImpuestos());
 
   function pintarImpuestos() {
+    opcionesEjercicio();
     const ano = Number($('#imp-ejercicio').value);
-    const lista = declaraciones.filter((d) => d.ejercicio === ano);
-    $('#l-declaraciones').innerHTML = lista.map((d) => `<li><div><strong>Modelo ${esc(d.modelo)}</strong> · ${esc(d.periodo)} ${esc(d.ejercicio)}
-      <span class="etiqueta ${d.estado === 'publicada' ? 'activo' : 'borrador'}">${d.estado === 'publicada' ? 'publicada' : 'borrador'}</span>${d.origen === 'cliente' ? ' <span class="etiqueta aviso">subida por el cliente</span>' : ''}
-      <div class="meta">${esc(Impuestos.RESULTADOS[d.tipo_resultado])} ${fmt(NUM(d.importe), '€')}${d.base_imponible != null ? ' · base ' + fmt(NUM(d.base_imponible), '€') : ''}${d.cuota != null ? ' · cuota ' + fmt(NUM(d.cuota), '€') : ''}${d.fecha_presentacion ? ' · presentada el ' + fechaES(d.fecha_presentacion) : ''}${d.archivo_path ? '' : ' · sin PDF'}</div></div>
-      <div class="fila-botones">${d.archivo_path ? `<button class="btn" data-decl-pdf="${esc(d.id)}">PDF</button>` : ''}
-      ${d.estado === 'publicada' ? `<button class="btn" data-decl-retirar="${esc(d.id)}">Retirar</button>` : `<button class="btn btn-oro" data-decl-publicar="${esc(d.id)}">Publicar</button>`}
-      <button class="btn btn-peligro" data-decl-borrar="${esc(d.id)}">Borrar</button></div></li>`).join('')
-      || '<li>Todavía no hay declaraciones de este cliente. Añade la primera con el botón de arriba.</li>';
+    $('#l-declaraciones').innerHTML = (declaraciones.length || tramites.some((t) => t.ejercicio))
+      ? Carpetas.htmlTrimestres(declaraciones, tramites, ano, { modelos: Impuestos.MODELOS, resultados: Impuestos.RESULTADOS, asesora: true })
+      : '<div class="mensaje info">Todavía no hay nada de este cliente. Arrastra arriba su carpeta de impuestos.</div>';
     $('#imp-analisis').innerHTML = declaraciones.length
       ? '<h3 class="sub">Lo que verá el cliente</h3>' + Impuestos.htmlAnalisis(declaraciones.filter((d) => d.estado === 'publicada'), actual, hoy(), ano, noticiasImp)
       : '';
   }
-
   fd.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const f = ev.target, b = ev.submitter; b.disabled = true;
@@ -1193,9 +1190,11 @@
     if (!actual) return;
     if (!ft.elements.archivo.files.length) { ft.reset(); ft.elements.fecha.value = hoy(); pintarSugerencias(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null; }
     const r = await sb.from('tramites').select('*').eq('cliente_id', actual.id).order('fecha', { ascending: false });
-    if (r.error) { $('#l-tramites').innerHTML = `<li><div class="mensaje info">Para guardar trámites, ejecuta primero <strong>db/fase8.sql</strong> en Supabase (${esc(errorTexto(r.error))}).</div></li>`; return; }
+    if (r.error) { tramites = []; pintarImpuestos(); $('#l-tramites').innerHTML = `<li><div class="mensaje info">Para guardar trámites y subir carpetas, ejecuta primero <strong>db/fase8.sql</strong> en Supabase (${esc(errorTexto(r.error))}).</div></li>`; return; }
     tramites = r.data || [];
-    $('#l-tramites').innerHTML = tramites.map((t) => `<li><div><strong>${esc(t.titulo)}</strong> <span class="etiqueta">${esc(TIPOS_TRAMITE[t.tipo] || t.tipo)}</span>
+    pintarImpuestos();
+    // Aquí solo los trámites sueltos (036, Seguridad Social…); pagos y aplazamientos van en su trimestre.
+    $('#l-tramites').innerHTML = tramites.filter((t) => !(t.ejercicio && ['pago', 'aplazamiento', 'otro'].includes(t.tipo))).map((t) => `<li><div><strong>${esc(t.titulo)}</strong> <span class="etiqueta">${esc(TIPOS_TRAMITE[t.tipo] || t.tipo)}</span>
       <span class="etiqueta ${t.visible_cliente ? 'activo' : 'borrador'}">${t.visible_cliente ? 'visible para el cliente' : 'solo tú'}</span>
       <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · ' + esc(t.resumen) : ''}${t.archivo_path ? '' : ' · sin documento'}</div></div>
       <div class="fila-botones">${t.archivo_path ? `<button class="btn" data-tram-doc="${esc(t.id)}">Documento</button>` : ''}
@@ -1258,7 +1257,9 @@
     if (error) throw error;
     window.open(data.signedUrl, '_blank', 'noopener');
   }
-  $('#l-tramites').addEventListener('click', async (ev) => {
+  $('#l-declaraciones').addEventListener('click', (ev) => { if (ev.target.dataset.tramDoc || ev.target.dataset.tramBorrar) accionTramite(ev); });
+  $('#l-tramites').addEventListener('click', accionTramite);
+  async function accionTramite(ev) {
     const d = ev.target.dataset;
     const id = d.tramDoc || d.tramVer || d.tramBorrar;
     if (!id) return;
@@ -1276,7 +1277,222 @@
       }
       await cargarTramites();
     } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
+  }
+
+  // ===========================================================================
+  // SUBIDA DE CARPETAS: un cliente (pestaña Impuestos) o varios (Importar)
+  // Se lee cada PDF en el navegador, se clasifica y se coloca en su trimestre.
+  // ===========================================================================
+  const MODELOS_LISTA = Object.keys(Impuestos.MODELOS);
+  const esPdf = (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+  const normNif = (x) => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  async function sha256(texto) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+    return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  // Carpetas arrastradas: se recorren todas las subcarpetas
+  async function archivosDeArrastre(dt) {
+    const out = [];
+    const leerEntrada = (e, ruta) => new Promise((ok) => {
+      if (e.isFile) e.file((f) => { out.push({ file: f, ruta: ruta + f.name }); ok(); }, () => ok());
+      else if (e.isDirectory) {
+        const lector = e.createReader(), hijos = [];
+        const tanda = () => lector.readEntries(async (es) => {
+          if (es.length) { hijos.push(...es); tanda(); return; }
+          for (const h of hijos) await leerEntrada(h, ruta + e.name + '/');
+          ok();
+        }, () => ok());
+        tanda();
+      } else ok();
+    });
+    const entradas = [...dt.items].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);
+    if (!entradas.length) return [...dt.files].map((f) => ({ file: f, ruta: f.name }));
+    for (const e of entradas) await leerEntrada(e, '');
+    return out;
+  }
+
+  const SUBIDAS = {};   // estado de cada zona: { items, fijo }
+  function prepararZona(idZona, idRev, fijo) {
+    const zona = $(idZona);
+    const lanzar = (lista) => prepararSubida(lista, idRev, fijo()).catch((e) => aviso(idRev, 'ko', errorTexto(e)));
+    zona.addEventListener('dragover', (ev) => { ev.preventDefault(); zona.classList.add('encima'); });
+    zona.addEventListener('dragleave', () => zona.classList.remove('encima'));
+    zona.addEventListener('drop', async (ev) => { ev.preventDefault(); zona.classList.remove('encima'); lanzar(await archivosDeArrastre(ev.dataTransfer)); });
+    $$('input[data-subida]', zona).forEach((inp) => inp.addEventListener('change', () => {
+      lanzar([...inp.files].map((f) => ({ file: f, ruta: f.webkitRelativePath || f.name }))); inp.value = '';
+    }));
+  }
+
+  async function prepararSubida(lista, idRev, fijo) {
+    const caja = $(idRev);
+    const pdfs = lista.filter((x) => esPdf(x.file));
+    const otros = lista.length - pdfs.length;
+    if (!pdfs.length) return aviso(caja, 'info', 'No hay ningún PDF en lo que has elegido.');
+    if (!clientes.length) await cargarClientes();
+    // Huellas de NIF de los clientes (solo en memoria)
+    const porNif = new Map();
+    if (!fijo) for (const c of clientes) { if (c.nif) porNif.set(normNif(c.nif), c); if (c.nif_hash) porNif.set('h:' + c.nif_hash, c); }
+    const items = [];
+    for (let i = 0; i < pdfs.length; i++) {
+      caja.innerHTML = `<div class="mensaje info">Leyendo ${i + 1} de ${pdfs.length}: ${esc(pdfs[i].ruta)}…</div>`;
+      let texto = '';
+      try { texto = await textoPdf(pdfs[i].file); } catch (e) { /* escaneado o dañado: se decide por el nombre */ }
+      const d = Carpetas.clasificar(texto, pdfs[i].ruta, MODELOS_LISTA);
+      if (!d.fecha && d.clase !== 'declaracion') d.fecha = new Date(pdfs[i].file.lastModified || Date.now()).toISOString().slice(0, 10);
+      let cliente = fijo, como = fijo ? 'ficha' : null;
+      if (!cliente && d.carpetaCliente) {
+        const c = clientes.filter((x) => Carpetas.coincideNombre(d.carpetaCliente, x.razon_social));
+        if (c.length === 1) { cliente = c[0]; como = 'carpeta'; }
+      }
+      if (!cliente && texto) {
+        for (const n of Carpetas.nifsDe(texto)) {
+          const c = porNif.get(n) || (crypto.subtle ? porNif.get('h:' + await sha256(n)) : null);
+          if (c) { cliente = c; como = 'NIF'; break; }
+        }
+      }
+      items.push({ ...pdfs[i], d, cliente_id: cliente ? cliente.id : '', como, incluir: false, nota: '' });
+    }
+    // Si un PDF de una carpeta se reconoció por NIF, el resto de esa carpeta es del mismo cliente
+    for (const it of items) if (!it.cliente_id && it.d.carpetaCliente) {
+      const otro = items.find((x) => x.cliente_id && x.d.carpetaCliente === it.d.carpetaCliente);
+      if (otro) { it.cliente_id = otro.cliente_id; it.como = 'carpeta'; }
+    }
+    await marcarDuplicados(items);
+    SUBIDAS[idRev] = { items, fijo, otros };
+    pintarRevision(idRev);
+  }
+
+  const claveDecl = (cid, d) => [cid, d.modelo, d.ejercicio, d.periodo].join('|');
+  const claveTram = (cid, d) => [cid, tipoTramite(d), d.titulo, d.ejercicio || '', d.periodo || ''].join('|');
+  const tipoTramite = (d) => ({ censal: '036', pago: 'pago', solicitud_aplazamiento: 'aplazamiento', concesion_aplazamiento: 'aplazamiento' }[d.clase] || 'otro');
+  async function marcarDuplicados(items) {
+    const ids = [...new Set(items.map((x) => x.cliente_id).filter(Boolean))];
+    const ya = new Set();
+    if (ids.length) {
+      const [dr, tr] = await Promise.all([
+        sb.from('declaraciones').select('cliente_id, modelo, ejercicio, periodo').in('cliente_id', ids),
+        sb.from('tramites').select('cliente_id, tipo, titulo, ejercicio, periodo').in('cliente_id', ids)
+      ]);
+      (dr.data || []).forEach((x) => ya.add(claveDecl(x.cliente_id, x)));
+      (tr.data || []).forEach((x) => ya.add([x.cliente_id, x.tipo, x.titulo, x.ejercicio || '', x.periodo || ''].join('|')));
+    }
+    const vistos = new Set();
+    for (const it of items) evaluar(it, ya, vistos);
+  }
+  function evaluar(it, ya, vistos) {
+    const d = it.d;
+    it.nota = ''; it.incluir = false; it.duplicado = false; it.bloqueado = false;
+    if (!it.cliente_id) { it.nota = 'Elige el cliente.'; it.bloqueado = true; return; }
+    if (d.clase === 'declaracion' && (!d.modelo || !d.ejercicio || !d.periodo)) { it.nota = `No leo ${['modelo', 'ejercicio', 'periodo'].filter((k) => !d[k]).join(' ni ')}: súbela a mano.`; it.bloqueado = true; return; }
+    const k = d.clase === 'declaracion' ? claveDecl(it.cliente_id, { ...d, modelo: Impuestos.MODELOS[d.modelo] ? d.modelo : 'otro' }) : claveTram(it.cliente_id, d);
+    if ((ya && ya.has(k)) || vistos.has(k)) { it.nota = 'Ya estaba subido.'; it.duplicado = true; return; }
+    vistos.add(k);
+    if (d.clase === 'otro') { it.nota = 'No sé qué documento es: márcalo si quieres publicarlo.'; return; }
+    it.incluir = true;
+    if (d.clase === 'declaracion' && !d.tipo_resultado) it.nota = 'No leo el resultado: se guarda sin él.';
+  }
+
+  function pintarRevision(idRev) {
+    const st = SUBIDAS[idRev], caja = $(idRev);
+    const opciones = (sel) => '<option value="">— Elige cliente —</option>' + clientes.filter((c) => c.estado !== 'baja').map((c) => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.razon_social)}</option>`).join('');
+    const per = (d) => [d.modelo && (d.clase === 'declaracion' ? 'Modelo ' + d.modelo : 'mod. ' + d.modelo), d.periodo && (d.periodo === '0A' ? 'anual' : d.periodo), d.ejercicio].filter(Boolean).join(' · ');
+    const res = (d) => (d.clase === 'declaracion' && d.tipo_resultado ? esc(Impuestos.RESULTADOS[d.tipo_resultado] || d.tipo_resultado) + (d.tipo_resultado !== 'cero' && d.importe ? ' ' + fmt(NUM(d.importe), '€') : '') : '');
+    const n = st.items.filter((x) => x.incluir).length;
+    const nCli = new Set(st.items.filter((x) => x.incluir).map((x) => x.cliente_id)).size;
+    caja.innerHTML = `<div class="mensaje ${n ? 'ok' : 'info'}">He leído ${st.items.length} PDF${st.otros ? ` (y he dejado fuera ${st.otros} archivos que no son PDF)` : ''}. Revisa la lista: se guardarán los marcados${st.fijo ? '' : `, de ${nCli} cliente${nCli === 1 ? '' : 's'}`}.</div>
+      <div class="tabla-scroll"><table class="rev-tabla"><thead><tr><th></th><th>Archivo</th>${st.fijo ? '' : '<th>Cliente</th>'}<th>Qué es</th><th>Modelo y periodo</th><th>Fecha</th><th>Resultado</th><th>Nota</th></tr></thead><tbody>
+      ${st.items.map((it, i) => `<tr><td><input type="checkbox" data-rev-incluir="${i}" ${it.incluir ? 'checked' : ''} ${it.bloqueado ? 'disabled' : ''} aria-label="Guardar"></td>
+        <td>${esc(it.ruta.split('/').slice(-2).join(' / '))}</td>
+        ${st.fijo ? '' : `<td><select data-rev-cliente="${i}">${opciones(it.cliente_id)}</select>${it.como && it.como !== 'ficha' ? `<div class="meta">por ${esc(it.como)}</div>` : ''}</td>`}
+        <td>${esc(it.d.etiqueta)}</td><td>${esc(per(it.d))}</td><td>${it.d.fecha ? fechaES(it.d.fecha) : ''}</td><td>${res(it.d)}</td><td class="meta">${esc(it.nota)}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="fila-botones" style="margin-top:10px"><label class="casilla"><input type="checkbox" data-rev-avisar checked> Avisar por correo a ${st.fijo ? 'este cliente' : 'cada cliente'} de que tiene documentación nueva en su portal</label></div>
+      <div class="fila-botones"><button class="btn btn-oro" type="button" data-rev-guardar ${n ? '' : 'disabled'}>Guardar y publicar (${n})</button><button class="btn" type="button" data-rev-cancelar>Cancelar</button></div>
+      <div data-rev-progreso></div>`;
+  }
+
+  async function guardarSubida(idRev) {
+    const st = SUBIDAS[idRev], caja = $(idRev);
+    const avisar = $('[data-rev-avisar]', caja).checked;
+    const prog = $('[data-rev-progreso]', caja);
+    $$('button, input, select', caja).forEach((x) => { x.disabled = true; });
+    const elegidos = st.items.filter((x) => x.incluir);
+    const nuevos = new Map(), fallos = [];
+    for (let i = 0; i < elegidos.length; i++) {
+      const it = elegidos[i], d = it.d, cid = it.cliente_id;
+      prog.innerHTML = `<div class="mensaje info">Guardando ${i + 1} de ${elegidos.length}…</div>`;
+      let ruta = null;
+      try {
+        if (d.clase === 'declaracion') {
+          const modelo = Impuestos.MODELOS[d.modelo] ? d.modelo : 'otro';
+          ruta = `${cid}/declaraciones/${d.ejercicio}/${Date.now()}-modelo-${modelo}-${d.periodo}.pdf`;
+          const up = await sb.storage.from('documentos').upload(ruta, it.file, { contentType: 'application/pdf', upsert: false });
+          if (up.error) throw up.error;
+          const { error } = await sb.from('declaraciones').insert({ cliente_id: cid, modelo, ejercicio: d.ejercicio, periodo: d.periodo, fecha_presentacion: d.fecha || null,
+            tipo_resultado: d.tipo_resultado || null, importe: d.importe != null ? Math.abs(d.importe) : 0, archivo_path: ruta, estado: 'publicada' });
+          if (error) throw /duplicate|unique/i.test(error.message || '') ? new Error('ya estaba subida') : error;
+          await sb.from('obligaciones').update({ estado: 'presentada', fecha_presentacion: d.fecha || hoy(), justificante_path: ruta })
+            .eq('cliente_id', cid).eq('modelo', modelo).eq('ejercicio', d.ejercicio).eq('periodo', d.periodo);
+          ruta = null;
+          (nuevos.get(cid) || nuevos.set(cid, []).get(cid)).push(`Modelo ${modelo} · ${d.periodo === '0A' ? 'anual' : d.periodo} ${d.ejercicio}`);
+        } else {
+          ruta = `${cid}/tramites/${Date.now()}-${tipoTramite(d)}.pdf`;
+          const up = await sb.storage.from('documentos').upload(ruta, it.file, { contentType: 'application/pdf', upsert: false });
+          if (up.error) throw up.error;
+          const { error } = await sb.from('tramites').insert({ cliente_id: cid, tipo: tipoTramite(d), titulo: String(d.titulo || d.etiqueta).slice(0, 160), resumen: d.resumen || null,
+            fecha: d.fecha || hoy(), archivo_path: ruta, visible_cliente: true, modelo: d.clase === 'censal' ? null : d.modelo || null,
+            ejercicio: d.clase === 'censal' ? null : d.ejercicio || null, periodo: d.clase === 'censal' ? null : d.periodo || null });
+          if (error) throw /tramites/.test(error.message || '') ? new Error('falta ejecutar db/fase8.sql en Supabase') : error;
+          ruta = null;
+          (nuevos.get(cid) || nuevos.set(cid, []).get(cid)).push(d.titulo || d.etiqueta);
+        }
+      } catch (e) {
+        if (ruta) await sb.storage.from('documentos').remove([ruta]);
+        fallos.push(`${it.ruta.split('/').pop()}: ${errorTexto(e)}`);
+      }
+    }
+    // Aviso por correo (si Brevo aún no está listo, se dice y no pasa nada)
+    const avisos = { enviados: 0, no: [] };
+    if (avisar) for (const [cid, lista] of nuevos) {
+      const c = clientes.find((x) => x.id === cid);
+      try {
+        const r = await llamarFuncion('alta-cliente', { accion: 'avisar', cliente_id: cid, novedades: lista.slice(0, 20) });
+        if (r && r.enviado) avisos.enviados++; else avisos.no.push(`${c ? c.razon_social : ''}: ${(r && r.aviso) || 'no enviado'}`);
+      } catch (e) { avisos.no.push(`${c ? c.razon_social : ''}: ${errorTexto(e)}`); }
+    }
+    const total = [...nuevos.values()].reduce((a, l) => a + l.length, 0);
+    const texto = `Guardados y publicados ${total} documento${total === 1 ? '' : 's'}${st.fijo ? '' : ` de ${nuevos.size} cliente${nuevos.size === 1 ? '' : 's'}`}.` +
+      (avisar ? (avisos.enviados ? ` Correo enviado a ${avisos.enviados} cliente${avisos.enviados === 1 ? '' : 's'}.` : '') + (avisos.no.length ? ` Sin correo: ${avisos.no.join('; ')}.` : '') : '') +
+      (fallos.length ? ` No se han guardado: ${fallos.join('; ')}.` : '');
+    delete SUBIDAS[idRev];
+    aviso(caja, fallos.length ? 'info' : 'ok', texto);
+    if (st.fijo && actual) await cargarImpuestos();
+  }
+
+  [['#rev-cliente'], ['#rev-masiva']].forEach(([id]) => {
+    const caja = $(id);
+    caja.addEventListener('change', (ev) => {
+      const st = SUBIDAS[id]; if (!st) return;
+      const t = ev.target.dataset;
+      if (t.revIncluir != null) { st.items[Number(t.revIncluir)].incluir = ev.target.checked; pintarRevisionConservando(id); }
+      if (t.revCliente != null) {
+        const it = st.items[Number(t.revCliente)]; it.cliente_id = ev.target.value; it.como = 'elegido';
+        marcarDuplicados(st.items).then(() => pintarRevision(id));
+      }
+    });
+    caja.addEventListener('click', (ev) => {
+      if (ev.target.dataset.revCancelar != null) { delete SUBIDAS[id]; caja.innerHTML = ''; }
+      if (ev.target.dataset.revGuardar != null) guardarSubida(id).catch((e) => aviso(id, 'ko', errorTexto(e)));
+    });
   });
+  function pintarRevisionConservando(id) {
+    const avisar = $('[data-rev-avisar]', $(id));
+    const v = avisar ? avisar.checked : true;
+    pintarRevision(id);
+    $('[data-rev-avisar]', $(id)).checked = v;
+  }
+  prepararZona('#zs-cliente', '#rev-cliente', () => actual);
+  prepararZona('#zs-masiva', '#rev-masiva', () => null);
 
   // ===========================================================================
   // PORTAL DEL CLIENTE (Fase 4): accesos, documentos recibidos y asistente

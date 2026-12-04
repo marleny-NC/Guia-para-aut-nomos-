@@ -192,3 +192,13 @@ table.mayor-tabla tr.total td { font-weight: 700; border-top: 2px solid var(--li
 header.barra .logo-img { width: 44px; height: 44px; border-radius: 8px; display: block; }
 .acceso .logo-acceso { display: block; width: 100%; height: auto; border-radius: 10px; margin: 0 0 16px; }
 #tram-propuestas .casilla { display: flex; }
+/* Subida de carpetas y vista por trimestres */
+.zona-subida { border: 2px dashed #d4af37; border-radius: 12px; padding: 18px; text-align: center; background: #fffdf5; margin: 10px 0; }
+.zona-subida p { margin: 0 0 10px; }
+.zona-subida.encima { background: #fdf3cf; border-color: #b8921f; }
+.trimestres { display: grid; gap: 12px; }
+.trimestre { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; background: #fff; }
+.trimestre h4 { margin: 4px 0 6px; color: #0b1a30; }
+.trimestre .doc-extra { padding-left: 14px; border-left: 3px solid #e2e8f0; }
+.rev-tabla td, .rev-tabla th { font-size: 13px; vertical-align: top; }
+.rev-tabla select { max-width: 220px; }

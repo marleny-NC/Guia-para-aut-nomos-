@@ -147,3 +147,16 @@ test('asistente: el contexto lleva las declaraciones presentadas', () => {
   const t = asis.construirContexto({ cliente: {}, declaraciones: [{ modelo: '303', ejercicio: 2025, periodo: '4T', tipo_resultado: 'compensar', importe: 450, base_imponible: 10000, cuota: 2100 }] }, '2026-12-02');
   assert.match(t, /## Declaraciones presentadas\n- Modelo 303 4T 2025: a compensar 450 €; base 10\.000 €; cuota 2\.100 €/);
 });
+
+test('alta-cliente: el aviso de documentación nueva valida la lista y escapa el texto', () => {
+  const id = '16d38dc6-ef62-4459-aa89-cb844b9ffa58';
+  assert.deepEqual(alta.validarPeticion({ accion: 'avisar', cliente_id: id, novedades: [' Modelo 303 · 2T 2026 ', '', 'Justificante de pago'] }),
+    { accion: 'avisar', cliente_id: id, novedades: ['Modelo 303 · 2T 2026', 'Justificante de pago'] });
+  assert.ok(alta.validarPeticion({ accion: 'avisar', cliente_id: id, novedades: [] }).error);
+  assert.ok(alta.validarPeticion({ accion: 'avisar', cliente_id: 'x', novedades: ['a'] }).error);
+  const c = alta.correoNovedades('https://portal.ejemplo/portal/', 'Ana', ['Modelo 303 · 2T 2026', '<b>raro</b>']);
+  assert.equal(c.asunto, 'Tienes documentación nueva en tu portal');
+  assert.match(c.texto, /Tienes 2 documentos nuevos[\s\S]*- Modelo 303 · 2T 2026/);
+  assert.doesNotMatch(c.html, /<b>raro/);
+  assert.match(c.html, /href="https:\/\/portal\.ejemplo\/portal\/"/);
+});

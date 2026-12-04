@@ -102,12 +102,9 @@
     <!-- Documentos -->
     <section id="vista-impuestos" class="oculto">
       <div class="tarjeta"><h2>Mis impuestos</h2>
-        <p class="campo ayuda">Las declaraciones que tu asesora ha presentado por ti, lo que has pagado en cada impuesto e ideas orientativas para pagar menos.</p>
+        <p class="campo ayuda">Todo lo que se ha presentado por ti, ordenado por trimestres: cada declaración con su PDF para descargar, y los justificantes de pago y aplazamientos. Al final, el resumen de lo que has pagado en el año.</p>
         <div class="campo" id="m-ejercicio-c"><label for="m-ejercicio">Ejercicio</label><select id="m-ejercicio"></select></div>
-        <div id="m-analisis"></div>
-        <div class="fila-botones" id="m-ia"><button class="btn btn-oro" type="button" id="b-analizar-ia">Pedir al asistente que analice mis impuestos</button></div>
-      </div>
-      <div class="tarjeta"><h2>Declaraciones presentadas</h2><ul class="lista-simple" id="l-declaraciones"></ul>
+        <div id="l-declaraciones"></div>
         <details class="nueva" id="d-subir-decl"><summary class="btn">+ Subir una declaración</summary>
           <p class="campo ayuda">Si has presentado tú alguna declaración, súbela aquí para que quede junto a las demás. Tu asesora la verá.</p>
           <form id="f-subir-decl" class="rejilla">
@@ -120,6 +117,10 @@
             <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Subir</button></div>
           </form>
         </details>
+      </div>
+      <div class="tarjeta"><h2>Resumen de tus impuestos</h2>
+        <div id="m-analisis"></div>
+        <div class="fila-botones" id="m-ia"><button class="btn btn-oro" type="button" id="b-analizar-ia">Pedir al asistente que analice mis impuestos</button></div>
       </div>
       <div class="tarjeta oculto" id="c-tramites"><h2>Trámites hechos por tu asesora</h2>
         <p class="ayuda">Altas y cambios en Hacienda (modelo 036), Seguridad Social y otros trámites, con su documento para descargar.</p>
@@ -209,6 +210,7 @@
 <script src="/assets/crm/impuestos.js"></script>
 <script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
 <script src="/assets/crm/justificante.js"></script>
+  <script src="/assets/crm/carpetas.js"></script>
 <script src="/assets/crm/desglose.js"></script>
 <script src="/assets/crm/mayor.js"></script>
 <script src="/assets/portal/portal.js"></script>

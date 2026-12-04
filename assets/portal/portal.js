@@ -186,7 +186,7 @@
   // cliente. Para ocultarlo del portal, poner false.
   const ASISTENTE_ACTIVO = true;
   if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); $('#m-ia').remove(); }
-  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: () => Promise.all([cargarImpuestos(), cargarTramites(), cargarFiscalidad()]), documentos: cargarDocumentos, cuenta: cargarCuenta };
+  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: () => Promise.all([cargarImpuestos(), cargarFiscalidad()]), documentos: cargarDocumentos, cuenta: cargarCuenta };
   if (ASISTENTE_ACTIVO) CARGAR.asistente = () => {};
   async function irA(vista) {
     Object.keys(CARGAR).forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
@@ -439,7 +439,8 @@
     registrar('select', 'declaraciones');
     declaraciones = r.data || [];
     noticiasImp = nt.data || [];
-    const anos = Impuestos.ejercicios(declaraciones);
+    await cargarTramites();
+    const anos = Carpetas.ejercicios(declaraciones, tramites);
     $('#m-ejercicio-c').classList.toggle('oculto', !anos.length);
     const sel = $('#m-ejercicio'), previo = Number(sel.value);
     sel.innerHTML = anos.map((a) => `<option>${a}</option>`).join('');
@@ -511,24 +512,17 @@
     preguntar(`Analiza mis impuestos de ${ano}: qué he pagado en cada uno, si algo te llama la atención y qué estrategias podría hablar con mi asesora para pagar menos.`);
   });
   function pintarImpuestos() {
-    if (!declaraciones.length) {
-      $('#m-analisis').innerHTML = '<div class="mensaje info">Todavía no hay declaraciones. Cuando tu asesora suba las que presenta por ti, aquí verás lo que pagas en cada impuesto e ideas para pagar menos.</div>';
-      $('#l-declaraciones').innerHTML = '';
+    if (!declaraciones.length && !tramites.some((t) => t.ejercicio)) {
+      $('#l-declaraciones').innerHTML = '<div class="mensaje info">Todavía no hay declaraciones. Cuando tu asesora suba las que presenta por ti, aquí las tendrás ordenadas por trimestres para descargarlas cuando quieras.</div>';
+      $('#m-analisis').innerHTML = '';
       return;
     }
     const ano = Number($('#m-ejercicio').value);
-    $('#m-analisis').innerHTML = Impuestos.htmlAnalisis(declaraciones, cliente, hoy(), ano, noticiasImp);
-    $('#l-declaraciones').innerHTML = declaraciones.filter((d) => d.ejercicio === ano).map((d) => {
-      const m = Impuestos.MODELOS[d.modelo] || Impuestos.MODELOS.otro;
-      return `<li><div><strong>Modelo ${esc(d.modelo)}</strong> · ${esc(m.nombre)} · ${esc(d.periodo === '0A' ? 'anual' : d.periodo)} ${esc(d.ejercicio)}
-        <div class="meta">${esc(Impuestos.RESULTADOS[d.tipo_resultado])}${d.tipo_resultado !== 'cero' ? ' ' + fmt(Number(d.importe), '€') : ''}${d.base_imponible != null ? ` · ${esc(m.base || 'Base')}: ${fmt(Number(d.base_imponible), '€')}` : ''}${d.fecha_presentacion ? ' · presentada el ' + fechaES(d.fecha_presentacion) : ''}</div>
-        ${d.nota_cliente ? `<div class="meta"><strong>Tu asesora:</strong> ${esc(d.nota_cliente)}</div>` : ''}</div>
-        <div class="fila-botones">${d.origen === 'cliente' ? '<span class="etiqueta">subida por ti</span>' : ''}
-        ${d.archivo_path ? `<button class="btn" data-decl-pdf="${esc(d.id)}">Descargar PDF</button>` : ''}
-        ${d.origen === 'cliente' && d.creado_por === yo.id ? `<button class="btn btn-peligro" data-decl-borrar="${esc(d.id)}">Borrar</button>` : ''}</div></li>`;
-    }).join('');
+    $('#l-declaraciones').innerHTML = Carpetas.htmlTrimestres(declaraciones, tramites, ano, { modelos: Impuestos.MODELOS, resultados: Impuestos.RESULTADOS, asesora: false, yo: yo && yo.id });
+    $('#m-analisis').innerHTML = declaraciones.length ? Impuestos.htmlAnalisis(declaraciones, cliente, hoy(), ano, noticiasImp) : '';
   }
   $('#l-declaraciones').addEventListener('click', async (ev) => {
+    if (ev.target.dataset.tramDoc) return descargarTramite(ev.target.dataset.tramDoc);
     if (ev.target.dataset.declBorrar) {
       const d = declaraciones.find((x) => x.id === ev.target.dataset.declBorrar);
       if (!confirm(`¿Borrar el modelo ${d.modelo} ${d.periodo} ${d.ejercicio} que subiste?`)) return;
@@ -548,24 +542,26 @@
   // Trámites (036, Seguridad Social…) que la asesora ha marcado como visibles
   let tramites = [];
   async function cargarTramites() {
-    const { data, error } = await sb.from('tramites').select('id, tipo, titulo, resumen, fecha, archivo_path').order('fecha', { ascending: false });
-    if (error) { $('#c-tramites').classList.add('oculto'); return; }   // aún sin activar: no se muestra la tarjeta
+    const { data, error } = await sb.from('tramites').select('*').order('fecha', { ascending: false });
+    if (error) { tramites = []; $('#c-tramites').classList.add('oculto'); return; }   // aún sin activar: no se muestra la tarjeta
     tramites = data || [];
     registrar('select', 'tramites');
-    $('#c-tramites').classList.toggle('oculto', !tramites.length);
-    $('#l-tramites').innerHTML = tramites.map((t) => `<li><div><strong>${esc(t.titulo)}</strong>
+    const sueltos = tramites.filter((t) => !(t.ejercicio && ['pago', 'aplazamiento', 'otro'].includes(t.tipo)));   // los del trimestre van con sus declaraciones
+    $('#c-tramites').classList.toggle('oculto', !sueltos.length);
+    $('#l-tramites').innerHTML = sueltos.map((t) => `<li><div><strong>${esc(t.titulo)}</strong>
       <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · ' + esc(t.resumen) : ''}</div></div>
       <div class="fila-botones">${t.archivo_path ? `<button class="btn" data-tram-doc="${esc(t.id)}">Descargar</button>` : ''}</div></li>`).join('');
   }
-  $('#l-tramites').addEventListener('click', async (ev) => {
-    const t = tramites.find((x) => x.id === ev.target.dataset.tramDoc);
+  $('#l-tramites').addEventListener('click', (ev) => { if (ev.target.dataset.tramDoc) descargarTramite(ev.target.dataset.tramDoc); });
+  async function descargarTramite(id) {
+    const t = tramites.find((x) => x.id === id);
     if (!t) return;
     const ext = (t.archivo_path.match(/\.([a-z0-9]+)$/i) || [, 'pdf'])[1];
     const { data, error } = await sb.storage.from('documentos').createSignedUrl(t.archivo_path, 60, { download: `tramite-${t.fecha}.${ext}` });
     if (error) return aviso('#app-msg', 'ko', errorTexto(error));
     registrar('descarga', 'tramites');
     location.href = data.signedUrl;
-  });
+  }
 
   // ===========================================================================
   // DOCUMENTOS

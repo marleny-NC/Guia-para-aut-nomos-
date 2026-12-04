@@ -105,3 +105,25 @@ Comprobado con libros mayores reales de Shine y DELSOL: los totales leídos coin
 Al escribir el título de un trámite te propongo los habituales según el tipo. En Seguridad Social: renovación de la tarifa plana, cambio de cuenta bancaria de domiciliación, alta de otra actividad (CNAE) en el RETA, cambio de base de cotización, cambio de domicilio, alta o baja en el RETA. También puedes escribir cualquier otro.
 
 La renovación de la tarifa plana no es un 036. Se pide a la Seguridad Social (art. 38 ter de la Ley 20/2007 del Trabajo Autónomo), por eso se guarda como «Seguridad Social».
+
+## Subir carpetas (sin rellenar nada) y vista por trimestres
+
+**Activarlo:** vuelve a ejecutar `db/fase8.sql`, porque se ha ampliado. Se puede ejecutar aunque ya lo hicieras. Sube el ZIP nuevo. Para que salga el correo al cliente, vuelve a publicar la función `alta-cliente` (Supabase → Edge Functions) con el archivo nuevo. Hasta que Brevo esté listo, todo se guarda igual y el CRM te avisa de que el correo no se ha enviado.
+
+**Un cliente:** ficha → «Impuestos y fiscalidad» → arrastra la carpeta del año o del trimestre (por ejemplo «IMPUESTOS 2026» o «2 T 2026»). Para cada PDF leo:
+
+- qué es: declaración, justificante de pago, solicitud o concesión de aplazamiento o fraccionamiento, 036;
+- el modelo, el ejercicio, el periodo, la fecha de presentación y el resultado.
+
+Lo que el PDF no dice, lo saco del nombre del archivo y de la carpeta (por ejemplo «JUSTIFICANTE PAGO 130 2T 2026»). Si no aparece en ningún sitio, se queda en blanco. Te enseño una lista para revisar, pulsas **Guardar y publicar** y, si dejas marcada la casilla, al cliente le llega un correo «Tienes documentación nueva en tu portal».
+
+**Varios clientes:** pestaña **Importar** → «Subir carpetas de impuestos de varios clientes» → arrastra la carpeta «Clientes» entera.
+
+- Cada PDF va a su cliente por el nombre de su carpeta (por ejemplo «Ana Ruiz Pérez» encuentra «RUIZ PÉREZ, ANA»).
+- Si el nombre no coincide, lo busco por el NIF del titular que sale en la declaración. El NIF del presentador no cuenta.
+- El NIF solo se usa en tu navegador para buscar al cliente y no se guarda.
+- Los que no reconozca quedan con «Elige el cliente».
+
+**Duplicados:** lo que ya estaba subido sale como «Ya estaba subido» y no se repite. Los documentos que no sé qué son quedan sin marcar, para que decidas tú.
+
+**Cómo lo ve todo el mundo:** el CRM y el portal muestran cada ejercicio por trimestres (1.er, 2.º, 3.er y 4.º trimestre y Declaraciones anuales). En cada uno aparecen sus declaraciones («presentada el…», resultado y PDF para descargar) y debajo los justificantes de pago y los aplazamientos. Al final va el resumen de impuestos del año, que se calcula solo con lo leído.

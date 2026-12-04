@@ -8,6 +8,11 @@
 --   renovación de la tarifa plana en la Seguridad Social). El cliente ve y
 --   descarga los que marques como visibles. Cuando un aviso de Alertas se
 --   marca como hecho, el trámite guarda qué aviso atendió para que deje de salir.
+--
+--   Subida de carpetas: los justificantes de pago y los aplazamientos o
+--   fraccionamientos se guardan aquí con su modelo, ejercicio y periodo, para
+--   verlos junto a su declaración en la vista por trimestres. Una declaración
+--   puede guardarse sin resultado si el PDF no lo dice (no hay que rellenar nada).
 -- =============================================================================
 
 create table if not exists tramites (
@@ -23,6 +28,13 @@ create table if not exists tramites (
   creado_por       uuid references usuarios(id) default auth.uid(),
   creado_en        timestamptz not null default now()
 );
+-- Columnas y tipos de la subida de carpetas (para quien ya ejecutó la primera versión)
+alter table tramites add column if not exists modelo text;
+alter table tramites add column if not exists ejercicio integer check (ejercicio between 2000 and 2100);
+alter table tramites add column if not exists periodo text;
+alter table tramites drop constraint if exists tramites_tipo_check;
+alter table tramites add constraint tramites_tipo_check check (tipo in ('036','037','seguridad_social','pago','aplazamiento','otro'));
+alter table declaraciones alter column tipo_resultado drop not null;
 create index if not exists tramites_cliente on tramites (cliente_id, fecha desc);
 
 alter table tramites enable row level security;

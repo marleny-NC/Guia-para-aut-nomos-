@@ -187,3 +187,7 @@ table.mayor-tabla td.num, table.mayor-tabla th.num { text-align: right; font-var
 table.mayor-tabla td.neg { color: #b91c1c; }
 table.mayor-tabla tr.total td { font-weight: 700; border-top: 2px solid var(--linea); }
 @media (max-width: 600px) { .columnas .etq { display: none; } }
+
+/* Logo oficial */
+header.barra .logo-img { width: 44px; height: 44px; border-radius: 8px; display: block; }
+.acceso .logo-acceso { display: block; width: 100%; height: auto; border-radius: 10px; margin: 0 0 16px; }

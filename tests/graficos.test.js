@@ -45,3 +45,24 @@ test('textos nuevos de los gráficos en inglés', () => {
   assert.equal(I.tr('media 24,3 mil'), 'average 24.3k');
   assert.equal(I.tr('junio 2026'), 'June 2026');
 });
+
+test('indicadores: escala de colores, marcador del bloque y sus textos en inglés', () => {
+  globalThis.Graficos = G;
+  const D = require('../assets/crm/diagnostico.js');
+  const e = D.evaluar({ clave: 'liquidez', nombre: 'Liquidez general', grupo: 'Liquidez', valor: 1.2, unidad: 'x', semaforo: 'ambar' });
+  const m = D.medidor(e);
+  assert.match(m, /class="z-rojo" style="width:50\.0%"/);
+  assert.match(m, /m-ambar/);
+  assert.match(m, /Zona ámbar: de 1,00 a 1,50/);
+  assert.equal(D.medidor({ ...e, clave: 'sin_rango' }), '');
+  const inv = D.medidor(D.evaluar({ clave: 'endeudamiento', nombre: 'Endeudamiento', grupo: 'x', valor: 0.5, unidad: '%', semaforo: 'verde' }));
+  assert.match(inv, /^<div class="medidor"[^>]*>.*<span class="z-verde"/);
+  const h = D.htmlResumen({ titulo: 'T', frases: [], bien: [], mejorar: [e] });
+  assert.match(h, /class="marcador"/);
+  assert.match(h, /<details class="diag-detalle">|class="ind ind-ambar"/);
+  assert.match(h, /Lo recomendable:/);
+  delete globalThis.Graficos;
+  assert.equal(I.tr('Zona ámbar: de 1,00 a 1,50'), 'Amber zone: 1.00 to 1.50');
+  assert.equal(I.tr('Zona roja: menos de 0 %'), 'Red zone: below 0%');
+  assert.equal(I.tr('A vigilar: 2 de 5'), 'To watch: 2 of 5');
+});

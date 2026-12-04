@@ -332,11 +332,61 @@
   // ---------------------------------------------------------------------------
   const ESC = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // Rangos numéricos de cada indicador (los mismos cortes que usa ratios.js con tramo/tramoInverso).
+  // [corte rojo/verde, corte ámbar, true si «cuanto menos, mejor»]
+  const RANGOS = {
+    margen_ebitda: [0, 0.10], margen_explotacion: [0, 0.05], margen_neto: [0, 0.03], margen_seguridad: [0, 0.10],
+    roa: [0, 0.05], roe: [0, 0.05], cash_flow_ventas: [0, 0.05],
+    liquidez: [1, 1.5], prueba_acida: [0.7, 1], disponibilidad: [0.1, 0.3], fondo_maniobra_pc: [0, 0.5],
+    autonomia: [0.43, 0.67], solvencia: [1, 1.5], cobertura_intereses: [1.5, 3],
+    gastos_financieros_ventas: [0.03, 0.05, true], endeudamiento: [0.6, 0.7, true], calidad_deuda: [0.6, 0.8, true],
+    deuda_neta_ebitda: [3, 4.5, true], periodo_cobro: [60, 90, true], periodo_pago: [60, 90, true]
+  };
+
+  /** Escala de colores rojo-ámbar-verde con una marca donde está el valor del cliente. */
+  function medidor(e) {
+    const rg = RANGOS[e.clave];
+    if (!rg || e.valor == null || !isFinite(e.valor)) return '';
+    const [a, b, inverso] = rg;
+    const paso = Math.max(b - a, Math.abs(b) * 0.3);
+    const lo = inverso ? 0 : (a > 0 ? 0 : a - paso), hi = b + paso;
+    const pos = (v) => Math.min(97, Math.max(3, ((v - lo) / (hi - lo)) * 100));
+    const pa = pos(a), pb = pos(b), pv = pos(e.valor);
+    const zonas = inverso ? [['verde', pa], ['ambar', pb - pa], ['rojo', 100 - pb]] : [['rojo', pa], ['ambar', pb - pa], ['verde', 100 - pb]];
+    const G = typeof globalThis !== 'undefined' && globalThis.Graficos;
+    const tip = G ? G.tip(e.nombre, inverso
+      ? [`Zona verde: hasta ${fmt(a, e.unidad)}`, `Zona ámbar: de ${fmt(a, e.unidad)} a ${fmt(b, e.unidad)}`, `Zona roja: más de ${fmt(b, e.unidad)}`, `El tuyo: ${fmt(e.valor, e.unidad)}`]
+      : [`Zona roja: menos de ${fmt(a, e.unidad)}`, `Zona ámbar: de ${fmt(a, e.unidad)} a ${fmt(b, e.unidad)}`, `Zona verde: desde ${fmt(b, e.unidad)}`, `El tuyo: ${fmt(e.valor, e.unidad)}`]) : '';
+    return `<div class="medidor"${tip} role="img" aria-label="${ESC(e.nombre)}: ${ESC(fmt(e.valor, e.unidad))}">` +
+      `<div class="medidor-zonas">${zonas.map(([c, w]) => `<span class="z-${c}" style="width:${w.toFixed(1)}%"></span>`).join('')}</div>` +
+      `<span class="medidor-marca m-${ESC(e.semaforo || 'gris')}" style="left:${pv.toFixed(1)}%"></span>` +
+      `<div class="medidor-cortes"><span style="left:${pa.toFixed(1)}%">${ESC(fmt(a, e.unidad))}</span><span style="left:${pb.toFixed(1)}%">${ESC(fmt(b, e.unidad))}</span></div></div>`;
+  }
+
+  /** Tarjeta de un indicador: valor grande, veredicto, escala y explicación (el texto es el mismo de siempre). */
+  function tarjeta(e, conAcciones) {
+    return `<li class="ind ind-${ESC(e.semaforo || 'gris')}"><div class="ind-cab"><strong class="ind-nombre">${ESC(e.nombre)}.</strong>` +
+      (e.veredicto ? `<span class="ind-pildora">${ESC(e.veredicto)}</span>` : '') + '</div>' +
+      `<div class="ind-valor">${ESC(fmt(e.valor, e.unidad))}</div>${medidor(e)}` +
+      `<p class="ind-frase">${ESC(e.frase)}${e.bien ? ` <span class="diag-uso">${ESC(e.bien)}</span>` : ''}${e.nota ? ` <em>${ESC(e.nota)}</em>` : ''}</p>` +
+      (conAcciones && e.acciones.length ? `<details class="diag-detalle"><summary class="diag-como">Cómo mejorarlo:</summary><ul class="diag-acciones">${e.acciones.map((a) => `<li>${ESC(a)}</li>`).join('')}</ul></details>` : '') + '</li>';
+  }
+
+  /** Marcador del bloque: cuántos indicadores van bien, a vigilar y a mejorar. */
+  function marcador(r) {
+    const n = { verde: r.bien.length, ambar: r.mejorar.filter((e) => e.semaforo === 'ambar').length, rojo: r.mejorar.filter((e) => e.semaforo === 'rojo').length };
+    const total = n.verde + n.ambar + n.rojo;
+    if (!total) return '';
+    const G = typeof globalThis !== 'undefined' && globalThis.Graficos;
+    const nombres = { verde: 'Van bien', ambar: 'A vigilar', rojo: 'A mejorar' };
+    const lista = (k) => (k === 'verde' ? r.bien : r.mejorar.filter((e) => e.semaforo === k)).map((e) => `${e.nombre}: ${fmt(e.valor, e.unidad)}`);
+    return `<div class="marcador">${['verde', 'ambar', 'rojo'].filter((k) => n[k]).map((k) =>
+      `<span class="mc-${k}" style="flex:${n[k]} 1 0"${G ? G.tip(`${nombres[k]}: ${n[k]} de ${total}`, lista(k)) : ''}><b>${n[k]}</b> ${ESC(nombres[k].toLowerCase())}</span>`).join('')}</div>`;
+  }
+
   function htmlListas(r, vacioBien, vacioMejorar) {
-    const li = (e, conAcciones) => `<li><strong>${ESC(e.nombre)}.</strong> ${ESC(e.frase)}${e.bien ? ` <span class="diag-uso">${ESC(e.bien)}</span>` : ''}${e.nota ? ` <em>${ESC(e.nota)}</em>` : ''}` +
-      (conAcciones && e.acciones.length ? `<div class="diag-como">Cómo mejorarlo:</div><ul class="diag-acciones">${e.acciones.map((a) => `<li>${ESC(a)}</li>`).join('')}</ul>` : '') + '</li>';
-    return `<div class="diag-cols"><div class="diag-bien"><h4>Lo que va bien</h4>${r.bien.length ? `<ul>${r.bien.map((e) => li(e, false)).join('')}</ul>` : `<p>${ESC(vacioBien)}</p>`}</div>` +
-      `<div class="diag-mejorar"><h4>Lo que conviene mejorar</h4>${r.mejorar.length ? `<ul>${r.mejorar.map((e) => li(e, true)).join('')}</ul>` : `<p>${ESC(vacioMejorar)}</p>`}</div></div>`;
+    return marcador(r) + `<div class="diag-cols"><div class="diag-bien"><h4>Lo que va bien</h4>${r.bien.length ? `<ul class="ind-lista">${r.bien.map((e) => tarjeta(e, false)).join('')}</ul>` : `<p>${ESC(vacioBien)}</p>`}</div>` +
+      `<div class="diag-mejorar"><h4>Lo que conviene mejorar</h4>${r.mejorar.length ? `<ul class="ind-lista">${r.mejorar.map((e) => tarjeta(e, true)).join('')}</ul>` : `<p>${ESC(vacioMejorar)}</p>`}</div></div>`;
   }
 
   /** Tarjeta de resumen del balance o de la cuenta de resultados. */
@@ -344,15 +394,20 @@
     if (!r) return '';
     const G = typeof globalThis !== 'undefined' && globalThis.Graficos;
     const graf = G && r.graficos && r.graficos.length ? `<div class="diag-graficos">${r.graficos.map((x) => G.pila(x.partes, { titulo: x.titulo, unidad: x.unidad || '%' })).join('')}</div>` : '';
-    return `<section class="diag"><h3>${ESC(r.titulo)}</h3>${r.frases.map((f) => `<p>${ESC(f)}</p>`).join('')}${graf}` +
+    return `<section class="diag diag-resumen"><div class="diag-intro"><div class="diag-textos"><h3>${ESC(r.titulo)}</h3>${r.frases.map((f) => `<p>${ESC(f)}</p>`).join('')}</div>${graf}</div>` +
       htmlListas(r, 'Ningún indicador de este bloque está en verde todavía.', 'Ningún indicador de este bloque está fuera de su rango recomendable.') + '</section>';
   }
 
   /** Resumen corto de un bloque (se pinta encima de sus indicadores). */
   function htmlBloque(b) {
     if (!b.bien.length && !b.mejorar.length) return '';
-    return `<div class="diag diag-bloque">${htmlListas(b, 'Nada en verde en este bloque.', 'Todo lo que tiene rango está dentro de lo recomendable.')}</div>`;
+    // Compacto: los detalles de cada indicador ya están en sus tarjetas, justo debajo.
+    const G = typeof globalThis !== 'undefined' && globalThis.Graficos;
+    const ficha = (e) => `<li class="chip-ind ind-${ESC(e.semaforo)}"${G ? G.tip(e.nombre, [e.frase, ...(e.bien ? [e.bien] : [])]) : ''}><span>${ESC(e.nombre)}</span><b>${ESC(fmt(e.valor, e.unidad))}</b></li>`;
+    return `<div class="diag diag-bloque">${marcador(b)}<div class="diag-cols">` +
+      (b.bien.length ? `<div class="diag-bien"><h4>Lo que va bien</h4><ul class="chips-ind">${b.bien.map(ficha).join('')}</ul></div>` : '') +
+      `<div class="diag-mejorar"><h4>Lo que conviene mejorar</h4>${b.mejorar.length ? `<ul class="ind-lista">${b.mejorar.map((e) => tarjeta(e, true)).join('')}</ul>` : '<p>Todo lo que tiene rango está dentro de lo recomendable.</p>'}</div></div></div>`;
   }
 
-  return { htmlResumen, htmlBloque, GUIA, SIN_RANGO, evaluar, porBloque, resumenBalance, resumenPyG, diagnosticar, comoTexto, BLOQUES_BALANCE, BLOQUES_PYG };
+  return { htmlResumen, htmlBloque, RANGOS, medidor, GUIA, SIN_RANGO, evaluar, porBloque, resumenBalance, resumenPyG, diagnosticar, comoTexto, BLOQUES_BALANCE, BLOQUES_PYG };
 });

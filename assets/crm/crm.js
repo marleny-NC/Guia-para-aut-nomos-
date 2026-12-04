@@ -286,6 +286,12 @@
       sb.from('notas_crm').select('*').eq('cliente_id', id).order('creado_en', { ascending: false }),
       sb.from('modelos_fiscales').select('codigo, nombre').order('codigo')
     ]);
+    // Fechas importantes (si aún no se ha ejecutado fase9.sql, no hay recordatorios propios)
+    const [rec, tra] = await Promise.all([
+      sb.from('recordatorios').select('*').eq('cliente_id', id).order('fecha'),
+      sb.from('tramites').select('aviso, fecha').eq('cliente_id', id)
+    ]);
+    pintarFechas(cer.data || [], obl.data || [], tar.data || [], rec.error ? null : rec.data || [], tra.error ? [] : tra.data || []);
     cargarFinanzas();
     cargarMayor();
     $('#l-actividades').innerHTML = (act.data || []).map((a) => `<li><div><strong>${esc([a.epigrafe_iae && 'IAE ' + a.epigrafe_iae, a.cnae && 'CNAE ' + a.cnae].filter(Boolean).join(' · '))}</strong> ${a.fecha_baja ? '' : a.principal ? '<span class="etiqueta activo">principal</span>' : '<span class="etiqueta">secundaria</span>'}
@@ -308,6 +314,74 @@
     $('[name=titular]', $('#f-certificado')).value = actual.razon_social;
     $('#l-notas').innerHTML = (not.data || []).map((n) => `<li style="display:block"><div style="white-space:pre-wrap">${esc(n.texto)}</div><div class="meta">${new Date(n.creado_en).toLocaleString('es-ES')}</div></li>`).join('') || '<li>Sin notas.</li>';
   }
+
+  // ---------------------------------------------------------------------------
+  // FECHAS IMPORTANTES: todo lo que vence en la ficha + recordatorios propios
+  // ---------------------------------------------------------------------------
+  let fechas = [];
+  const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function pintarFechas(cer, obl, tar, rec, tra) {
+    const atendidos = new Set(tra.filter((t) => t.aviso).map((t) => t.aviso));
+    const items = [];
+    cer.forEach((c) => items.push({ tipo: 'Certificado digital', clase: 'cert', titulo: c.titular, detalle: [c.tipo, c.emisor].filter(Boolean).join(' · '), fecha: c.fecha_caducidad,
+      clave: 'certificado:' + c.fecha_caducidad, hecho: atendidos.has('certificado:' + c.fecha_caducidad) }));
+    if (actual.fin_tarifa_plana) items.push({ tipo: 'Tarifa plana', clase: 'tarifa', titulo: 'Fin de la cuota reducida de autónomos', detalle: 'Si se renueva, cambia la fecha en «Datos».',
+      fecha: actual.fin_tarifa_plana, clave: 'tarifa_plana:' + actual.fin_tarifa_plana, hecho: atendidos.has('tarifa_plana:' + actual.fin_tarifa_plana) });
+    obl.filter((o) => o.estado === 'pendiente' || (o.estado === 'presentada' && diasHasta(o.fecha_limite) >= -30)).forEach((o) => items.push({ tipo: 'Impuesto', clase: 'impuesto',
+      titulo: `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}`, detalle: 'Plazo de presentación', fecha: o.fecha_limite, obligacion: o, hecho: o.estado === 'presentada' }));
+    tar.filter((t) => t.fecha).forEach((t) => items.push({ tipo: 'Tarea', clase: 'tarea', titulo: t.accion, detalle: t.prioridad ? 'Prioridad ' + t.prioridad : '', fecha: t.fecha, tarea: t, hecho: t.hecha }));
+    (rec || []).forEach((r) => items.push({ tipo: 'Recordatorio', clase: 'recordatorio', titulo: r.titulo, detalle: [r.notas, `aviso ${r.aviso_dias} días antes`].filter(Boolean).join(' · '),
+      fecha: r.fecha, recordatorio: r, hecho: r.hecho }));
+    items.forEach((f) => { f.dias = diasHasta(f.fecha); });
+    const pendientes = items.filter((f) => !f.hecho).sort((a, b) => a.dias - b.dias);
+    const hechas = items.filter((f) => f.hecho).sort((a, b) => b.dias - a.dias);
+    fechas = [...pendientes, ...hechas];
+    const n = (fn) => pendientes.filter(fn).length;
+    const res = [['vencida', 'Vencidas', n((f) => f.dias < 0)], ['urgente', 'En 15 días', n((f) => f.dias >= 0 && f.dias <= 15)],
+      ['pronto', 'En 16 a 90 días', n((f) => f.dias > 15 && f.dias <= 90)], ['hecho', 'Gestionadas', hechas.length]];
+    $('#fechas-resumen').innerHTML = res.map(([c, t, v]) => `<div class="fr fr-${c}"><b>${v}</b><span>${t}</span></div>`).join('');
+    const fila = (f) => {
+      const i = fechas.indexOf(f), [a, m, d] = f.fecha.split('-');
+      const estado = f.hecho ? 'hecho' : f.dias < 0 ? 'vencida' : f.dias <= 15 ? 'urgente' : f.dias <= 90 ? 'pronto' : 'ok';
+      const cuenta = f.hecho ? 'Gestionado' : f.dias < 0 ? `Venció hace ${-f.dias} días` : f.dias === 0 ? 'Vence hoy' : `Faltan ${f.dias} días`;
+      const lleno = f.hecho ? 100 : Math.max(4, Math.min(100, 100 - (f.dias / 90) * 100));
+      return `<li class="fecha-item f-${estado}"><div class="fecha-dia"><b>${Number(d)}</b><span>${MESES_CORTOS[Number(m) - 1]}</span><small>${a}</small></div>
+        <div class="fecha-cuerpo"><div><span class="etiqueta fecha-tipo t-${f.clase}">${esc(f.tipo)}</span> <strong>${esc(f.titulo)}</strong></div>
+        ${f.detalle ? `<div class="meta">${esc(f.detalle)}</div>` : ''}<div class="fecha-barra"><span style="width:${lleno.toFixed(0)}%"></span></div></div>
+        <div class="fecha-cuenta">${cuenta}</div>
+        <div class="fecha-acciones"><label class="gestionado"><input type="checkbox" data-fecha="${i}" ${f.hecho ? 'checked' : ''}><span>Gestionado</span></label>
+        ${f.recordatorio ? `<button class="btn btn-mini" type="button" data-borrar-rec="${i}" aria-label="Borrar recordatorio">Borrar</button>` : ''}</div></li>`;
+    };
+    $('#l-fechas').innerHTML = pendientes.map(fila).join('') || '<li class="fecha-vacia">No hay nada pendiente para este cliente. Añade un recordatorio abajo si quieres que te avise de algo.</li>';
+    $('#fechas-hechas').classList.toggle('oculto', !hechas.length);
+    $('#fechas-hechas summary').textContent = `Ya gestionadas (${hechas.length})`;
+    $('#l-fechas-hechas').innerHTML = hechas.map(fila).join('');
+    if (rec === null) $('#l-fechas').insertAdjacentHTML('beforeend', '<li class="fecha-vacia">Para guardar recordatorios propios, ejecuta primero db/fase9.sql en Supabase.</li>');
+  }
+
+  $('#p-certificados').addEventListener('change', async (ev) => {
+    const cb = ev.target.closest('[data-fecha]'); if (!cb) return;
+    const f = fechas[Number(cb.dataset.fecha)], si = cb.checked;
+    cb.disabled = true;
+    let r;
+    if (f.recordatorio) r = sb.from('recordatorios').update({ hecho: si, hecho_en: si ? hoy() : null }).eq('id', f.recordatorio.id);
+    else if (f.tarea) r = sb.from('tareas').update({ hecha: si }).eq('id', f.tarea.id);
+    else if (f.obligacion) r = sb.from('obligaciones').update(si ? { estado: 'presentada', fecha_presentacion: f.obligacion.fecha_presentacion || hoy() } : { estado: 'pendiente' }).eq('id', f.obligacion.id);
+    else r = si ? sb.from('tramites').insert({ cliente_id: actual.id, tipo: f.clase === 'tarifa' ? 'seguridad_social' : 'otro', titulo: TITULO_HECHO[f.tipo], fecha: hoy(), visible_cliente: false, aviso: f.clave })
+      : sb.from('tramites').delete().eq('cliente_id', actual.id).eq('aviso', f.clave);
+    const ok = !si ? 'Vuelve a estar pendiente.' : f.clase === 'cert' ? 'Hecho. Añade abajo el certificado nuevo con su fecha de caducidad.' : f.clase === 'tarifa' ? 'Hecho. Si se ha renovado, cambia la fecha de fin en «Datos».' : 'Marcado como gestionado.';
+    guardarYRecargar(r, ok);
+  });
+  $('#p-certificados').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-borrar-rec]'); if (!b) return;
+    guardarYRecargar(sb.from('recordatorios').delete().eq('id', fechas[Number(b.dataset.borrarRec)].recordatorio.id), 'Recordatorio borrado.');
+  });
+  $('#f-recordatorio').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = valores(ev.target);
+    guardarYRecargar(sb.from('recordatorios').insert({ ...v, aviso_dias: Number(v.aviso_dias) || 30, cliente_id: actual.id }), 'Recordatorio guardado. Te avisará en Alertas.');
+    ev.target.reset();
+  });
 
   async function guardarYRecargar(promesa, ok) {
     const { error } = await promesa;
@@ -1723,6 +1797,7 @@
       sb.from('tareas').select('id, cliente_id, accion, fecha, prioridad').eq('hecha', false).lte('fecha', hoy()).order('fecha'),
       sb.from('tramites').select('cliente_id, aviso')
     ]);
+    const recs = await sb.from('recordatorios').select('id, cliente_id, titulo, fecha, aviso_dias, notas').eq('hecho', false).order('fecha');
     // Avisos ya atendidos (si aún no se ha ejecutado fase8.sql, no se oculta ninguno)
     const atendidos = new Set((hechos.error ? [] : hechos.data || []).filter((h) => h.aviso).map((h) => h.cliente_id + '|' + h.aviso));
     if (obl.error || tar.error) return aviso('#app-msg', 'ko', errorTexto(obl.error || tar.error));
@@ -1740,10 +1815,12 @@
       if (db != null && db <= 30) add(c, db, 'Cumpleaños', db === 0 ? '¡Hoy es su cumpleaños!' : `Cumple años el ${fechaES(c.fecha_nacimiento).slice(0, 5)}. ${textoFelicitacion(c)}`);
     }
     (obl.data || []).forEach((o) => { const c = activos.get(o.cliente_id); if (c) add(c, diasHasta(o.fecha_limite), 'Obligación fiscal', `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}: vence el ${fechaES(o.fecha_limite)}.`, { obligacion: o }); });
+    (recs.error ? [] : recs.data || []).forEach((r) => { const c = activos.get(r.cliente_id), d = diasHasta(r.fecha);
+      if (c && d <= (r.aviso_dias ?? 30)) add(c, d, 'Recordatorio', `${r.titulo}${r.notas ? ' · ' + r.notas : ''} (${d < 0 ? 'venció' : 'vence'} el ${fechaES(r.fecha)}).`, { recordatorio: r }); });
     (tar.data || []).forEach((t) => { const c = activos.get(t.cliente_id); if (c) add(c, diasHasta(t.fecha), 'Tarea vencida', `${t.accion} (prioridad ${t.prioridad || 'media'}).`, { tarea: t }); });
     filas.sort((a, b) => a.dias - b.dias);
     const cuenta = (t) => filas.filter((f) => f.tipo === t).length;
-    $('#alertas-kpis').innerHTML = ['Obligación fiscal', 'Tarifa plana', 'Certificado digital', 'Tarea vencida', 'Cumpleaños']
+    $('#alertas-kpis').innerHTML = ['Obligación fiscal', 'Tarifa plana', 'Certificado digital', 'Recordatorio', 'Tarea vencida', 'Cumpleaños']
       .map((t) => `<div class="kpi${cuenta(t) && t !== 'Cumpleaños' ? ' alerta' : ''}"><div class="t">${t}</div><div class="v">${cuenta(t)}</div></div>`).join('');
     const cuando = (d) => (d < 0 ? `<span class="etiqueta baja">hace ${-d} días</span>` : d === 0 ? '<span class="etiqueta baja">hoy</span>' : `<span class="etiqueta ${d <= 15 ? 'aviso' : ''}">en ${d} días</span>`);
     filasAlertas = filas;
@@ -1761,7 +1838,7 @@
     if (sig && sig.classList.contains('fila-hecho')) { sig.remove(); return; }
     $$('#t-alertas .fila-hecho').forEach((x) => x.remove());
     const h = f.hecho;
-    const titulo = h.tarea ? h.tarea.accion : h.obligacion ? `Modelo ${h.obligacion.modelo} · ${h.obligacion.periodo} ${h.obligacion.ejercicio} presentado` : TITULO_HECHO[f.tipo];
+    const titulo = h.tarea ? h.tarea.accion : h.recordatorio ? h.recordatorio.titulo : h.obligacion ? `Modelo ${h.obligacion.modelo} · ${h.obligacion.periodo} ${h.obligacion.ejercicio} presentado` : TITULO_HECHO[f.tipo];
     const nuevaFecha = f.tipo === 'Tarifa plana' ? `<div class="campo"><label>Nueva fecha de fin, si se ha renovado</label><input name="nueva_fecha" type="date" value="${masMeses(h.fecha, 12)}"><div class="ayuda">La prórroga es de 12 meses más. Déjalo vacío si no se renueva.</div></div>`
       : f.tipo === 'Certificado digital' ? '<div class="campo"><label>Nueva fecha de caducidad</label><input name="nueva_fecha" type="date"></div>' : '';
     const fila = document.createElement('tr');
@@ -1798,6 +1875,7 @@
         aviso('#app-msg', 'ok', 'Obligación marcada como presentada.' + (archivo ? ' Para que el cliente la vea con su resultado, súbela también en «Impuestos y fiscalidad».' : ''));
       } else {
         if (h.tarea) { const { error } = await sb.from('tareas').update({ hecha: true }).eq('id', h.tarea.id); if (error) throw error; }
+        if (h.recordatorio) { const { error } = await sb.from('recordatorios').update({ hecho: true, hecho_en: v('fecha') || hoy() }).eq('id', h.recordatorio.id); if (error) throw error; }
         ruta = await subirTramite(cid, archivo);
         if (h.clave || ruta) {
           const { error } = await sb.from('tramites').insert({ cliente_id: cid, tipo: f.tipo === 'Tarifa plana' ? 'seguridad_social' : 'otro', titulo: v('titulo') || TITULO_HECHO[f.tipo] || 'Trámite hecho',

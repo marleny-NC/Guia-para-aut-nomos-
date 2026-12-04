@@ -950,7 +950,11 @@
     [/^(\d+) documentos guardados/, (m) => `${m[1]} documents saved. Your advisor can see them too.`],
     [/^Documento guardado/, () => 'Document saved. Your advisor can see it too.'],
     [/^Te quedan (\d+) preguntas (hoy|este mes)\.$/, (m) => `You have ${m[1]} questions left ${m[2] === 'hoy' ? 'today' : 'this month'}.`],
-    [/^No se pudo usar el enlace: (.+)$/, (m) => `The link could not be used: ${m[1]}`]
+    [/^No se pudo usar el enlace: (.+)$/, (m) => `The link could not be used: ${m[1]}`],
+    // Escala de los indicadores y marcador de cada bloque (4.ª vuelta del diseño)
+    [/^Zona ámbar: de (.+) a (.+)$/, (m) => `Amber zone: ${num(m[1])} to ${num(m[2])}`],
+    [/^Zona (verde|roja): (hasta|desde|menos de|más de) (.+)$/, (m) => `${m[1] === 'verde' ? 'Green' : 'Red'} zone: ${({ hasta: 'up to', desde: 'from', 'menos de': 'below', 'más de': 'above' })[m[2]]} ${num(m[3])}`],
+    [/^(Van bien|A vigilar|A mejorar): (\d+) de (\d+)$/, (m) => `${({ 'Van bien': 'On track', 'A vigilar': 'To watch', 'A mejorar': 'To improve' })[m[1]]}: ${m[2]} of ${m[3]}`]
   ];
 
   const tieneLetras = (s) => /[A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}/.test(s);

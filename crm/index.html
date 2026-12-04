@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/assets/crm/crm.css">
   <link rel="stylesheet" href="/assets/marca/cristal.css">
   <link rel="stylesheet" href="/assets/marca/panel.css">
+  <link rel="stylesheet" href="/assets/marca/vivo.css">
 </head>
 <body>
 
@@ -117,7 +118,7 @@
           <button data-p="actividades">Actividades IAE / CNAE</button>
           <button data-p="finanzas">Finanzas</button>
           <button data-p="tareas">Tareas</button>
-          <button data-p="certificados">Certificado digital</button>
+          <button data-p="certificados">Fechas importantes</button>
           <button data-p="notas">Notas privadas</button>
           <button data-p="impuestos">Impuestos y fiscalidad</button>
           <button data-p="portal">Portal</button>
@@ -216,14 +217,33 @@
         </div>
 
         <div id="p-certificados" class="pestana oculto">
-          <ul class="lista-simple" id="l-certificados"></ul>
-          <form class="en-linea" id="f-certificado">
-            <div class="campo"><label>Titular</label><input name="titular" required></div>
-            <div class="campo"><label>Tipo</label><select name="tipo"><option>Persona física</option><option>Representante de persona jurídica</option><option>Persona jurídica</option></select></div>
-            <div class="campo"><label>Emisor</label><input name="emisor" value="FNMT"></div>
-            <div class="campo"><label>Caduca el</label><input name="fecha_caducidad" type="date" required></div>
-            <button class="btn btn-oro" type="submit">Añadir</button>
-          </form>
+          <p class="campo ayuda">Todo lo que vence para este cliente: certificado digital, fin de la tarifa plana, impuestos pendientes, tareas con fecha y tus recordatorios. Marca «Gestionado» cuando ya esté hecho y deja de avisar en Alertas.</p>
+          <div class="fechas-resumen" id="fechas-resumen"></div>
+          <ol class="fechas-linea" id="l-fechas"></ol>
+          <details class="fechas-hechas oculto" id="fechas-hechas"><summary></summary><ol class="fechas-linea" id="l-fechas-hechas"></ol></details>
+          <div class="fechas-forms">
+            <section class="fechas-caja">
+              <h3>Añadir un recordatorio</h3>
+              <form class="rejilla" id="f-recordatorio">
+                <div class="campo" style="grid-column:1/-1"><label>Qué hay que recordar</label><input name="titulo" maxlength="160" placeholder="Por ejemplo: renovar el seguro del local" required></div>
+                <div class="campo"><label>Fecha</label><input name="fecha" type="date" required></div>
+                <div class="campo"><label>Avisar con</label><select name="aviso_dias"><option value="7">7 días de antelación</option><option value="15">15 días de antelación</option><option value="30" selected>30 días de antelación</option><option value="60">60 días de antelación</option><option value="90">90 días de antelación</option></select></div>
+                <div class="campo" style="grid-column:1/-1"><label>Notas (opcional)</label><input name="notas" maxlength="1000"></div>
+                <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Añadir recordatorio</button></div>
+              </form>
+            </section>
+            <section class="fechas-caja">
+              <h3>Certificados digitales</h3>
+              <ul class="lista-simple" id="l-certificados"></ul>
+              <form class="rejilla" id="f-certificado">
+                <div class="campo"><label>Titular</label><input name="titular" required></div>
+                <div class="campo"><label>Tipo</label><select name="tipo"><option>Persona física</option><option>Representante de persona jurídica</option><option>Persona jurídica</option></select></div>
+                <div class="campo"><label>Emisor</label><input name="emisor" value="FNMT"></div>
+                <div class="campo"><label>Caduca el</label><input name="fecha_caducidad" type="date" required></div>
+                <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Añadir certificado</button></div>
+              </form>
+            </section>
+          </div>
         </div>
 
         <div id="p-notas" class="pestana oculto">
@@ -359,7 +379,7 @@
       <div class="kpis" id="alertas-kpis"></div>
       <div class="tarjeta">
         <h2>Alertas de los próximos 30 días</h2>
-        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
+        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tus recordatorios (con la antelación que elijas), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
         <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th><th></th></tr></thead><tbody id="t-alertas"></tbody></table></div>
       </div>
       <div class="tarjeta" id="t-felicitaciones">

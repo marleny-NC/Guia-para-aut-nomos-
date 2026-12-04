@@ -174,7 +174,7 @@
     const max = Math.max(...filas.map((f) => Math.abs(f.valor)), 1);
     return `<figure class="barras" aria-label="${ESC(titulo)}"><figcaption>${ESC(titulo)}</figcaption>` +
       filas.map((f) => `<div class="barra-fila" title="${ESC(f.etiqueta)}: ${ESC(f.texto)}"><div class="barra-nombre">${ESC(f.etiqueta)}</div>` +
-        `<div class="barra-pista"><div class="barra" style="width:${Math.max(1, Math.round((Math.abs(f.valor) / max) * 100))}%"></div></div>` +
+        `<div class="barra-pista"><div class="barra-relleno" style="width:${Math.max(1, Math.round((Math.abs(f.valor) / max) * 100))}%"></div></div>` +
         `<div class="barra-valor">${ESC(f.texto)}</div></div>`).join('') +
       (resumen ? `<p class="meta">${ESC(resumen)}</p>` : '') + '</figure>';
   }

@@ -1,0 +1,57 @@
+/*
+ * API de la plataforma en Cloudflare (sustituye a Supabase):
+ *
+ *   /api/auth/...      acceso, doble factor, enlaces y sesión
+ *   /api/db            consultas a la base de datos D1 (con las reglas de reglas.js)
+ *   /api/rpc/<nombre>  funciones de la base de datos (guardar_cliente, ...)
+ *   /api/archivos/...  subir, firmar descarga, descargar y borrar documentos
+ *   /api/fn/<nombre>   funciones del servidor (alta-cliente, ...)
+ *
+ * Protección CSRF: toda petición que cambia algo debe llevar la cabecera X-NCC: 1 (un
+ * formulario de otra web no puede ponerla) y la cookie es SameSite=Strict.
+ */
+import { json } from './util.js';
+import { rutasAuth, leerSesion, contexto } from './auth.js';
+import { ejecutar, ErrorDatos } from './datos.js';
+import { llamarRpc } from './rpc.js';
+import { rutasArchivos } from './archivos.js';
+import { llamarFuncion } from './funciones.js';
+
+export const RUTAS_PROPIAS = /^\/api\/(auth|db|rpc|archivos|fn)(\/|$)/;
+
+export async function manejarApi(req, env, ctx) {
+  const url = new URL(req.url);
+  const partes = url.pathname.replace(/^\/api\//, '').split('/');
+  const zona = partes[0];
+  if (!env.DB) return json({ error: 'La base de datos de Cloudflare no está conectada.' }, 503);
+  const esDescarga = zona === 'archivos' && partes[1] === 'descargar' && req.method === 'GET';
+  if (!esDescarga && req.headers.get('X-NCC') !== '1') return json({ error: 'Petición no permitida.' }, 403);
+
+  try {
+    if (zona === 'auth') return await rutasAuth(partes.slice(1).join('/'), req, env, ctx);
+    const sesion = esDescarga ? null : await leerSesion(req, env);
+    const c = contexto(sesion, env, req);
+    if (zona === 'archivos') return await rutasArchivos(partes[1], req, env, c, url);
+    if (!c) return json({ error: { message: 'Auth session missing! Vuelve a entrar.', code: 'PGRST301' } }, 401);
+    if (zona === 'db' && req.method === 'POST') {
+      const p = await req.json();
+      const r = await ejecutar(env.DB, c, p);
+      return json({ data: r.data, count: r.count });
+    }
+    if (zona === 'rpc' && req.method === 'POST') {
+      const a = await req.json().catch(() => ({}));
+      return json({ data: await llamarRpc(partes[1], a || {}, c) });
+    }
+    if (zona === 'fn' && req.method === 'POST') return await llamarFuncion(partes[1], req, env, c);
+    return json({ error: 'No existe' }, 404);
+  } catch (e) {
+    if (e instanceof ErrorDatos) return json({ error: { message: e.message, code: e.codigo || null } }, e.estado);
+    const m = String(e && e.message || e);
+    // Errores de la base de datos con mensaje comprensible
+    if (/UNIQUE constraint failed/i.test(m)) return json({ error: { message: 'duplicate key value violates unique constraint (' + m.replace(/^.*UNIQUE constraint failed: /i, '') + ')', code: '23505' } }, 409);
+    if (/CHECK constraint failed|NOT NULL constraint failed|FOREIGN KEY constraint failed/i.test(m)) return json({ error: { message: 'Dato no válido: ' + m.replace(/^.*?: /, ''), code: '23514' } }, 400);
+    if (/permission denied/i.test(m)) return json({ error: { message: m, code: '42501' } }, 403);
+    console.error('api', url.pathname, e && (e.stack || m));
+    return json({ error: { message: 'Algo ha fallado en el servidor. Inténtalo de nuevo en un momento.' } }, 500);
+  }
+}

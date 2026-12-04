@@ -5,6 +5,7 @@
 node_modules
 .wrangler
 .gitignore
+.dev.vars
 db
 docs
 supabase

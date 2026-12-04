@@ -98,3 +98,11 @@ No sale ningún correo hasta que lo apruebes. Si cambias el texto, vuelve a qued
 - `node --experimental-strip-types --test tests/*.test.js tests/*.test.mjs`: lógica de ratios, importador, funciones (fechas, nombres, correos, datos que recibe la IA).
 - La Fase 6 tiene su propia guía: `docs/activar-motor.md`.
 - `tests/db/ejecutar.sh`: permisos de la Fase 4. El cliente no puede escribir respuestas falsas del asistente ni ver plantillas, correos o accesos de otros. Una plantilla modificada se desactiva sola.
+
+## Portal en inglés (botón EN / ES)
+
+- Arriba a la derecha del portal (y en la pantalla de acceso) hay un botón **EN**. Al pulsarlo, el portal se ve en inglés; con **ES** vuelve al español. Cada navegador recuerda la elección. También se puede enviar el enlace con `?lang=en` al final para que se abra directamente en inglés.
+- Se traduce todo lo que escribe el portal: menús, botones, ayudas, avisos, el análisis de los números (ratios, recomendaciones, ventas y gastos) y de los impuestos (trimestres, modelos, resultados e ideas para pagar menos).
+- No se traduce lo que es contenido: noticias y textos oficiales (BOE, Agencia Tributaria), notas que escribes tú, estrategias que redactas, nombres de productos, cuentas y archivos. Esos siguen en español, y el portal avisa de que los textos oficiales están en español.
+- La traducción es un diccionario fijo dentro de la web (`assets/portal/idioma.js`): no usa ningún servicio externo, ningún dato sale del navegador y no tiene coste.
+- Los importes salen en formato inglés (€1,250.50) y los trimestres como Q1…Q4.

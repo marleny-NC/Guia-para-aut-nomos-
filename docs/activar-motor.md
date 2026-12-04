@@ -63,10 +63,10 @@ Además, en la ficha de cada cliente, pestaña **Fiscalidad**, puedes retirar cu
 - Si das de alta un cliente de una comunidad nueva, **a partir de la siguiente lectura** (cada día a las 9:00, o al pulsar «Buscar novedades ahora») empieza a recibir las noticias de la suya. No tienes que hacer nada más.
 - Cada cliente solo ve las noticias de su comunidad, más las estatales.
 
-**Boletines autonómicos que no se pueden leer de forma fiable (comprobado el 04/12/2026):**
+**Fuentes que no he podido comprobar que se lean de forma fiable (04/12/2026), y por eso no se leen:**
 
-- **DOGV (Comunitat Valenciana), BOCM (Madrid) y BORM (Murcia):** no ofrecen un canal oficial que se pueda leer automáticamente. Sus leyes llegan igualmente por el BOE y sus ayudas por la BDNS; lo que se pierde son órdenes menores (por ejemplo, los precios medios de vehículos o inmuebles para Transmisiones).
-- **Seguridad Social (Boletín RED), ICAC y consultas vinculantes de la DGT:** no tienen un canal de novedades que se pueda leer de forma fiable. Las novedades del Boletín RED que importen las puedes añadir a mano en la bandeja de Noticias.
+- **DOGV (Comunitat Valenciana), BOCM (Madrid) y BORM (Murcia):** no he encontrado un canal oficial que se pueda leer automáticamente. Sus leyes llegan igualmente por el BOE y sus ayudas por la BDNS; lo que se pierde son órdenes menores (por ejemplo, los precios medios de vehículos o inmuebles para Transmisiones).
+- **Seguridad Social (Boletín RED), ICAC y consultas vinculantes de la DGT:** no he encontrado un canal de novedades que se pueda leer de forma fiable. Las novedades del Boletín RED que importen las puedes añadir a mano en la bandeja de Noticias.
 
 Para añadir otro boletín autonómico con canal oficial basta una fila en la tabla `fuentes` con su `comunidad`.
 

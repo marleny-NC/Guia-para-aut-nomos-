@@ -8,6 +8,7 @@ node_modules
 db
 docs
 supabase
+worker
 tests
 README.md
 wrangler.jsonc

@@ -82,7 +82,12 @@
         declaraciones: ds.length,
         ingresado: r2(ds.reduce((s, d) => s + ingresado(d), 0)),
         devuelto: r2(ds.reduce((s, d) => s + devuelto(d), 0)),
-        a_compensar: r2(ds.filter((d) => d.tipo_resultado === 'compensar').reduce((s, d) => s + n(d.importe), 0))
+        // El saldo a compensar se arrastra de un trimestre al siguiente: cuenta solo el de la
+        // última declaración de cada modelo (sumarlos contaría dos veces el mismo dinero).
+        a_compensar: r2([...new Set(ds.map((d) => d.modelo))].reduce((s, m) => {
+          const ult = ds.filter((d) => d.modelo === m).sort((a, b) => PERIODOS.indexOf(a.periodo) - PERIODOS.indexOf(b.periodo)).pop();
+          return s + (ult && ult.tipo_resultado === 'compensar' ? n(ult.importe) : 0);
+        }, 0))
       };
     }).filter((x) => x.declaraciones);
     const propios = porImpuesto.filter((x) => x.propio);

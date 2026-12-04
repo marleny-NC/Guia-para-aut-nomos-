@@ -84,3 +84,21 @@ test('formato real de la sede (2026): cabecera en mayúsculas y «Importe: I …
   const neg = J.leer('INFORMACIÓN DE LA PRESENTACIÓN Modelo 130 NEGATIVA/SIN ACTIVIDAD/RESULTADO CERO La autenticidad de este documento (2) Ejercicio ... 2026 Período ... 2T Importe del ingreso (casilla 19 ) .......... I A deducir', MODELOS);
   assert.deepEqual([neg.periodo, neg.tipo_resultado, neg.importe], ['2T', 'cero', 0]);
 });
+
+test('anuales e informativas: 390 y 347 sin resultado; 100 anual a devolver', () => {
+  const r390 = J.leer('Modelo 390 Ejercicio 2025 Presentación realizada el: 29-01-2026', MODELOS.concat('347'));
+  assert.deepEqual([r390.periodo, r390.tipo_resultado, r390.importe], ['0A', 'cero', 0]);
+  assert.match(J.resumen(r390), /informativa/);
+  const r347 = J.leer('Modelo 347 Ejercicio 2025 Período 0A', MODELOS.concat('347'));
+  assert.deepEqual([r347.periodo, r347.tipo_resultado], ['0A', 'cero']);
+  const r100 = J.leer('INFORMACIÓN Modelo 100 SOLICITUD DE DEVOLUCIÓN La autenticidad de este documento Ejercicio 2024 Resultado de la declaración -1.228,81 0670 Datos de la devolución Importe 1.228,81', MODELOS);
+  assert.deepEqual([r100.periodo, r100.tipo_resultado, r100.importe], ['0A', 'devolver', 1228.81]);
+});
+
+test('303 con resultado cero pero cuotas pendientes: a compensar con el saldo a favor', () => {
+  const r = J.leer('INFORMACIÓN Modelo 303 NEGATIVA/SIN ACTIVIDAD/RESULTADO CERO La autenticidad de este documento Devengo (2) Ejercicio 2026 Período 2T Cuotas a compensar de periodos previos pendientes para periodos posteriores (110 - 78) ........ 87 1.963,72 Resultado (69 - 70 + 109 - 112) ...... 71 0,00 Si resulta [71] negativa consignar el importe a compensar 72 C Ingreso (7)', MODELOS);
+  assert.deepEqual([r.tipo_resultado, r.importe], ['compensar', 1963.72]);
+  assert.match(J.resumen(r), /saldo a favor/);
+  const r2 = J.leer('Modelo 303 NEGATIVA La autenticidad de este documento Ejercicio 2026 Período 3T importe a compensar 72 C 200,00 pendientes para periodos posteriores (110 - 78) ... 87 100,50', MODELOS);
+  assert.deepEqual([r2.tipo_resultado, r2.importe], ['compensar', 300.5]);
+});

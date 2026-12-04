@@ -28,6 +28,9 @@
   };
 
   // Letra del «Tipo de declaración» de la AEAT → resultado
+  // Declaraciones anuales (periodo 0A) e informativas (sin cuota que pagar: resultado cero).
+  const ANUALES = ['100', '200', '390', '347', '190', '180', '184', '232', '714', '720'];
+  const INFORMATIVOS = ['390', '347', '190', '180', '349', '184', '232', '720', '036', '037'];
   const TIPOS = { I: 'ingresar', U: 'ingresar', G: 'ingresar', M: 'ingresar', D: 'devolver', X: 'devolver', E: 'devolver', C: 'compensar', N: 'cero', B: 'cero', V: 'devolver' };
 
   function leer(texto, modelosValidos) {
@@ -73,7 +76,20 @@
     else if (/\bsin actividad\b|\bresultado cero\b/i.test(t)) r.tipo_resultado = 'cero';
     else if (/\ba ingresar\b/i.test(t)) r.tipo_resultado = 'ingresar';
 
-    if (r.tipo_resultado === 'cero') r.importe = 0;
+    // 303: lo que queda a favor para trimestres siguientes = casilla 72 (generado en este periodo)
+    // + casilla 87 (cuotas pendientes de periodos anteriores). Si el resultado es cero o a
+    // compensar y hay saldo a favor, se muestra «a compensar» con ese importe.
+    if (r.modelo === '303' && (r.tipo_resultado === 'cero' || r.tipo_resultado === 'compensar' || r.tipo_resultado == null)) {
+      const AMT = '(\\d{1,3}(?:\\.\\d{3})*,\\d{2})';
+      const c72 = t.match(new RegExp('importe a compensar 72 (?:C )?' + AMT));
+      const c87 = t.match(new RegExp('periodos posteriores \\(110 - 78\\)[ .]*87 ' + AMT));
+      const favor = (c72 ? num(c72[1]) : 0) + (c87 ? num(c87[1]) : 0);
+      if (favor > 0) { r.tipo_resultado = 'compensar'; r.importe = Math.round(favor * 100) / 100; r.saldo_a_favor = true; }
+    }
+    if (ANUALES.includes(r.modelo)) r.periodo = '0A';
+    if (INFORMATIVOS.includes(r.modelo)) { r.tipo_resultado = 'cero'; r.informativo = true; }
+    if (r.saldo_a_favor) { /* importe ya calculado */ }
+    else if (r.tipo_resultado === 'cero') r.importe = 0;
     else if (letra && letra[2]) r.importe = Math.abs(num(letra[2]));
     else {
       const imp = t.match(/\bimporte(?: a (?:ingresar|devolver|compensar))?\s*:?\s*(-?\d{1,3}(?:\.\d{3})*,\d{2})\b/i)
@@ -92,6 +108,8 @@
     if (!r.encontrados.length) return 'No he podido leer datos de este PDF (puede ser una imagen escaneada). Rellena los campos a mano.';
     let s = `He leído del PDF: ${r.encontrados.map((k) => NOMBRES[k]).join(', ')}.`;
     if (r.faltan.length) s += ` Falta: ${r.faltan.map((k) => NOMBRES[k]).join(', ')}; complétalo a mano.`;
+    if (r.saldo_a_favor) s += ' Queda saldo a favor para compensar en los próximos trimestres (casillas 72 y 87).';
+    if (r.informativo) s += ' Es una declaración informativa: no tiene resultado a pagar.';
     if (r.modelo_no_listado) s += ` El modelo ${r.modelo_no_listado} no está en la lista: elige «Otro».`;
     return s + ' Revísalo antes de guardar.';
   }

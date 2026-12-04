@@ -62,7 +62,6 @@
       <button data-vista="inicio" class="activo">Inicio</button>
       <button data-vista="numeros">Mis números</button>
       <button data-vista="impuestos">Mis impuestos</button>
-      <button data-vista="fiscalidad">Fiscalidad</button>
       <button data-vista="documentos">Documentos</button>
       <button data-vista="asistente">Asistente</button>
       <button data-vista="cuenta">Mi cuenta</button>
@@ -99,15 +98,6 @@
     </section>
 
     <!-- Fiscalidad: estrategia fiscal y noticias que le afectan -->
-    <section id="vista-fiscalidad" class="oculto">
-      <div class="tarjeta"><h2>Tu estrategia fiscal</h2>
-        <p class="campo ayuda">Ideas para ahorrar impuestos o aprovechar ayudas, elegidas según tu forma jurídica, tu comunidad y tu actividad a partir de las publicaciones oficiales. Son orientativas: antes de aplicar ninguna, reúnete con tu asesora.</p>
-        <div id="l-propuestas"></div></div>
-      <div class="tarjeta"><h2>Noticias que te afectan</h2>
-        <p class="campo ayuda">Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad.</p>
-        <div class="sugerencias" id="filtro-noticias"></div>
-        <div id="l-novedades"></div></div>
-    </section>
 
     <!-- Documentos -->
     <section id="vista-impuestos" class="oculto">
@@ -121,16 +111,23 @@
         <details class="nueva" id="d-subir-decl"><summary class="btn">+ Subir una declaración</summary>
           <p class="campo ayuda">Si has presentado tú alguna declaración, súbela aquí para que quede junto a las demás. Tu asesora la verá.</p>
           <form id="f-subir-decl" class="rejilla">
+            <div class="campo" style="grid-column:1/-1"><label for="sd-pdf">PDF de la declaración (máximo 20 MB)</label><input id="sd-pdf" type="file" accept=".pdf,application/pdf" required><div id="sd-lectura"></div></div>
             <div class="campo"><label for="sd-modelo">Modelo</label><select id="sd-modelo" required></select></div>
             <div class="campo"><label for="sd-ejercicio">Año</label><input id="sd-ejercicio" type="number" min="2000" max="2100" required></div>
             <div class="campo"><label for="sd-periodo">Periodo</label><select id="sd-periodo" required></select></div>
             <div class="campo"><label for="sd-resultado">Resultado</label><select id="sd-resultado" required></select></div>
             <div class="campo"><label for="sd-importe">Importe del resultado (€)</label><input id="sd-importe" type="number" step="0.01" min="0"></div>
-            <div class="campo" style="grid-column:1/-1"><label for="sd-pdf">PDF de la declaración (máximo 20 MB)</label><input id="sd-pdf" type="file" accept=".pdf,application/pdf" required></div>
             <div class="fila-botones" style="grid-column:1/-1"><button class="btn btn-oro" type="submit">Subir</button></div>
           </form>
         </details>
       </div>
+      <div class="tarjeta"><h2>Tu estrategia fiscal</h2>
+        <p class="campo ayuda">Ideas para ahorrar impuestos o aprovechar ayudas, elegidas según tu forma jurídica, tu comunidad y tu actividad a partir de las publicaciones oficiales. Son orientativas: antes de aplicar ninguna, reúnete con tu asesora.</p>
+        <div id="l-propuestas"></div></div>
+      <div class="tarjeta"><h2>Noticias que te afectan</h2>
+        <p class="campo ayuda">Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad.</p>
+        <div class="sugerencias" id="filtro-noticias"></div>
+        <div id="l-novedades"></div></div>
     </section>
 
     <section id="vista-documentos" class="oculto">
@@ -207,6 +204,8 @@
 <script src="/assets/crm/ratios.js"></script>
 <script src="/assets/crm/diagnostico.js"></script>
 <script src="/assets/crm/impuestos.js"></script>
+<script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
+<script src="/assets/crm/justificante.js"></script>
 <script src="/assets/crm/desglose.js"></script>
 <script src="/assets/crm/mayor.js"></script>
 <script src="/assets/portal/portal.js"></script>

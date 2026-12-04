@@ -23,7 +23,7 @@ test('impuestos: resumen anual sin contar los informativos y separando las reten
   const r = I.resumenAnual(AUTONOMO, 2025);
   const iva = r.por_impuesto.find((x) => x.impuesto === 'IVA');
   assert.equal(iva.ingresado, 2100);
-  assert.equal(iva.a_compensar, 750);
+  assert.equal(iva.a_compensar, 450);                      // saldo del último trimestre: ya incluye lo del 3T
   assert.equal(iva.declaraciones, 4);                     // el 390 no cuenta
   const irpf = r.por_impuesto.find((x) => x.impuesto === 'IRPF');
   assert.equal(irpf.ingresado, 3000);

@@ -288,9 +288,9 @@
     ]);
     cargarFinanzas();
     cargarMayor();
-    $('#l-actividades').innerHTML = (act.data || []).map((a) => `<li><div><strong>${esc([a.epigrafe_iae && 'IAE ' + a.epigrafe_iae, a.cnae && 'CNAE ' + a.cnae].filter(Boolean).join(' · '))}</strong> ${a.principal ? '<span class="etiqueta activo">principal</span>' : ''}
+    $('#l-actividades').innerHTML = (act.data || []).map((a) => `<li><div><strong>${esc([a.epigrafe_iae && 'IAE ' + a.epigrafe_iae, a.cnae && 'CNAE ' + a.cnae].filter(Boolean).join(' · '))}</strong> ${a.fecha_baja ? '' : a.principal ? '<span class="etiqueta activo">principal</span>' : '<span class="etiqueta">secundaria</span>'}
       <div class="meta">${esc(a.descripcion || '')}${a.fecha_alta ? ' · alta ' + fechaES(a.fecha_alta) : ''}${a.fecha_baja ? ' · baja ' + fechaES(a.fecha_baja) : ''}</div></div>
-      ${a.fecha_baja ? '' : `<button class="btn" data-baja-act="${esc(a.id)}">Dar de baja</button>`}</li>`).join('') || '<li>Sin actividades registradas.</li>';
+      ${a.fecha_baja ? '' : `<div class="fila-botones">${a.principal ? '' : `<button class="btn" data-principal-act="${esc(a.id)}">Hacer principal</button>`}<button class="btn" data-baja-act="${esc(a.id)}">Dar de baja</button></div>`}</li>`).join('') || '<li>Sin actividades registradas.</li>';
     obligaciones = obl.data || [];
     $('#t-obligaciones').innerHTML = obligaciones.map((o) => `<tr><td>${esc(o.modelo)}</td><td>${o.ejercicio}</td><td>${esc(o.periodo)}</td><td>${fechaES(o.fecha_limite)}</td>
       <td><input type="date" data-obl-fecha="${esc(o.id)}" value="${esc(o.fecha_presentacion || '')}" aria-label="Fecha de presentación"></td>
@@ -325,6 +325,15 @@
     ev.target.reset();
   });
   $('#l-actividades').addEventListener('click', (ev) => {
+    const p = ev.target.dataset.principalAct;
+    if (p) {
+      (async () => {
+        const a = await sb.from('actividades').update({ principal: false }).eq('cliente_id', actual.id).neq('id', p);
+        if (a.error) return aviso('#app-msg', 'ko', errorTexto(a.error));
+        guardarYRecargar(sb.from('actividades').update({ principal: true }).eq('id', p), 'Actividad principal cambiada.');
+      })();
+      return;
+    }
     const id = ev.target.dataset.bajaAct;
     if (id) guardarYRecargar(sb.from('actividades').update({ fecha_baja: hoy() }).eq('id', id), 'Actividad dada de baja.');
   });

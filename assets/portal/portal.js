@@ -186,7 +186,7 @@
   // cliente. Para ocultarlo del portal, poner false.
   const ASISTENTE_ACTIVO = true;
   if (!ASISTENTE_ACTIVO) { $('#menu [data-vista=asistente]').remove(); $('#vista-asistente').remove(); $('#m-ia').remove(); }
-  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: cargarImpuestos, fiscalidad: cargarFiscalidad, documentos: cargarDocumentos, cuenta: cargarCuenta };
+  const CARGAR = { inicio: cargarInicio, numeros: cargarNumeros, impuestos: () => Promise.all([cargarImpuestos(), cargarFiscalidad()]), documentos: cargarDocumentos, cuenta: cargarCuenta };
   if (ASISTENTE_ACTIVO) CARGAR.asistente = () => {};
   async function irA(vista) {
     Object.keys(CARGAR).forEach((v) => $('#vista-' + v).classList.toggle('oculto', v !== vista));
@@ -276,8 +276,8 @@
     $('#i-impuestos').innerHTML = impuestos.join('') || '<li>No tienes impuestos pendientes en los próximos 60 días.</li>';
 
     const ultimo = [
-      ...(pro.data || []).map((x) => ({ f: x.aprobada_en, t: x.titulo, v: 'fiscalidad', e: 'Estrategia fiscal' })),
-      ...(nov.data || []).map((x) => ({ f: x.publicada_en, t: x.titulo, v: 'fiscalidad', e: 'Noticia' })),
+      ...(pro.data || []).map((x) => ({ f: x.aprobada_en, t: x.titulo, v: 'impuestos', e: 'Estrategia fiscal' })),
+      ...(nov.data || []).map((x) => ({ f: x.publicada_en, t: x.titulo, v: 'impuestos', e: 'Noticia' })),
       ...(ps[0] ? [{ f: ps[0].creado_en, t: `Tus números del periodo ${ps[0].periodo}`, v: 'numeros', e: 'Números' }] : [])
     ].sort((a, b) => String(b.f || '').localeCompare(String(a.f || ''))).slice(0, 5);
     $('#i-ultimo').innerHTML = ultimo.map((x) => `<li><div><span class="etiqueta">${x.e}</span> ${esc(x.t)}</div><button class="btn" data-ir="${x.v}">Ver</button></li>`).join('')
@@ -458,9 +458,32 @@
     if (m.anual || m.informativo) $('#sd-periodo').value = '0A';
     if (m.sinResultado) { $('#sd-resultado').value = 'cero'; $('#sd-importe').value = ''; }
   });
+  // Al elegir el PDF se leen sus datos en el navegador (sin IA): el cliente solo revisa.
+  let fechaLeida = null;
+  $('#sd-pdf').addEventListener('change', async (ev) => {
+    fechaLeida = null;
+    const archivo = ev.target.files[0];
+    if (!archivo || !window.pdfjsLib) return aviso('#sd-lectura', '', '');
+    aviso('#sd-lectura', 'info', 'Leyendo el PDF…');
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs-3.11.174/pdf.worker.min.js';
+      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()), isEvalSupported: false }).promise;
+      const pags = [];
+      for (let i = 1; i <= Math.min(doc.numPages, 6); i++) pags.push((await (await doc.getPage(i)).getTextContent()).items);
+      const r = Justificante.leer(Justificante.textoPorLineas(pags), Object.keys(Impuestos.MODELOS));
+      if (r.modelo) { $('#sd-modelo').value = Impuestos.MODELOS[r.modelo] ? r.modelo : 'otro'; $('#sd-modelo').dispatchEvent(new Event('change')); }
+      if (r.ejercicio) $('#sd-ejercicio').value = r.ejercicio;
+      if (r.periodo && [...$('#sd-periodo').options].some((o) => o.value === r.periodo)) $('#sd-periodo').value = r.periodo;
+      if (r.tipo_resultado) $('#sd-resultado').value = r.tipo_resultado;
+      if (r.importe != null) $('#sd-importe').value = r.importe;
+      fechaLeida = r.fecha_presentacion;
+      aviso('#sd-lectura', r.faltan.length ? 'info' : 'ok', Justificante.resumen(r));
+    } catch (e) { aviso('#sd-lectura', 'ko', 'No he podido leer el PDF. Rellena los datos a mano.'); }
+  });
   $('#f-subir-decl').addEventListener('submit', conBoton(async () => {
     const fila = { cliente_id: cliente.id, modelo: $('#sd-modelo').value, ejercicio: Number($('#sd-ejercicio').value), periodo: $('#sd-periodo').value,
-      tipo_resultado: $('#sd-resultado').value, importe: $('#sd-importe').value === '' ? 0 : Number($('#sd-importe').value), origen: 'cliente', estado: 'publicada' };
+      tipo_resultado: $('#sd-resultado').value, importe: $('#sd-importe').value === '' ? 0 : Number($('#sd-importe').value), origen: 'cliente', estado: 'publicada',
+      fecha_presentacion: fechaLeida || null };
     const errores = Impuestos.validar(fila);
     if (errores.length) return aviso('#app-msg', 'ko', errores.join(' '));
     const pdf = $('#sd-pdf').files[0];

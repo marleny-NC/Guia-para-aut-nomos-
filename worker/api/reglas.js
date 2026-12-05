@@ -12,7 +12,7 @@
  */
 
 export const INTERNAS = new Set([
-  'cuentas', 'sesiones', 'enlaces_acceso', 'archivos', 'archivos_trozos', 'descargas', 'sqlite_sequence', '_cf_KV', 'd1_migrations'
+  'cuentas', 'sesiones', 'enlaces_acceso', 'archivos', 'archivos_trozos', 'descargas', 'sqlite_sequence', '_cf_KV', 'd1_migrations', 'token_importacion'
 ]);
 
 /** Tablas cuyos cambios quedan en el registro de accesos (RGPD). */

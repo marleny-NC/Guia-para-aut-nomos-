@@ -69,10 +69,15 @@ export async function manejarApi(req, env, ctx) {
 const ORIGEN_SUPABASE = 'https://supabase.com';
 async function importarDirecto(req, env, sub) {
   const cors = { 'Access-Control-Allow-Origin': ORIGEN_SUPABASE, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600', Vary: 'Origin' };
-  if (!env.IMPORT_TOKEN) return json({ error: 'No existe' }, 404);
+  // El token vale si coincide con IMPORT_TOKEN o con una huella vigente de la tabla interna token_importacion.
+  const vigente = await env.DB.prepare("SELECT hash FROM token_importacion WHERE expira > strftime('%Y-%m-%dT%H:%M:%fZ','now')").all()
+    .then((r) => r.results.map((x) => x.hash)).catch(() => []);
+  if (!env.IMPORT_TOKEN && !vigente.length) return json({ error: 'No existe' }, 404);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   const dado = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  if (!dado || (await sha256Hex(dado)) !== (await sha256Hex(env.IMPORT_TOKEN))) return json({ error: 'No autorizado' }, 401, cors);
+  const huella = dado ? await sha256Hex(dado) : '';
+  const valido = dado && (vigente.includes(huella) || (env.IMPORT_TOKEN && huella === (await sha256Hex(env.IMPORT_TOKEN))));
+  if (!valido) return json({ error: 'No autorizado' }, 401, cors);
   try {
     const a = await env.DB.prepare("SELECT id FROM usuarios WHERE rol = 'asesora' ORDER BY id LIMIT 1").first();
     if (!a) return json({ error: 'Falta la cuenta de la asesora' }, 409, cors);

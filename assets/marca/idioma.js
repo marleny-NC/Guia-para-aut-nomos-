@@ -72,6 +72,7 @@
     'Documentos': 'Documents',
     'Asistente': 'Assistant',
     'Mi cuenta': 'My account',
+    'Salir': 'Sign out',
     'Próximos impuestos': 'Upcoming taxes',
     'Lo último de tu asesora': 'Latest from your advisor',
     'Ventas': 'Sales',

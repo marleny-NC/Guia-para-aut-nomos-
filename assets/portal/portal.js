@@ -152,6 +152,8 @@
 
   async function salir() { await sb.auth.signOut(); limpiarDireccion(); location.reload(); }
   $('#b-salir').addEventListener('click', salir);
+  $('#b-salir-cuenta').addEventListener('click', salir);
+  $('#b-salir-movil').addEventListener('click', salir);
 
   // Cierre automático tras 30 minutos sin actividad
   let inactividad;
@@ -196,7 +198,7 @@
     window.scrollTo(0, 0);
     try { await CARGAR[vista](); } catch (e) { aviso('#app-msg', 'ko', errorTexto(e)); }
   }
-  $$('#menu button').forEach((b) => b.addEventListener('click', () => { aviso('#app-msg', '', ''); irA(b.dataset.vista); }));
+  $$('#menu button[data-vista]').forEach((b) => b.addEventListener('click', () => { aviso('#app-msg', '', ''); irA(b.dataset.vista); }));
 
   // ===========================================================================
   // DATOS COMUNES

@@ -48,3 +48,21 @@ Cada fase necesita su confirmación antes de empezar.
 - **Web**: `assets/vendor/ncc-cloudflare.js` imita la librería de Supabase para que el CRM y el portal no cambien. Solo se activa en la dirección de pruebas (`pruebas-…workers.dev`) o en local; la web de clientes sigue con Supabase hasta M6.
 - **Pruebas**: `node --test tests/*.test.js tests/*.test.mjs` y la prueba completa contra `npx wrangler dev`.
 - **Pendiente para M4**: copiar los datos de Supabase (los clientes recibirán un enlace para poner contraseña nueva) y guardar una copia de seguridad de `DATA_KEY`.
+
+## M5 · Motor de noticias y felicitaciones en Cloudflare
+
+- Código: `worker/motor/reglas.js` (lectura de fuentes y clasificación por reglas, sin IA),
+  `worker/motor/motor.js` (la vuelta del día, **por pasos**) y `worker/motor/felicitaciones.js`.
+- Programación: Cron de Cloudflare `*/5 7-9 * * *` (UTC) en `wrangler.jsonc`. El código solo actúa
+  entre las 9:00 y las 10:59 de Valencia, así funciona igual en horario de verano y de invierno.
+  La primera llamada del día envía las felicitaciones; cada llamada hace un paso del motor
+  (un día del BOE, la Agencia Tributaria, la BDNS, el BOJA si hay clientes en Andalucía,
+  y luego tandas de 60 novedades) hasta cerrar la vuelta. Motivo: el plan gratuito de Workers
+  da solo 10 ms de cálculo por llamada.
+- «Buscar novedades ahora» (CRM) llama a `/api/fn/motor-noticias` paso a paso hasta acabar.
+- Correo: necesita los secretos `BREVO_API_KEY` y `REMITENTE_EMAIL` en el Worker (panel de
+  Cloudflare → Workers → portal-negociosconclaridad → Settings → Variables and Secrets).
+  Sin ellos las felicitaciones no se envían (no da error) y los enlaces de acceso se copian a mano.
+- Las funciones de Supabase (`supabase/functions/motor-noticias` y `felicitaciones`) quedan
+  como estaban hasta apagar Supabase. Nunca llegaron a programarse allí (faltaba
+  fase4-programar-felicitaciones.sql y fase6-programar-noticias.sql), así que no hay envíos dobles.

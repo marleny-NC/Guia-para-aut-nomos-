@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import * as fel from '../supabase/functions/felicitaciones/index.ts';
+import * as fel from '../worker/motor/felicitaciones.js';
 import * as alta from '../supabase/functions/alta-cliente/index.ts';
 import * as asis from '../supabase/functions/asistente/index.ts';
 

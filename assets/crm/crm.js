@@ -991,7 +991,7 @@
     const { error } = await sb.from('ajustes_motor').update(cambio).eq('id', 1);
     if (error) { ev.target.checked = !ev.target.checked; return aviso('#motor-msg', 'ko', errorTexto(error)); }
     aviso('#motor-msg', 'ok', ev.target.name === 'usar_ia' && ev.target.checked
-      ? 'IA activada: cada búsqueda tendrá un pequeño coste en tu cuenta de Anthropic (necesita la clave ANTHROPIC_API_KEY en Supabase).'
+      ? 'En Cloudflare el motor funciona siempre en modo gratuito (sin IA): esta casilla no cambia nada por ahora.'
       : 'Guardado. Se aplica a partir de la próxima búsqueda.');
   });
 
@@ -999,7 +999,12 @@
     ev.target.disabled = true;
     aviso('#motor-msg', 'ok', 'Buscando en el BOE y en la Agencia Tributaria… puede tardar uno o dos minutos.');
     try {
-      const r = await llamarFuncion('motor-noticias', { modo: 'manual' });
+      // El servidor hace un paso por llamada (leer una fuente o clasificar una tanda): se repite hasta acabar.
+      let r = { hecho: false };
+      for (let i = 0; i < 60 && !r.hecho; i++) {
+        r = await llamarFuncion('motor-noticias', { modo: 'manual' });
+        if (!r.hecho) aviso('#motor-msg', 'ok', `Buscando… ${r.nuevas} publicaciones nuevas y ${r.noticias} noticias por ahora.`);
+      }
       aviso('#motor-msg', r.errores && r.errores.length ? 'ko' : 'ok', `${r.nuevas} publicaciones nuevas, ${r.noticias} noticias y ${r.propuestas} estrategias.`
         + (r.errores && r.errores.length ? ' Avisos: ' + r.errores.map((e) => `${e.fuente}: ${e.error}`).join(' · ') : ''));
     } catch (e) { aviso('#motor-msg', 'ko', e.message); }
@@ -1630,7 +1635,7 @@
     if (error) {
       let msg = error.message || String(error);
       try { const c = await error.context.json(); if (c && c.error) msg = c.error; } catch (e) { /* sin detalle */ }
-      if (/Failed to send|Failed to fetch|NetworkError/i.test(msg)) msg = `La función «${nombre}» no responde. ¿Está publicada en Supabase? Mira docs/activar-portal.md.`;
+      if (/Failed to send|Failed to fetch|NetworkError/i.test(msg)) msg = `La función «${nombre}» no responde. Inténtalo de nuevo en un momento.`;
       throw new Error(msg);
     }
     return data;

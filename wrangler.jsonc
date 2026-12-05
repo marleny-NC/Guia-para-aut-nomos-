@@ -27,6 +27,9 @@
     "ASISTENTE_LIMITE_MENSUAL": "20",
     "ASISTENTE_LIMITE_DIARIO_TOTAL": "150"
   },
+  // Tarea diaria: felicitaciones y motor de noticias. Cada 5 minutos de 7:00 a 9:55 UTC; el código
+  // solo actúa entre las 9:00 y las 10:59 de Valencia (verano e invierno). Plan gratuito: 1 de 5 crons.
+  "triggers": { "crons": ["*/5 7-9 * * *"] },
   "observability": { "enabled": true },
   "workers_dev": true,
   "preview_urls": true

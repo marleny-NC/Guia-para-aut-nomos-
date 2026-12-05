@@ -552,7 +552,7 @@
     'Para: todos': 'For: everyone',
     'Guardado. Se aplica a partir de la próxima búsqueda.': 'Saved. It applies from the next run.',
     'Buscando en el BOE y en la Agencia Tributaria… puede tardar uno o dos minutos.': 'Searching the BOE and the Tax Agency… it may take a minute or two.',
-    'IA activada: cada búsqueda tendrá un pequeño coste en tu cuenta de Anthropic (necesita la clave ANTHROPIC_API_KEY en Supabase).': 'AI turned on: each run will have a small cost on your Anthropic account (it needs the ANTHROPIC_API_KEY in Supabase).',
+    'En Cloudflare el motor funciona siempre en modo gratuito (sin IA): esta casilla no cambia nada por ahora.': 'On Cloudflare the engine always runs in free mode (no AI): this box changes nothing for now.',
 
     // Varios
     'Sí': 'Yes',
@@ -642,6 +642,7 @@
     [/^Aprobar todas las estrategias pendientes \((\d+)\)$/, (m) => `Approve all pending strategies (${m[1]})`],
     [/^Leída (.+)$/, (m) => `Read ${m[1]}`],
     [/^(\d+) publicaciones nuevas · (\d+) revisadas · (\d+) noticias · (\d+) estrategias$/, (m) => `${m[1]} new publications · ${m[2]} reviewed · ${m[3]} news items · ${m[4]} strategies`],
+    [/^Buscando… (\d+) publicaciones nuevas y (\d+) noticias por ahora\.$/, (m) => `Searching… ${m[1]} new publications and ${m[2]} news items so far.`],
     [/^(\d+) publicaciones nuevas, (\d+) noticias y (\d+) estrategias\.(.*)$/, (m) => `${m[1]} new publications, ${m[2]} news items and ${m[3]} strategies.${m[4]}`],
     [/^(\d+) propuestas aprobadas: el cliente ya las ve\.$/, (m) => `${m[1]} proposals approved: the client can now see them.`],
     [/^· solo se lee si tienes clientes en (.+)$/, (m) => `· only read if you have clients in ${m[1]}`],

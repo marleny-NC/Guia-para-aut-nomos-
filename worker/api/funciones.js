@@ -3,11 +3,15 @@
  * (antes Supabase Edge Functions).
  *
  *   alta-cliente    invitar / enlace / bloquear / desbloquear / avisar (solo la asesora)
- *   motor-noticias  y felicitaciones: se pasan a Cloudflare en la fase M5.
+ *   motor-noticias  «Buscar novedades ahora»: un paso del motor por llamada (el CRM repite hasta acabar)
+ *   felicitaciones  «Enviarme una prueba» de la felicitación de cumpleaños
+ * La vuelta diaria del motor y las felicitaciones las lanza Cloudflare solo (worker/index.js, scheduled).
  */
 import { json, UUID, EMAIL } from './util.js';
 import { crearEnlace, portalUrl } from './auth.js';
 import { enviarCorreo, correoAcceso, correoNovedades, brevoListo } from './correo.js';
+import { pasoMotor } from '../motor/motor.js';
+import { pruebaFelicitacion } from '../motor/felicitaciones.js';
 
 /** Comprueba la petición del CRM. Devuelve { error } o los datos limpios. (Igual que en Supabase.) */
 export function validarPeticion(b) {
@@ -33,8 +37,14 @@ export function validarPeticion(b) {
 
 export async function llamarFuncion(nombre, req, env, c) {
   if (nombre === 'alta-cliente') return altaCliente(req, env, c);
-  if (nombre === 'motor-noticias' || nombre === 'felicitaciones')
-    return json({ error: 'Esta función se activa en Cloudflare en la siguiente fase de la migración (M5).' }, 503);
+  if (nombre === 'motor-noticias' || nombre === 'felicitaciones') {
+    if (!c || c.rol !== 'asesora') return json({ error: 'Solo la asesora, con su doble factor, puede usar esta función.' }, 403);
+    if (nombre === 'motor-noticias') return json({ ok: true, modo: 'manual', ...(await pasoMotor(env, { modo: 'manual' })) });
+    const b = await req.json().catch(() => ({}));
+    if (b.modo !== 'prueba') return json({ error: 'Las felicitaciones diarias las envía Cloudflare solo, cada mañana.' }, 400);
+    const r = await pruebaFelicitacion(env, c.email);
+    return r.error ? json({ error: r.error }, r.estado || 500) : json(r);
+  }
   return json({ error: 'Función no encontrada.' }, 404);
 }
 

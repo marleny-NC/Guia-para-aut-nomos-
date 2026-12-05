@@ -1,7 +1,7 @@
 // Pruebas de la lógica pura del motor de noticias (Fase 6). Datos de ejemplo ficticios.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as m from '../supabase/functions/motor-noticias/index.ts';
+import * as m from '../worker/motor/reglas.js';
 
 const BOE_JSON = {
   data: { sumario: { diario: [{ seccion: [

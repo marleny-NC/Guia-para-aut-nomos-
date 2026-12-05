@@ -27,6 +27,8 @@ import { manejarApi, RUTAS_PROPIAS } from './api/index.js';
 import { leerSesion, contexto } from './api/auth.js';
 import { ejecutar } from './api/datos.js';
 import { llamarRpc } from './api/rpc.js';
+import { pasoMotor, esHoraDelMotor } from './motor/motor.js';
+import { enviarFelicitaciones, hoyEnEspana } from './motor/felicitaciones.js';
 
 const json = (cuerpo, estado = 200, extra = {}) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra } });
@@ -45,8 +47,32 @@ export default {
       return json({ error: 'Algo ha fallado. Inténtalo de nuevo en un momento.' }, 500);
     }
     return env.ASSETS.fetch(req);
+  },
+
+  /*
+   * Tarea diaria (Cron de Cloudflare, cada 5 minutos de 7:00 a 9:55 UTC; solo actúa entre las
+   * 9:00 y las 10:59 de Valencia, así cuadra con el horario de verano y de invierno):
+   *  1. La primera vez del día, felicitaciones de cumpleaños.
+   *  2. Un paso del motor de noticias por llamada hasta terminar la vuelta del día.
+   */
+  async scheduled(evento, env, ctx) {
+    const ahora = new Date(evento.scheduledTime || Date.now());
+    if (!esHoraDelMotor(ahora)) return;
+    await tareaDiaria(env, ahora);
   }
 };
+
+export async function tareaDiaria(env, ahora = new Date(), fetchFn = fetch) {
+  const ultima = await env.DB.prepare("SELECT iniciada_en FROM ejecuciones_motor WHERE modo = 'programado' ORDER BY iniciada_en DESC LIMIT 1").first();
+  const primeraDeHoy = !ultima || hoyEnEspana(new Date(ultima.iniciada_en)) !== hoyEnEspana(ahora);
+  if (primeraDeHoy) {
+    try { console.log('felicitaciones', JSON.stringify(await enviarFelicitaciones(env, ahora))); }
+    catch (e) { console.error('felicitaciones', e && (e.stack || e.message)); }
+  }
+  const r = await pasoMotor(env, { modo: 'programado', ahora, fetchFn });
+  console.log('motor', r.paso, JSON.stringify({ nuevas: r.nuevas, revisadas: r.revisadas, noticias: r.noticias, errores: r.errores.length }));
+  return r;
+}
 
 // ---------------------------------------------------------------------------
 // Supabase con la sesión del cliente (mientras los datos sigan en Supabase)

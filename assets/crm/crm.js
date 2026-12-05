@@ -416,7 +416,7 @@
     $('#fechas-hechas').classList.toggle('oculto', !hechas.length);
     $('#fechas-hechas summary').textContent = `Ya gestionadas (${hechas.length})`;
     $('#l-fechas-hechas').innerHTML = hechas.map(fila).join('');
-    if (rec === null) $('#l-fechas').insertAdjacentHTML('beforeend', '<li class="fecha-vacia">Para guardar recordatorios propios, ejecuta primero db/fase9.sql en Supabase.</li>');
+    if (rec === null) $('#l-fechas').insertAdjacentHTML('beforeend', '<li class="fecha-vacia">No se pudieron cargar los recordatorios. Recarga la página en un momento.</li>');
   }
 
   $('#p-certificados').addEventListener('change', async (ev) => {
@@ -876,7 +876,7 @@
     const r = await sb.from('mayor_mensual').select('ejercicio, mes, cuenta, nombre, debe, haber, estado').eq('cliente_id', actual.id);
     if (r.error) {
       $('#my-guardado-caja').classList.add('oculto');
-      return aviso('#my-guardado', 'info', /mayor_mensual/.test(r.error.message) ? 'Para guardar el libro mayor, ejecuta antes db/fase7.sql en Supabase.' : errorTexto(r.error));
+      return aviso('#my-guardado', 'info', /mayor_mensual/.test(r.error.message) ? 'No se pudo guardar el libro mayor. Inténtalo de nuevo en un momento.' : errorTexto(r.error));
     }
     mayorGuardado = r.data || [];
     const ejs = Mayor.ejercicios(mayorGuardado);
@@ -971,7 +971,7 @@
     ]);
     if (aj.error || !aj.data) {
       $('#f-motor').classList.add('oculto');
-      return aviso('#motor-msg', 'ko', 'El motor aún no está instalado: ejecuta db/fase6.sql en Supabase (ver docs/activar-motor.md).');
+      return aviso('#motor-msg', 'ko', 'No se pudo cargar el motor de noticias. Recarga la página en un momento.');
     }
     if ($('#f-motor').classList.contains('oculto')) { $('#f-motor').classList.remove('oculto'); aviso('#motor-msg', '', ''); }
     const f = $('#f-motor').elements;
@@ -991,7 +991,7 @@
     const { error } = await sb.from('ajustes_motor').update(cambio).eq('id', 1);
     if (error) { ev.target.checked = !ev.target.checked; return aviso('#motor-msg', 'ko', errorTexto(error)); }
     aviso('#motor-msg', 'ok', ev.target.name === 'usar_ia' && ev.target.checked
-      ? 'IA activada: cada búsqueda tendrá un pequeño coste en tu cuenta de Anthropic (necesita la clave ANTHROPIC_API_KEY en Supabase).'
+      ? 'En Cloudflare el motor funciona siempre en modo gratuito (sin IA): esta casilla no cambia nada por ahora.'
       : 'Guardado. Se aplica a partir de la próxima búsqueda.');
   });
 
@@ -999,7 +999,12 @@
     ev.target.disabled = true;
     aviso('#motor-msg', 'ok', 'Buscando en el BOE y en la Agencia Tributaria… puede tardar uno o dos minutos.');
     try {
-      const r = await llamarFuncion('motor-noticias', { modo: 'manual' });
+      // El servidor hace un paso por llamada (leer una fuente o clasificar una tanda): se repite hasta acabar.
+      let r = { hecho: false };
+      for (let i = 0; i < 60 && !r.hecho; i++) {
+        r = await llamarFuncion('motor-noticias', { modo: 'manual' });
+        if (!r.hecho) aviso('#motor-msg', 'ok', `Buscando… ${r.nuevas} publicaciones nuevas y ${r.noticias} noticias por ahora.`);
+      }
       aviso('#motor-msg', r.errores && r.errores.length ? 'ko' : 'ok', `${r.nuevas} publicaciones nuevas, ${r.noticias} noticias y ${r.propuestas} estrategias.`
         + (r.errores && r.errores.length ? ' Avisos: ' + r.errores.map((e) => `${e.fuente}: ${e.error}`).join(' · ') : ''));
     } catch (e) { aviso('#motor-msg', 'ko', e.message); }
@@ -1157,7 +1162,7 @@
       sb.from('noticias').select('titulo, resumen, categoria, fuente_url, fuente_fecha, formas_juridicas, comunidades').eq('estado', 'publicada').order('publicada_en', { ascending: false }).limit(60)
     ]);
     if (r.error) {
-      $('#l-declaraciones').innerHTML = `<li><div class="mensaje info">Para guardar declaraciones, ejecuta primero <strong>db/fase7.sql</strong> en Supabase (${esc(errorTexto(r.error))}).</div></li>`;
+      $('#l-declaraciones').innerHTML = `<li><div class="mensaje info">No se pudieron cargar las declaraciones (${esc(errorTexto(r.error))}).</div></li>`;
       $('#imp-analisis').innerHTML = '';
       return;
     }
@@ -1318,7 +1323,7 @@
     if (!actual) return;
     if (!ft.elements.archivo.files.length) { ft.reset(); ft.elements.fecha.value = hoy(); pintarSugerencias(); aviso('#tram-lectura', '', ''); $('#tram-propuestas').innerHTML = ''; lectura036 = null; }
     const r = await sb.from('tramites').select('*').eq('cliente_id', actual.id).order('fecha', { ascending: false });
-    if (r.error) { tramites = []; pintarImpuestos(); $('#l-tramites').innerHTML = `<li><div class="mensaje info">Para guardar trámites y subir carpetas, ejecuta primero <strong>db/fase8.sql</strong> en Supabase (${esc(errorTexto(r.error))}).</div></li>`; return; }
+    if (r.error) { tramites = []; pintarImpuestos(); $('#l-tramites').innerHTML = `<li><div class="mensaje info">No se pudieron cargar los trámites (${esc(errorTexto(r.error))}).</div></li>`; return; }
     tramites = r.data || [];
     pintarImpuestos();
     // Aquí solo los trámites sueltos (036, Seguridad Social…); pagos y aplazamientos van en su trimestre.
@@ -1570,7 +1575,7 @@
           const { error } = await sb.from('tramites').insert({ cliente_id: cid, tipo: tipoTramite(d), titulo: String(d.titulo || d.etiqueta).slice(0, 160), resumen: d.resumen || null,
             fecha: d.fecha || hoy(), archivo_path: ruta, visible_cliente: true, modelo: d.clase === 'censal' ? null : d.modelo || null,
             ejercicio: d.clase === 'censal' ? null : d.ejercicio || null, periodo: d.clase === 'censal' ? null : d.periodo || null });
-          if (error) throw /tramites/.test(error.message || '') ? new Error('falta ejecutar db/fase8.sql en Supabase') : error;
+          if (error) throw /tramites/.test(error.message || '') ? new Error('no se pudo guardar el trámite') : error;
           ruta = null;
           (nuevos.get(cid) || nuevos.set(cid, []).get(cid)).push(d.titulo || d.etiqueta);
         }
@@ -1630,7 +1635,7 @@
     if (error) {
       let msg = error.message || String(error);
       try { const c = await error.context.json(); if (c && c.error) msg = c.error; } catch (e) { /* sin detalle */ }
-      if (/Failed to send|Failed to fetch|NetworkError/i.test(msg)) msg = `La función «${nombre}» no responde. ¿Está publicada en Supabase? Mira docs/activar-portal.md.`;
+      if (/Failed to send|Failed to fetch|NetworkError/i.test(msg)) msg = `La función «${nombre}» no responde. Inténtalo de nuevo en un momento.`;
       throw new Error(msg);
     }
     return data;
@@ -1653,7 +1658,7 @@
       sb.from('consultas_asistente').select('pregunta, respuesta, creada_en').eq('cliente_id', actual.id).order('creada_en', { ascending: false }).limit(20)
     ]);
     if (acc.error || cli.error) {
-      $('#l-accesos').innerHTML = `<li><div class="mensaje info">Para usar el portal, ejecuta primero <strong>db/fase4.sql</strong> en Supabase (${esc(errorTexto(acc.error || cli.error))}).</div></li>`;
+      $('#l-accesos').innerHTML = `<li><div class="mensaje info">No se pudieron cargar los accesos al portal (${esc(errorTexto(acc.error || cli.error))}).</div></li>`;
       return;
     }
     $('#l-accesos').innerHTML = (acc.data || []).map((u) => `<li><div><strong>${esc(u.email)}</strong>${u.nombre ? ' · ' + esc(u.nombre) : ''}
@@ -1762,7 +1767,7 @@
     const tarjeta = $('#t-felicitaciones');
     if (pl.error || !pl.data) {
       plantilla = null;
-      $('#fel-estado').innerHTML = '<div class="mensaje info">Para activar las felicitaciones, ejecuta primero <strong>db/fase4.sql</strong> en Supabase.</div>';
+      $('#fel-estado').innerHTML = '<div class="mensaje info">No se pudieron cargar las felicitaciones. Recarga la página en un momento.</div>';
       $('#f-plantilla').classList.add('oculto');
       tarjeta.querySelector('.dos-col').classList.add('oculto');
       return;
@@ -1940,7 +1945,7 @@
         if (h.clave || ruta) {
           const { error } = await sb.from('tramites').insert({ cliente_id: cid, tipo: f.tipo === 'Tarifa plana' ? 'seguridad_social' : 'otro', titulo: v('titulo') || TITULO_HECHO[f.tipo] || 'Trámite hecho',
             fecha: v('fecha') || hoy(), archivo_path: ruta, visible_cliente: Boolean(form.elements.visible && form.elements.visible.checked), aviso: h.clave || null });
-          if (error) throw /tramites/.test(error.message || '') ? new Error('Para guardar avisos hechos, ejecuta primero db/fase8.sql en Supabase.') : error;
+          if (error) throw /tramites/.test(error.message || '') ? new Error('No se pudo guardar el aviso como hecho. Inténtalo de nuevo.') : error;
           ruta = null;
         }
         const nueva = v('nueva_fecha');

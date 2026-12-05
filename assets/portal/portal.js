@@ -425,7 +425,7 @@
     if (!b) return;
     const n = noticias[Number(b.dataset.noticiaIa)];
     if (!n) return;
-    abrirChat({ tema: 'noticia', noticia: n, etiqueta: 'Noticia: ' + n.titulo },
+    preguntarAqui(CAJAS.impuestos, { tema: 'noticia', noticia: n, etiqueta: n.titulo },
       b.dataset.q || '¿Cómo me afecta esta noticia a mi negocio y qué debería tener en cuenta?');
   });
   $('#filtro-noticias').addEventListener('click', (ev) => {
@@ -527,8 +527,7 @@
   // Análisis con el asistente (gasta una de sus preguntas del mes)
   $('#b-analizar-ia').addEventListener('click', async () => {
     const ano = $('#m-ejercicio').value || new Date().getFullYear() - 1;
-    await irA('asistente');
-    preguntar(`Analiza mis impuestos de ${ano}: qué he pagado en cada uno, si algo te llama la atención y qué estrategias podría hablar con mi asesora para pagar menos.`);
+    preguntarAqui(CAJAS.impuestos, { tema: 'numeros', etiqueta: `tus impuestos de ${ano}` }, `Analiza mis impuestos de ${ano}: qué he pagado en cada uno, si algo te llama la atención y qué estrategias podría hablar con mi asesora para pagar menos.`);
   });
   function pintarImpuestos() {
     if (!declaraciones.length && !tramites.some((t) => t.ejercicio)) {
@@ -694,50 +693,65 @@
   // ===========================================================================
   // ASISTENTE
   // ===========================================================================
-  let historial = [];
-  let tema = { tema: 'numeros' };      // de qué se está hablando: números, una noticia o las subvenciones
-  function ponerTema(t) {
-    const nuevo = t || { tema: 'numeros' };
-    if (nuevo.tema !== tema.tema || nuevo.etiqueta !== tema.etiqueta) { historial = []; $('#chat').innerHTML = ''; }   // conversación nueva para cada tema
-    tema = nuevo;
-    const caja = $('#chat-tema');
-    if (tema.tema === 'numeros') { caja.classList.add('oculto'); caja.innerHTML = ''; return; }
-    caja.classList.remove('oculto');
-    caja.innerHTML = `<span>Hablando de: <strong>${esc(tema.etiqueta || 'ayudas y subvenciones')}</strong></span>
-      <button type="button" class="btn" id="b-tema-fuera">Volver a mis números</button>`;
+  // Cada caja de preguntas lleva su propia conversación: la vista «Pregunta a la IA»,
+  // la del final de «Mis números» y la del final de «Mis impuestos» (actualidad).
+  const CAJAS = {
+    principal: { chat: '#chat', form: '#f-chat', tema: '#chat-tema', base: { tema: 'numeros' }, volver: 'Volver a mis números', ocultarSugerencias: '#chat-sugerencias' },
+    numeros: { chat: '#n-ia-chat', form: '#f-n-ia', base: { tema: 'numeros' } },
+    impuestos: { chat: '#m-ia-chat', form: '#f-m-ia', tema: '#m-ia-tema', base: { tema: 'actualidad' }, volver: 'Volver a todas las noticias' }
+  };
+  Object.values(CAJAS).forEach((c) => { c.historial = []; c.actual = c.base; });
+  function ponerTema(caja, t) {
+    const nuevo = t || caja.base;
+    if (nuevo.tema !== caja.actual.tema || nuevo.etiqueta !== caja.actual.etiqueta) { caja.historial = []; $(caja.chat).innerHTML = ''; }   // conversación nueva para cada tema
+    caja.actual = nuevo;
+    if (!caja.tema) return;
+    const el = $(caja.tema);
+    if (nuevo === caja.base) { el.classList.add('oculto'); el.innerHTML = ''; return; }
+    el.classList.remove('oculto');
+    el.innerHTML = `<span>Hablando de: <strong data-auto>${esc(nuevo.etiqueta || 'ayudas y subvenciones')}</strong></span>
+      <button type="button" class="btn" data-tema-fuera="1">${esc(caja.volver)}</button>`;
   }
-  $('#chat-tema').addEventListener('click', (ev) => {
-    if (ev.target.id !== 'b-tema-fuera') return;
-    ponerTema(null);
-    burbuja('asistente', 'Perfecto, volvemos a tus números. ¿Qué quieres saber?');
-  });
+  if (ASISTENTE_ACTIVO) [CAJAS.principal, CAJAS.impuestos].forEach((caja) => $(caja.tema).addEventListener('click', (ev) => {
+    if (!ev.target.closest('[data-tema-fuera]')) return;
+    ponerTema(caja, null);
+    burbuja(caja, 'asistente', caja === CAJAS.impuestos ? 'Perfecto, volvemos a todas tus noticias. ¿Qué quieres saber?' : 'Perfecto, volvemos a tus números. ¿Qué quieres saber?');
+  }));
   /** Abre la vista de la IA con un tema (noticia, subvenciones…) y lanza la primera pregunta. */
   async function abrirChat(t, pregunta) {
     await irA('asistente');
-    ponerTema(t);
+    ponerTema(CAJAS.principal, t);
     if (pregunta) preguntar(pregunta);
   }
-  function burbuja(rol, texto, clase = '') {
+  /** Pregunta dentro de una caja de la propia página, sin salir de ella. */
+  function preguntarAqui(caja, t, pregunta) {
+    ponerTema(caja, t);
+    $(caja.form).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    preguntar(pregunta, caja);
+  }
+  function burbuja(caja, rol, texto, clase = '') {
     const div = document.createElement('div');
     div.className = `burbuja ${rol} ${clase}`.trim();
     div.textContent = texto;
-    $('#chat').appendChild(div);
-    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    $(caja.chat).appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return div;
   }
   const limpiarFormato = (t) => t.replace(/^#{1,6}\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s*[-*]\s+/gm, '• ');
 
-  async function preguntar(texto) {
+  async function preguntar(texto, caja = CAJAS.principal) {
     const pregunta = texto.trim();
     if (!pregunta) return;
-    $('#chat-sugerencias').classList.add('oculto');
-    burbuja('cliente', pregunta);
-    const espera = burbuja('asistente', tema.tema === 'numeros' ? 'Pensando con tus números… (unos segundos)' : 'Leyendo y pensando… (unos segundos)', 'pensando');
-    $('#f-chat button').disabled = true;
+    if (caja.ocultarSugerencias) $(caja.ocultarSugerencias).classList.add('oculto');
+    const tema = caja.actual;
+    burbuja(caja, 'cliente', pregunta);
+    const espera = burbuja(caja, 'asistente', tema.tema === 'numeros' ? 'Pensando con tus números… (unos segundos)' : 'Leyendo y pensando… (unos segundos)', 'pensando');
+    const boton = $(caja.form + ' button');
+    boton.disabled = true;
     try {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) throw new Error('Tu sesión ha caducado. Vuelve a entrar.');
-      const cuerpo = { pregunta, historial: historial.slice(-4), tema: tema.tema, idioma: window.Idioma ? Idioma.idioma() : 'es' };
+      const cuerpo = { pregunta, historial: caja.historial.slice(-4), tema: tema.tema, idioma: window.Idioma ? Idioma.idioma() : 'es' };
       if (tema.noticia) cuerpo.noticia = { titulo: tema.noticia.titulo, resumen: tema.noticia.resumen, categoria: tema.noticia.categoria, fuente_url: tema.noticia.fuente_url, fuente_fecha: tema.noticia.fuente_fecha };
       if (tema.subvencion) cuerpo.subvencion = { titulo: tema.subvencion.titulo, organismo: tema.subvencion.organismo, url: tema.subvencion.url };
       const r = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(cuerpo) });
@@ -746,23 +760,28 @@
       const respuesta = data.respuesta || '';
       espera.classList.remove('pensando');
       espera.textContent = limpiarFormato(respuesta);
-      historial.push({ rol: 'cliente', texto: pregunta }, { rol: 'asistente', texto: respuesta });
-      if (data.restantes != null) $('#chat-restantes').textContent = `Te quedan ${data.restantes} preguntas este mes.`;
+      caja.historial.push({ rol: 'cliente', texto: pregunta }, { rol: 'asistente', texto: respuesta });
+      if (data.restantes != null) $$('.ia-restantes').forEach((p) => { p.textContent = `Te quedan ${data.restantes} preguntas este mes.`; });
     } catch (e) {
       espera.classList.remove('pensando');
       espera.classList.add('error');
       espera.textContent = e.message;
-    } finally { $('#f-chat button').disabled = false; }
+    } finally { boton.disabled = false; }
+  }
+  /** Une sugerencias y formulario de una caja con su conversación. */
+  function conectarCaja(caja, sugerencias, campo) {
+    if (sugerencias) $(sugerencias).addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) preguntar(b.textContent, caja); });
+    $(caja.form).addEventListener('submit', (ev) => { ev.preventDefault(); const t = $(campo).value; $(campo).value = ''; preguntar(t, caja); });
+    $(campo).addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $(caja.form).requestSubmit(); } });
   }
   if (ASISTENTE_ACTIVO) {
-  $('#f-chat').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#chat-pregunta').value; $('#chat-pregunta').value = ''; preguntar(t); });
-  $('#chat-pregunta').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('#f-chat').requestSubmit(); } });
-  $('#chat-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) preguntar(ev.target.textContent); });
-  // Caja «Pregunta a la IA sobre tus números» (Mis números)
-  $('#n-ia-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) abrirChat(null, ev.target.textContent); });
-  $('#f-n-ia').addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#n-ia-pregunta').value.trim(); if (!t) return; $('#n-ia-pregunta').value = ''; abrirChat(null, t); });
-  // Caja «Pregunta a la IA por las ayudas» (Subvenciones)
-  $('#s-ia-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) abrirChat({ tema: 'subvenciones', etiqueta: 'ayudas y subvenciones' }, ev.target.textContent); });
+    conectarCaja(CAJAS.principal, '#chat-sugerencias', '#chat-pregunta');
+    // Al final de «Mis números»: preguntas sobre las cifras del panel, respondidas aquí mismo
+    conectarCaja(CAJAS.numeros, '#n-ia-sugerencias', '#n-ia-pregunta');
+    // Al final de «Mis impuestos»: preguntas sobre las noticias que le han llegado
+    conectarCaja(CAJAS.impuestos, '#m-ia-sugerencias', '#m-ia-pregunta');
+    // Caja «Pregunta a la IA por las ayudas» (Subvenciones)
+    $('#s-ia-sugerencias').addEventListener('click', (ev) => { if (ev.target.matches('button')) abrirChat({ tema: 'subvenciones', etiqueta: 'ayudas y subvenciones' }, ev.target.textContent); });
   }
 
   // ===========================================================================

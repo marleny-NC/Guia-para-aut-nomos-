@@ -19,7 +19,7 @@
  */
 import {
   MODELO, INSTRUCCIONES, AVISO_FINAL, AVISO_FINAL_EN, INSTRUCCION_INGLES, construirContexto, prepararMensajes, validarPregunta,
-  inicioDelDiaEnEspana, topes, comprobarTopes, bloqueNoticia, bloqueSubvenciones, textoRespuesta, limpiarRespuesta
+  inicioDelDiaEnEspana, topes, comprobarTopes, bloqueNoticia, bloqueActualidad, bloqueSubvenciones, textoRespuesta, limpiarRespuesta
 } from './asistente.js';
 import { urlBdns, convocatorias, filtrar, PALABRAS_BUSQUEDA } from './subvenciones.js';
 import { validarTextos, traducir } from './traducir.js';
@@ -145,7 +145,7 @@ async function asistente(req, env, ctx) {
   const body = await req.json().catch(() => ({}));
   const v = validarPregunta(body.pregunta);
   if (v.error) return json({ error: v.error }, 400);
-  const tema = ['numeros', 'noticia', 'subvenciones'].includes(body.tema) ? body.tema : 'numeros';
+  const tema = ['numeros', 'noticia', 'subvenciones', 'actualidad'].includes(body.tema) ? body.tema : 'numeros';
 
   // Topes de preguntas (contadores en Cloudflare KV)
   const { hoy } = inicioDelDiaEnEspana();
@@ -159,6 +159,7 @@ async function asistente(req, env, ctx) {
   const datos = await datosCliente(db, u.cliente_id, hoy);
   let extra = '';
   if (tema === 'noticia') extra = bloqueNoticia(body.noticia);
+  if (tema === 'actualidad') extra = bloqueActualidad(await db.leer('noticias?select=titulo,resumen,categoria,fuente_url,fuente_fecha&order=publicada_en.desc&limit=20'));
   if (tema === 'subvenciones') {
     const s = await obtenerSubvenciones(datos.cliente && datos.cliente.comunidad_autonoma, ctx);
     extra = bloqueSubvenciones([...s.autonomicas, ...s.estatales], body.subvencion);

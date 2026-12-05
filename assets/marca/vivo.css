@@ -95,6 +95,7 @@ details.diag-detalle[open] .diag-acciones { animation: sube .3s ease both; }
 .fecha-tipo { margin-right: 4px; }
 .t-cert { background: #e0e7ff; color: #3730a3; } .t-tarifa { background: #fef3c7; color: #92400e; } .t-impuesto { background: #fce7f3; color: #9d174d; }
 .t-tarea { background: #e2e8f0; color: #334155; } .t-recordatorio { background: rgba(212, 175, 55, .22); color: #7a5d0f; }
+.t-datos { background: #dbeafe; color: #1e3a8a; } .t-mercantil { background: #ede9fe; color: #5b21b6; }
 .fecha-barra { height: 5px; border-radius: 999px; background: rgba(11, 26, 48, .08); margin-top: 8px; overflow: hidden; max-width: 340px; }
 .fecha-barra span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--oro-2), var(--oro)); transform-origin: left; animation: crece-x 1s .2s cubic-bezier(.2, .8, .2, 1) both; }
 .f-vencida .fecha-barra span { background: linear-gradient(90deg, #f87171, #dc2626); } .f-urgente .fecha-barra span { background: linear-gradient(90deg, #fcd34d, #f59e0b); }

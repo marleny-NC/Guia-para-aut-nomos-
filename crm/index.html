@@ -118,7 +118,6 @@
           <button data-p="datos" class="activo">Datos</button>
           <button data-p="actividades">Actividades IAE / CNAE</button>
           <button data-p="finanzas">Finanzas</button>
-          <button data-p="tareas">Tareas</button>
           <button data-p="certificados">Fechas importantes</button>
           <button data-p="notas">Notas privadas</button>
           <button data-p="impuestos">Impuestos y fiscalidad</button>
@@ -207,18 +206,8 @@
           <div id="my-guardado"></div>
         </div>
 
-        <div id="p-tareas" class="pestana oculto">
-          <ul class="lista-simple" id="l-tareas"></ul>
-          <form class="en-linea" id="f-tarea">
-            <div class="campo" style="flex:3 1 280px"><label>Próxima acción</label><input name="accion" required></div>
-            <div class="campo"><label>Fecha</label><input name="fecha" type="date"></div>
-            <div class="campo"><label>Prioridad</label><select name="prioridad"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja" data-en="Low">Baja</option></select></div>
-            <button class="btn btn-oro" type="submit">Añadir</button>
-          </form>
-        </div>
-
         <div id="p-certificados" class="pestana oculto">
-          <p class="campo ayuda">Todo lo que vence para este cliente: certificado digital, fin de la tarifa plana, impuestos pendientes, tareas con fecha y tus recordatorios. Marca «Gestionado» cuando ya esté hecho y deja de avisar en Alertas.</p>
+          <p class="campo ayuda">Todo lo que vence o hay que actualizar para este cliente: certificado digital, fin de la tarifa plana, impuestos pendientes, datos que faltan en la ficha, la revisión anual de sus datos, libros y cuentas anuales (sociedades) y tus recordatorios. Lo revisa solo a partir de la ficha. Marca «Gestionado» cuando ya esté hecho y deja de avisar en Alertas.</p>
           <div class="fechas-resumen" id="fechas-resumen"></div>
           <ol class="fechas-linea" id="l-fechas"></ol>
           <details class="fechas-hechas oculto" id="fechas-hechas"><summary></summary><ol class="fechas-linea" id="l-fechas-hechas"></ol></details>
@@ -380,7 +369,7 @@
       <div class="kpis" id="alertas-kpis"></div>
       <div class="tarjeta">
         <h2>Alertas de los próximos 30 días</h2>
-        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tus recordatorios (con la antelación que elijas), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
+        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), datos de la ficha que faltan o toca revisar, libros y cuentas anuales de las sociedades (30 días), tus recordatorios (con la antelación que elijas), tareas antiguas pendientes y cumpleaños. Pulsa una fila para abrir la ficha.</p>
         <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th><th></th></tr></thead><tbody id="t-alertas"></tbody></table></div>
       </div>
       <div class="tarjeta" id="t-felicitaciones">

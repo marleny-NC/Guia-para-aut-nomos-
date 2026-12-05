@@ -282,7 +282,10 @@
     'Plazo de presentación': 'Filing deadline',
     'Borrar recordatorio': 'Delete reminder',
     'No hay nada pendiente para este cliente. Añade un recordatorio abajo si quieres que te avise de algo.': 'Nothing pending for this client. Add a reminder below if you want to be alerted about something.',
-    'Para guardar recordatorios propios, ejecuta primero db/fase9.sql en Supabase.': 'To save your own reminders, first run db/fase9.sql in Supabase.',
+    'No se pudieron cargar los recordatorios. Recarga la página en un momento.': 'Reminders could not be loaded. Reload the page in a moment.',
+    'No se pudo guardar el libro mayor. Inténtalo de nuevo en un momento.': 'The ledger could not be saved. Try again in a moment.',
+    'No se pudo cargar el motor de noticias. Recarga la página en un momento.': 'The news engine could not be loaded. Reload the page in a moment.',
+    'No se pudieron cargar las felicitaciones. Recarga la página en un momento.': 'Birthday emails could not be loaded. Reload the page in a moment.',
 
     // Notas
     'Solo tú ves estas notas. Se guardan cifradas.': 'Only you can see these notes. They are stored encrypted.',

@@ -168,7 +168,8 @@ export async function pasoMotor(env, { modo = 'programado', ahora = new Date(), 
       tipos.push('marcar');
       if (!n) continue;
       sentencias.push(noticia.bind(n.titulo, n.resumen, n.categoria, nov.fuente_id, nov.url, nov.fecha_publicacion, nov.id, lista(n.formas_juridicas),
-        lista(n.comunidades), lista(n.cnaes), n.solo_con_empleados ? 1 : 0, publicar ? 'publicada' : 'borrador', publicar ? instante : null));
+        lista(n.comunidades), lista(n.cnaes), n.solo_con_empleados ? 1 : 0, publicar && n.publicar !== false ? 'publicada' : 'borrador',
+        publicar && n.publicar !== false ? instante : null));
       tipos.push('noticia');
       if (!n.estrategia || !ajustes.crear_propuestas) continue;
       const pub = Boolean(ajustes.publicar_propuestas);

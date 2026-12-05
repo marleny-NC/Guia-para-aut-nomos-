@@ -23,7 +23,8 @@ export async function esquema(db) {
   if (esquemaCache) return esquemaCache;
   const r = await db.prepare(
     `SELECT m.name AS tabla, p.name AS columna, upper(p.type) AS tipo, p.pk AS pk
-     FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table'`
+     FROM sqlite_master m JOIN pragma_table_info(m.name) p
+     WHERE m.type = 'table' AND m.name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`
   ).all();
   const t = {};
   for (const f of r.results) {

@@ -18,14 +18,16 @@ import { llamarRpc } from './rpc.js';
 import { rutasArchivos } from './archivos.js';
 import { llamarFuncion } from './funciones.js';
 import { rutasImportar } from './importar.js';
+import { sha256Hex } from './util.js';
 
-export const RUTAS_PROPIAS = /^\/api\/(auth|db|rpc|archivos|fn|importar)(\/|$)/;
+export const RUTAS_PROPIAS = /^\/api\/(auth|db|rpc|archivos|fn|importar|importar-directo)(\/|$)/;
 
 export async function manejarApi(req, env, ctx) {
   const url = new URL(req.url);
   const partes = url.pathname.replace(/^\/api\//, '').split('/');
   const zona = partes[0];
   if (!env.DB) return json({ error: 'La base de datos de Cloudflare no está conectada.' }, 503);
+  if (zona === 'importar-directo') return await importarDirecto(req, env, partes[1]);
   const esDescarga = zona === 'archivos' && partes[1] === 'descargar' && req.method === 'GET';
   if (!esDescarga && req.headers.get('X-NCC') !== '1') return json({ error: 'Petición no permitida.' }, 403);
 
@@ -56,5 +58,29 @@ export async function manejarApi(req, env, ctx) {
     if (/permission denied/i.test(m)) return json({ error: { message: m, code: '42501' } }, 403);
     console.error('api', url.pathname, e && (e.stack || m));
     return json({ error: { message: 'Algo ha fallado en el servidor. Inténtalo de nuevo en un momento.' } }, 500);
+  }
+}
+
+/*
+ * Copia directa desde el panel de Supabase (M4), solo mientras exista el secreto IMPORT_TOKEN.
+ * La llama el propio panel de Supabase (otro origen), por eso lleva CORS solo para supabase.com.
+ * Se desactiva borrando el secreto IMPORT_TOKEN.
+ */
+const ORIGEN_SUPABASE = 'https://supabase.com';
+async function importarDirecto(req, env, sub) {
+  const cors = { 'Access-Control-Allow-Origin': ORIGEN_SUPABASE, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600', Vary: 'Origin' };
+  if (!env.IMPORT_TOKEN) return json({ error: 'No existe' }, 404);
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  const dado = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (!dado || (await sha256Hex(dado)) !== (await sha256Hex(env.IMPORT_TOKEN))) return json({ error: 'No autorizado' }, 401, cors);
+  try {
+    const a = await env.DB.prepare("SELECT id FROM usuarios WHERE rol = 'asesora' ORDER BY id LIMIT 1").first();
+    if (!a) return json({ error: 'Falta la cuenta de la asesora' }, 409, cors);
+    const c = { usuarioId: a.id, rol: 'asesora', env, ip: req.headers.get('CF-Connecting-IP') || null };
+    const r = await rutasImportar(sub, req, env, c);
+    const h = new Headers(r.headers); for (const [k, v] of Object.entries(cors)) h.set(k, v);
+    return new Response(r.body, { status: r.status, headers: h });
+  } catch (e) {
+    return json({ error: String(e && e.message || e) }, e instanceof ErrorDatos ? e.estado : 500, cors);
   }
 }

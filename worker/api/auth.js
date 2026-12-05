@@ -168,7 +168,7 @@ export async function rutasAuth(ruta, req, env, ctx) {
     const id = crypto.randomUUID();
     await env.DB.prepare("UPDATE cuentas SET totp_id = ?, totp_secreto = ?, totp_estado = 'pendiente', totp_ultimo_paso = NULL WHERE id = ? AND totp_estado <> 'verificado'")
       .bind(id, await cifrar(env, secreto), sesion.usuarioId).run();
-    const emisor = 'Negocios con Claridad';
+    const emisor = 'Negocios con Claridad (nueva)';
     const uri = `otpauth://totp/${encodeURIComponent(emisor)}:${encodeURIComponent(sesion.email)}?secret=${secreto}&issuer=${encodeURIComponent(emisor)}&algorithm=SHA1&digits=6&period=30`;
     const qr = qrcode(0, 'M');
     qr.addData(uri);

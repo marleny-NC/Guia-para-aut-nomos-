@@ -52,6 +52,8 @@
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, storage: window.sessionStorage }
   });
+  // Traducción automática al inglés: necesita saber quién la pide (sesión de Supabase mientras dure la migración)
+  if (window.Idioma) Idioma.usarSesion(async () => { const { data } = await sb.auth.getSession(); return data && data.session && data.session.access_token; });
   const limpiarDireccion = () => history.replaceState(null, '', location.pathname);
 
   // ===========================================================================
@@ -286,7 +288,7 @@
       ...(nov.data || []).map((x) => ({ f: x.publicada_en, t: x.titulo, v: 'impuestos', e: 'Noticia' })),
       ...(ps[0] ? [{ f: ps[0].creado_en, t: `Tus números del periodo ${ps[0].periodo}`, v: 'numeros', e: 'Números' }] : [])
     ].sort((a, b) => String(b.f || '').localeCompare(String(a.f || ''))).slice(0, 5);
-    $('#i-ultimo').innerHTML = ultimo.map((x) => `<li><div><span class="etiqueta">${x.e}</span> ${esc(x.t)}</div><button class="btn" data-ir="${x.v}">Ver</button></li>`).join('')
+    $('#i-ultimo').innerHTML = ultimo.map((x) => `<li><div><span class="etiqueta">${x.e}</span> ${x.e === 'Números' ? esc(x.t) : `<span data-auto>${esc(x.t)}</span>`}</div><button class="btn" data-ir="${x.v}">Ver</button></li>`).join('')
       || '<li>Todavía no hay nada nuevo. Te avisaremos por aquí.</li>';
   }
   $('#i-ultimo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ir]'); if (b) irA(b.dataset.ir); });
@@ -388,10 +390,10 @@
     const { data, error } = await sb.from('propuestas').select('titulo, motivo, texto_cliente, ahorro_estimado, requisitos, plazo, fuente_url, fuente_fecha, aprobada_en').order('aprobada_en', { ascending: false });
     if (error) throw error;
     registrar('select', 'propuestas');
-    $('#l-propuestas').innerHTML = (data || []).map((p) => `<div class="aviso-card">
+    $('#l-propuestas').innerHTML = (data || []).map((p) => `<div class="aviso-card" data-auto-caja>
       ${p.ahorro_estimado != null ? `<span class="ahorro">Ahorro estimado: ${fmt(Number(p.ahorro_estimado), '€')}</span>` : ''}
-      <h3>${esc(p.titulo)}</h3><p style="margin:0;white-space:pre-line">${esc(p.texto_cliente || p.motivo)}</p>
-      ${p.requisitos ? `<p style="margin:8px 0 0"><strong>Requisitos:</strong> ${esc(p.requisitos)}</p>` : ''}
+      <h3 data-auto>${esc(p.titulo)}</h3><p style="margin:0;white-space:pre-line" data-auto>${esc(p.texto_cliente || p.motivo)}</p>
+      ${p.requisitos ? `<p style="margin:8px 0 0"><strong>Requisitos:</strong> <span data-auto>${esc(p.requisitos)}</span></p>` : ''}
       <div class="meta">${p.plazo ? `Plazo: ${fechaES(p.plazo)} · ` : ''}Fuente oficial: ${enlaceSeguro(p.fuente_url)} (${fechaES(p.fuente_fecha)})</div>
       <p class="orientativa">${AVISO_ORIENTATIVO}</p></div>`).join('')
       || '<p>Ahora mismo no hay estrategias para ti. Revisamos cada día las novedades oficiales y aparecerán aquí cuando alguna te pueda interesar.</p>';
@@ -411,8 +413,8 @@
   }
   function pintarNovedades() {
     const lista = noticias.filter((n) => !categoria || n.categoria === categoria);
-    $('#l-novedades').innerHTML = lista.map((n) => `<div class="aviso-card"><span class="etiqueta">${esc(CATEGORIAS[n.categoria] || n.categoria)}</span>
-      <h3 style="margin-top:6px">${esc(n.titulo)}</h3><p style="margin:0;white-space:pre-line">${esc(n.resumen)}</p>
+    $('#l-novedades').innerHTML = lista.map((n) => `<div class="aviso-card" data-auto-caja><span class="etiqueta">${esc(CATEGORIAS[n.categoria] || n.categoria)}</span>
+      <h3 style="margin-top:6px" data-auto>${esc(n.titulo)}</h3><p style="margin:0;white-space:pre-line" data-auto>${esc(n.resumen)}</p>
       ${n.fuente_url ? `<div class="meta">Fuente oficial: ${enlaceSeguro(n.fuente_url)}${n.fuente_fecha ? ` (${fechaES(n.fuente_fecha)})` : ''}</div>` : ''}
       ${ASISTENTE_ACTIVO ? `<div class="fila-botones ia-fila"><button type="button" class="btn btn-ia" data-noticia-ia="${noticias.indexOf(n)}">✦ Preguntar a la IA</button>
         <button type="button" class="btn" data-noticia-ia="${noticias.indexOf(n)}" data-q="¿Qué ideas prácticas puedo sacar de esta noticia para mi negocio?">¿Qué ideas saco?</button></div>` : ''}</div>`).join('')
@@ -566,7 +568,7 @@
     const sueltos = tramites.filter((t) => !(t.ejercicio && ['pago', 'aplazamiento', 'otro'].includes(t.tipo)));   // los del trimestre van con sus declaraciones
     $('#c-tramites').classList.toggle('oculto', !sueltos.length);
     $('#l-tramites').innerHTML = sueltos.map((t) => `<li><div><strong>${esc(t.titulo)}</strong>
-      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · ' + esc(t.resumen) : ''}</div></div>
+      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · <span data-auto>' + esc(t.resumen) + '</span>' : ''}</div></div>
       <div class="fila-botones">${t.archivo_path ? `<button class="btn" data-tram-doc="${esc(t.id)}">Descargar</button>` : ''}</div></li>`).join('');
   }
   $('#l-tramites').addEventListener('click', (ev) => { if (ev.target.dataset.tramDoc) descargarTramite(ev.target.dataset.tramDoc); });
@@ -621,10 +623,10 @@
     const lista = todas.filter((x) => (!subvFiltro || (subvFiltro === 'encaja' ? x.encaja : subvFiltro === 'nueva' ? x.nueva : x.nivel === subvFiltro))
       && (!q || sinAcentos(x.titulo + ' ' + x.organismo).includes(q)))
       .sort((a, b) => (b.encaja - a.encaja) || String(b.fecha).localeCompare(String(a.fecha)));
-    $('#l-subvenciones').innerHTML = lista.map((x) => `<div class="aviso-card subv-card">
+    $('#l-subvenciones').innerHTML = lista.map((x) => `<div class="aviso-card subv-card" data-auto-caja>
       <div class="subv-etiquetas"><span class="etiqueta ${x.nivel === 'estatal' ? 'subv-estatal' : 'subv-ccaa'}">${esc(x.ambito)}</span>
         ${x.nueva ? '<span class="etiqueta activo">Nueva</span>' : ''}${x.encaja ? '<span class="ahorro">Encaja con tu actividad</span>' : ''}</div>
-      <h3 style="margin-top:6px">${esc(x.titulo)}</h3>
+      <h3 style="margin-top:6px" data-auto>${esc(x.titulo)}</h3>
       <div class="meta">Convoca: ${esc(x.organismo)} · Publicada el ${fechaES(x.fecha)} · Fuente: Base de Datos Nacional de Subvenciones</div>
       <div class="fila-botones ia-fila"><a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Ver convocatoria oficial</a>
         ${ASISTENTE_ACTIVO ? `<button type="button" class="btn btn-ia" data-subv-ia="${esc(x.id)}">✦ ¿Me encaja? Pregunta a la IA</button>` : ''}</div></div>`).join('')
@@ -735,7 +737,7 @@
     try {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) throw new Error('Tu sesión ha caducado. Vuelve a entrar.');
-      const cuerpo = { pregunta, historial: historial.slice(-4), tema: tema.tema };
+      const cuerpo = { pregunta, historial: historial.slice(-4), tema: tema.tema, idioma: window.Idioma ? Idioma.idioma() : 'es' };
       if (tema.noticia) cuerpo.noticia = { titulo: tema.noticia.titulo, resumen: tema.noticia.resumen, categoria: tema.noticia.categoria, fuente_url: tema.noticia.fuente_url, fuente_fecha: tema.noticia.fuente_fecha };
       if (tema.subvencion) cuerpo.subvencion = { titulo: tema.subvencion.titulo, organismo: tema.subvencion.organismo, url: tema.subvencion.url };
       const r = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(cuerpo) });

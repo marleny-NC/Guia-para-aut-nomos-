@@ -39,3 +39,12 @@ Cada fase necesita su confirmación antes de empezar.
 - Dirección: https://portal-negociosconclaridad.negociosconclaridad.workers.dev
 - Despliegue automático: Workers Builds conectado a este repositorio (rama `main`), comando de despliegue `npx wrangler deploy`.
 - En esta fase la web sigue usando Supabase (`assets/config.js`).
+
+## M3 · Base de datos D1 y acceso propio (hecho en código)
+
+- **Base de datos**: D1 `ncc-plataforma` (UE). Esquema en `db/d1/0001_esquema.sql`, ya aplicado en Cloudflare.
+- **Servidor** (`worker/api/`): acceso con correo + contraseña y doble factor (código de 6 cifras), datos con las mismas reglas que tenía Supabase (cada cliente ve solo lo suyo), archivos guardados en D1 por trozos de 1 MB (aviso a los 400 MB), enlaces de invitación y recuperación, registro de accesos que no se puede borrar.
+- **Cifrado**: NIF, dirección, teléfono y notas se guardan cifrados con la clave secreta `DATA_KEY` (está en Cloudflare, no en el repositorio).
+- **Web**: `assets/vendor/ncc-cloudflare.js` imita la librería de Supabase para que el CRM y el portal no cambien. Solo se activa en la dirección de pruebas (`pruebas-…workers.dev`) o en local; la web de clientes sigue con Supabase hasta M6.
+- **Pruebas**: `node --test tests/*.test.js tests/*.test.mjs` y la prueba completa contra `npx wrangler dev`.
+- **Pendiente para M4**: copiar los datos de Supabase (los clientes recibirán un enlace para poner contraseña nueva) y guardar una copia de seguridad de `DATA_KEY`.

@@ -41,6 +41,8 @@
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, storage: window.sessionStorage } // la sesión se cierra al cerrar el navegador
   });
+  // Traducción automática al inglés: necesita saber quién la pide (sesión de Supabase mientras dure la migración)
+  if (window.Idioma) Idioma.usarSesion(async () => { const { data } = await sb.auth.getSession(); return data && data.session && data.session.access_token; });
 
   // ===========================================================================
   // ACCESO: contraseña + doble factor (TOTP)
@@ -540,13 +542,14 @@
   // ===========================================================================
   // NOTICIAS (bandeja) y MOTOR AUTOMÁTICO (Fase 6)
   // ===========================================================================
+  const CATEGORIA = { fiscal: 'fiscal', contable: 'contable', financiera: 'financiera', ayudas: 'ayudas', laboral: 'laboral' };
   async function cargarNoticias() {
     cargarMotor();
     const r = await sb.from('noticias').select('*').order('creada_en', { ascending: false }).limit(100);
     if (r.error) return aviso('#app-msg', 'ko', errorTexto(r.error));
-    $('#l-noticias').innerHTML = r.data.map((n) => `<li><div><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${esc(n.estado)}</span>
-      <strong>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(n.categoria)}</span>${n.origen === 'motor' ? ' <span class="etiqueta">automática</span>' : ''}
-      <div class="meta">${esc(n.resumen)}</div>
+    $('#l-noticias').innerHTML = r.data.map((n) => `<li><div data-auto-caja><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${esc(n.estado)}</span>
+      <strong data-auto>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(CATEGORIA[n.categoria] || n.categoria)}</span>${n.origen === 'motor' ? ' <span class="etiqueta">automática</span>' : ''}
+      <div class="meta" data-auto>${esc(n.resumen)}</div>
       <div class="meta">${n.fuente_url ? `<a href="${esc(n.fuente_url)}" target="_blank" rel="noopener">Fuente oficial</a>` : 'Sin fuente'}${n.fuente_fecha ? ' · ' + fechaES(n.fuente_fecha) : ''}
       · Para: ${esc([(n.formas_juridicas || []).map((f) => FORMAS[f]).join(', '), (n.comunidades || []).join(', '), (n.cnaes || []).join(', ')].filter(Boolean).join(' · ') || 'todos')}</div></div>
       <div class="fila-botones">${n.estado === 'borrador' ? `<button class="btn btn-oro" data-publicar="${esc(n.id)}">Aprobar y publicar</button>` : `<button class="btn" data-retirar="${esc(n.id)}">Retirar</button>`}
@@ -989,8 +992,8 @@
     if (pro.error || not.error) throw pro.error || not.error;
     $('#l-propuestas-cli').innerHTML = (pro.data || []).map((p) => {
       const [cls, txt] = ESTADO_PROP[p.estado] || ['', p.estado];
-      return `<li><div><span class="etiqueta ${cls}">${txt}</span>${p.origen === 'motor' ? ' <span class="etiqueta">automática · orientativa</span>' : ''} <strong>${esc(p.titulo)}</strong>${p.ahorro_estimado != null ? ` · ahorro ${fmt(Number(p.ahorro_estimado), '€')}` : ''}
-        <div class="meta">${esc(p.texto_cliente || p.motivo)}</div>
+      return `<li><div data-auto-caja><span class="etiqueta ${cls}">${txt}</span>${p.origen === 'motor' ? ' <span class="etiqueta">automática · orientativa</span>' : ''} <strong data-auto>${esc(p.titulo)}</strong>${p.ahorro_estimado != null ? ` · ahorro ${fmt(Number(p.ahorro_estimado), '€')}` : ''}
+        <div class="meta" data-auto>${esc(p.texto_cliente || p.motivo)}</div>
         <div class="meta">Confianza ${esc(p.nivel_confianza)}${p.plazo ? ' · plazo ' + fechaES(p.plazo) : ''} · <a href="${esc(p.fuente_url)}" target="_blank" rel="noopener">fuente</a> (${fechaES(p.fuente_fecha)})</div></div>
         <div class="fila-botones">${p.estado === 'aprobada' ? `<button class="btn" data-prop-retirar="${esc(p.id)}">Retirar</button>`
           : p.estado === 'borrador' ? `<button class="btn btn-oro" data-prop-aprobar="${esc(p.id)}">Aprobar para el cliente</button><button class="btn btn-peligro" data-prop-descartar="${esc(p.id)}">Descartar</button>`
@@ -1000,8 +1003,8 @@
 
     const cnaes = [actual.cnae, ...(act.data || []).filter((a) => !a.fecha_baja).map((a) => a.cnae)].filter(Boolean);
     noticiasCli = (not.data || []).filter((n) => noticiaAplica(n, actual, cnaes));
-    $('#l-noticias-cli').innerHTML = noticiasCli.map((n) => `<li><div><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${n.estado === 'publicada' ? 'la ve el cliente' : 'borrador'}</span>
-      <strong>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(n.categoria)}</span><div class="meta">${esc(n.resumen)}</div>
+    $('#l-noticias-cli').innerHTML = noticiasCli.map((n) => `<li><div data-auto-caja><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${n.estado === 'publicada' ? 'la ve el cliente' : 'borrador'}</span>
+      <strong data-auto>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(CATEGORIA[n.categoria] || n.categoria)}</span><div class="meta" data-auto>${esc(n.resumen)}</div>
       <div class="meta">${n.fuente_url ? `<a href="${esc(n.fuente_url)}" target="_blank" rel="noopener">Fuente oficial</a>` : 'Sin fuente'}${n.fuente_fecha ? ' · ' + fechaES(n.fuente_fecha) : ''}</div></div>
       <div class="fila-botones"><button class="btn" data-prop-desde="${esc(n.id)}">Crear propuesta</button></div></li>`).join('')
       || '<li>No hay noticias dirigidas a este cliente. Puedes añadirlas en «Noticias».</li>';
@@ -1271,7 +1274,7 @@
     // Aquí solo los trámites sueltos (036, Seguridad Social…); pagos y aplazamientos van en su trimestre.
     $('#l-tramites').innerHTML = tramites.filter((t) => !(t.ejercicio && ['pago', 'aplazamiento', 'otro'].includes(t.tipo))).map((t) => `<li><div><strong>${esc(t.titulo)}</strong> <span class="etiqueta">${esc(TIPOS_TRAMITE[t.tipo] || t.tipo)}</span>
       <span class="etiqueta ${t.visible_cliente ? 'activo' : 'borrador'}">${t.visible_cliente ? 'visible para el cliente' : 'solo tú'}</span>
-      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · ' + esc(t.resumen) : ''}${t.archivo_path ? '' : ' · sin documento'}</div></div>
+      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · <span data-auto>' + esc(t.resumen) + '</span>' : ''}${t.archivo_path ? '' : ' · sin documento'}</div></div>
       <div class="fila-botones">${t.archivo_path ? `<button class="btn" data-tram-doc="${esc(t.id)}">Documento</button>` : ''}
       <button class="btn" data-tram-ver="${esc(t.id)}">${t.visible_cliente ? 'Ocultar' : 'Mostrar al cliente'}</button>
       <button class="btn btn-peligro" data-tram-borrar="${esc(t.id)}">Borrar</button></div></li>`).join('')

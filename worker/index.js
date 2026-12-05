@@ -8,6 +8,8 @@
  *                          una noticia o las subvenciones. IA gratuita de Cloudflare
  *                          (Workers AI, plan Free: se corta sola al llegar al límite del
  *                          día y nunca cobra). Solo para clientes con sesión iniciada.
+ *   POST /api/traducir     Traduce al inglés noticias, estrategias, subvenciones y notas
+ *                          cuando alguien elige inglés (Workers AI gratis, con caché en D1).
  *   GET  /api/subvenciones Ayudas estatales y de la comunidad del cliente para empresas
  *                          y autónomos, leídas de la Base de Datos Nacional de Subvenciones.
  *
@@ -16,10 +18,15 @@
  * le envían el NIF, la dirección, el teléfono ni las notas privadas.
  */
 import {
-  MODELO, INSTRUCCIONES, AVISO_FINAL, construirContexto, prepararMensajes, validarPregunta,
+  MODELO, INSTRUCCIONES, AVISO_FINAL, AVISO_FINAL_EN, INSTRUCCION_INGLES, construirContexto, prepararMensajes, validarPregunta,
   inicioDelDiaEnEspana, topes, comprobarTopes, bloqueNoticia, bloqueSubvenciones, textoRespuesta, limpiarRespuesta
 } from './asistente.js';
 import { urlBdns, convocatorias, filtrar, PALABRAS_BUSQUEDA } from './subvenciones.js';
+import { validarTextos, traducir } from './traducir.js';
+import { manejarApi, RUTAS_PROPIAS } from './api/index.js';
+import { leerSesion, contexto } from './api/auth.js';
+import { ejecutar } from './api/datos.js';
+import { llamarRpc } from './api/rpc.js';
 
 const json = (cuerpo, estado = 200, extra = {}) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra } });
@@ -29,7 +36,9 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname === '/api/asistente') return req.method === 'POST' ? await asistente(req, env, ctx) : json({ error: 'Método no permitido' }, 405);
+      if (url.pathname === '/api/traducir') return req.method === 'POST' ? await apiTraducir(req, env) : json({ error: 'Método no permitido' }, 405);
       if (url.pathname === '/api/subvenciones') return req.method === 'GET' ? await subvenciones(url, env, ctx) : json({ error: 'Método no permitido' }, 405);
+      if (RUTAS_PROPIAS.test(url.pathname)) return await manejarApi(req, env, ctx);
       if (url.pathname.startsWith('/api/')) return json({ error: 'No existe' }, 404);
     } catch (e) {
       console.error('api', url.pathname, e && (e.stack || e.message));
@@ -60,6 +69,44 @@ function supabase(env, token) {
     }
   };
 }
+// ---------------------------------------------------------------------------
+// La misma interfaz leyendo de D1 (Cloudflare) con la sesión del cliente
+// Entiende las rutas de estilo PostgREST que usa datosCliente().
+// ---------------------------------------------------------------------------
+export function rutaAConsulta(ruta) {
+  const [tabla, qs = ''] = ruta.split('?');
+  const p = { tabla, op: 'select', filtros: [], orden: [] };
+  for (const par of qs.split('&').filter(Boolean)) {
+    const i = par.indexOf('=');
+    const k = decodeURIComponent(par.slice(0, i)), v = decodeURIComponent(par.slice(i + 1));
+    if (k === 'select') p.columnas = v;
+    else if (k === 'limit') p.limite = Number(v);
+    else if (k === 'order') p.orden = v.split(',').map((o) => { const [col, dir] = o.split('.'); return [col, dir !== 'desc']; });
+    else {
+      const j = v.indexOf('.');
+      const op = v.slice(0, j), valor = v.slice(j + 1);
+      if (op === 'in') p.filtros.push([k, 'in', valor.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, ''))]);
+      else if (op === 'is') p.filtros.push([k, 'is', valor === 'null' ? null : valor === 'true']);
+      else p.filtros.push([k, op, valor]);
+    }
+  }
+  return p;
+}
+function baseD1(env, c, sesion) {
+  return {
+    async usuario() { return c && c.usuarioId ? { id: sesion.usuarioId, email: sesion.email } : null; },
+    async leer(ruta) {
+      if (!c || !c.rol) return [];
+      try { return (await ejecutar(env.DB, c, rutaAConsulta(ruta))).data || []; } catch (e) { return []; }
+    },
+    async insertar(tabla, fila) {
+      if (!c || !c.rol) return false;
+      if (tabla.startsWith('rpc/')) { await llamarRpc(tabla.slice(4), fila, c); return true; }
+      await ejecutar(env.DB, c, { tabla, op: 'insert', valores: fila });
+      return true;
+    }
+  };
+}
 const lista = (v) => v.map((x) => `"${String(x).replace(/"/g, '')}"`).join(',');
 
 async function datosCliente(db, clienteId, hoy) {
@@ -87,8 +134,9 @@ async function asistente(req, env, ctx) {
   if (!env.AI) return json({ error: 'El asistente todavía no está activado. Tu asesora te avisará cuando lo esté.' }, 503);
   if (String(env.ASISTENTE_ACTIVO || 'true') === 'false') return json({ error: 'El asistente está en pausa. Escribe a tu asesora si necesitas algo.' }, 503);
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!token) return json({ error: 'Tu sesión ha caducado. Vuelve a entrar.' }, 401);
-  const db = supabase(env, token);
+  const sesionCf = env.DB ? await leerSesion(req, env) : null;
+  if (!token && !sesionCf) return json({ error: 'Tu sesión ha caducado. Vuelve a entrar.' }, 401);
+  const db = sesionCf ? baseD1(env, contexto(sesionCf, env, req), sesionCf) : supabase(env, token);
   const yo = await db.usuario();
   if (!yo || !yo.id) return json({ error: 'Tu sesión ha caducado. Vuelve a entrar.' }, 401);
   const u = (await db.leer(`usuarios?select=rol,cliente_id&id=eq.${yo.id}`))[0];
@@ -115,7 +163,8 @@ async function asistente(req, env, ctx) {
     const s = await obtenerSubvenciones(datos.cliente && datos.cliente.comunidad_autonoma, ctx);
     extra = bloqueSubvenciones([...s.autonomicas, ...s.estatales], body.subvencion);
   }
-  const sistema = `${INSTRUCCIONES}\n\n<datos_del_cliente>\n${construirContexto(datos, hoy)}\n</datos_del_cliente>${extra ? '\n\n' + extra : ''}`;
+  const ingles = body.idioma === 'en';
+  const sistema = `${INSTRUCCIONES}${ingles ? '\n\n' + INSTRUCCION_INGLES : ''}\n\n<datos_del_cliente>\n${construirContexto(datos, hoy)}\n</datos_del_cliente>${extra ? '\n\n' + extra : ''}`;
 
   let respuesta, uso = {};
   try {
@@ -134,7 +183,7 @@ async function asistente(req, env, ctx) {
     return json({ error: agotado ? 'El asistente ha llegado a su límite gratuito de hoy. Mañana vuelve a estar disponible; mientras tanto, escribe a tu asesora.'
       : 'El asistente no está disponible en este momento. Inténtalo en unos minutos.' }, agotado ? 429 : 502);
   }
-  respuesta = `${respuesta}\n\n${AVISO_FINAL}`;
+  respuesta = `${respuesta}\n\n${ingles ? AVISO_FINAL_EN : AVISO_FINAL}`;
 
   // Contadores y registro para que la asesora pueda revisar las preguntas (no bloquean la respuesta)
   const tareas = [];
@@ -145,6 +194,27 @@ async function asistente(req, env, ctx) {
   ctx.waitUntil(Promise.allSettled(tareas));
 
   return json({ respuesta, restantes: kv ? permiso.restantes : null });
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/traducir  (clientes y asesora con sesión)
+// ---------------------------------------------------------------------------
+async function apiTraducir(req, env) {
+  if (req.headers.get('X-NCC') !== '1') return json({ error: 'Petición no permitida.' }, 403);
+  // Sesión de Cloudflare (cookie) o, mientras dure la migración, de Supabase (Authorization)
+  let valida = false;
+  const sesionCf = env.DB ? await leerSesion(req, env) : null;
+  if (sesionCf) valida = !!(contexto(sesionCf, env, req) || {}).rol;
+  else {
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    if (token && env.SUPABASE_URL) valida = !!(await supabase(env, token).usuario());
+  }
+  if (!valida) return json({ error: 'Tu sesión ha caducado. Vuelve a entrar.' }, 401);
+  const body = await req.json().catch(() => ({}));
+  const v = validarTextos(body.textos);
+  if (v.error) return json({ error: v.error }, 400);
+  const { hoy } = inicioDelDiaEnEspana();
+  return json(await traducir(env, v.textos, 'en', hoy));
 }
 
 // ---------------------------------------------------------------------------

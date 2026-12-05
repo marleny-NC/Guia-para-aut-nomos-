@@ -6,13 +6,12 @@
  *                  diseño: la seguridad la ponen las reglas de la base de datos.
  *   'cloudflare' → base de datos D1 y login propio en Cloudflare (migración, fase M3).
  *
- * Mientras dura la migración, solo la dirección de pruebas de Cloudflare
- * (pruebas-portal-negociosconclaridad...) usa 'cloudflare'. El día del cambio se pone
- * 'cloudflare' para todas.
+ * Desde el 5-12-2026 todas las direcciones (Cloudflare, dominio propio y local) usan
+ * 'cloudflare'. Solo la web antigua de Netlify sigue leyendo Supabase hasta que se apague.
  * NUNCA pongas aquí la clave "service_role".
  */
 window.NCC_CONFIG = {
-  BACKEND: /^pruebas-/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'cloudflare' : 'supabase',
+  BACKEND: /\.netlify\.app$/.test(location.hostname) ? 'supabase' : 'cloudflare',
   SUPABASE_URL: 'https://akljwhvuqfnafracwkbn.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_MvLDpGDLahxtQ7FFP9-J9A_p8AgadgE'
 };

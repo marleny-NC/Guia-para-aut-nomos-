@@ -90,14 +90,18 @@ export async function traducir(env, textos, a = 'en', hoy = new Date().toISOStri
   const huellas = await Promise.all(textos.map((t) => huella(t, a)));
   const pedir = [];
   // 1) Caché en D1
-  if (env.DB) {
-    const unicas = [...new Set(huellas)];
-    for (let i = 0; i < unicas.length; i += 50) {
-      const parte = unicas.slice(i, i + 50);
-      const { results } = await env.DB.prepare(`SELECT huella, texto FROM traducciones WHERE huella IN (${parte.map(() => '?').join(',')})`).bind(...parte).all();
-      const mapa = new Map((results || []).map((r) => [r.huella, r.texto]));
-      huellas.forEach((h, k) => { if (mapa.has(h)) res[k] = mapa.get(h); });
-    }
+  // (si la tabla aún no existe, se traduce igual pero sin guardar)
+  let conCache = !!env.DB;
+  if (conCache) {
+    try {
+      const unicas = [...new Set(huellas)];
+      for (let i = 0; i < unicas.length; i += 50) {
+        const parte = unicas.slice(i, i + 50);
+        const { results } = await env.DB.prepare(`SELECT huella, texto FROM traducciones WHERE huella IN (${parte.map(() => '?').join(',')})`).bind(...parte).all();
+        const mapa = new Map((results || []).map((r) => [r.huella, r.texto]));
+        huellas.forEach((h, k) => { if (mapa.has(h)) res[k] = mapa.get(h); });
+      }
+    } catch (e) { console.error('traducir caché', String(e && e.message || e)); conCache = false; }
   }
   textos.forEach((t, k) => { if (res[k] == null && t) pedir.push(k); });
   if (!pedir.length) return { traducciones: res, nuevas: 0 };
@@ -140,10 +144,10 @@ export async function traducir(env, textos, a = 'en', hoy = new Date().toISOStri
 
   // 4) Guardar en la caché y sumar al contador del día
   if (nuevas.length) {
-    if (env.DB) {
+    if (conCache) {
       const sentencias = await Promise.all(nuevas.map(async ([es, en]) => env.DB.prepare('INSERT OR IGNORE INTO traducciones (huella, idioma, texto) VALUES (?, ?, ?)')
         .bind(await huella(es, a), a, en)));
-      await env.DB.batch(sentencias);
+      await env.DB.batch(sentencias).catch((e) => console.error('traducir guardar', String(e && e.message || e)));
     }
     if (env.LIMITES) await env.LIMITES.put(kDia, String(usados + nuevas.reduce((s, [es]) => s + es.length, 0)), { expirationTtl: 2 * 86400 });
   }

@@ -70,3 +70,10 @@ test('idioma: el CRM añade su diccionario sin romper el del portal', () => {
   assert.equal(I.tr('Convoca: LABORA · Publicada el 25/11/2026 · Fuente: Base de Datos Nacional de Subvenciones'), 'Issued by: LABORA · Published on 25/11/2026 · Source: National Grants Database (BDNS)');
   assert.equal(I.tr('Lucía Ferrer Mas'), null);
 });
+
+test('traducir: si la tabla de caché no existe, traduce igual', async () => {
+  const DB = { prepare() { return { bind() { return this; }, async all() { throw new Error('no such table: traducciones'); } }; } };
+  const AI = { async run() { return { response: '<t id="1">Hello</t>' }; } };
+  const r = await traducir({ DB, AI }, ['Hola'], 'en', '2026-12-05');
+  assert.deepEqual(r.traducciones, ['Hello']);
+});

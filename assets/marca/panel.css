@@ -266,3 +266,12 @@ header.barra nav button::before {
   .hero-texto { font-size: 15px; }
   .acceso-escena { padding: 24px 16px; }
 }
+
+/* Portal: «Salir» en el móvil va arriba, junto al idioma (el menú de abajo no cabe entero) */
+.salir-movil { display: none; }
+@media (max-width: 720px) {
+  header.barra:has(.salir-movil) nav #b-salir { display: none; }
+  header.barra .salir-movil { display: inline-flex; align-items: center; gap: 6px; order: 4; align-self: flex-start; margin: 4px 0 0 8px; padding: 7px 12px;
+    border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18); background: transparent; color: #cbd5e1; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  header.barra .salir-movil::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ico-salir) center / contain no-repeat; mask: var(--ico-salir) center / contain no-repeat; }
+}

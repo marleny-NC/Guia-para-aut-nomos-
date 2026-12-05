@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/assets/marca/cristal.css">
   <link rel="stylesheet" href="/assets/marca/panel.css">
   <link rel="stylesheet" href="/assets/marca/vivo.css">
+  <link rel="stylesheet" href="/assets/marca/futuro.css">
 </head>
 <body>
 
@@ -46,7 +47,7 @@
     </form>
 
     <form id="f-mfa-alta" class="oculto">
-      <p>Por seguridad, activa el <strong>doble factor</strong>: escanea este código con Google Authenticator, Microsoft Authenticator o similar.</p>
+      <p data-en="For security, turn on &lt;strong&gt;two-factor authentication&lt;/strong&gt;: scan this code with Google Authenticator, Microsoft Authenticator or a similar app.">Por seguridad, activa el <strong>doble factor</strong>: escanea este código con Google Authenticator, Microsoft Authenticator o similar.</p>
       <img id="mfa-qr" class="qr" alt="Código QR para la app de autenticación">
       <p class="campo ayuda">Si no puedes escanear, introduce esta clave: <span id="mfa-secreto" class="secreto"></span></p>
       <div class="campo"><label for="mfa-alta-codigo">Código de 6 cifras</label><input id="mfa-alta-codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
@@ -117,7 +118,6 @@
           <button data-p="datos" class="activo">Datos</button>
           <button data-p="actividades">Actividades IAE / CNAE</button>
           <button data-p="finanzas">Finanzas</button>
-          <button data-p="tareas">Tareas</button>
           <button data-p="certificados">Fechas importantes</button>
           <button data-p="notas">Notas privadas</button>
           <button data-p="impuestos">Impuestos y fiscalidad</button>
@@ -173,7 +173,7 @@
 
 
         <div id="p-finanzas" class="pestana oculto">
-          <p>Sube el listado de <strong>sumas y saldos</strong> exportado de Shine (Excel o CSV) del periodo y, si quieres, también la <strong>cuenta de pérdidas y ganancias</strong>. Lo clasifico según el Plan General de Contabilidad,
+          <p data-en="Upload the &lt;strong&gt;trial balance&lt;/strong&gt; exported from Shine (Excel or CSV) for the period and, if you like, the &lt;strong&gt;profit and loss account&lt;/strong&gt; too. I classify it according to the Spanish General Accounting Plan (PGC), check that the balance sheet balances and calculate margins, profitability, liquidity, debt and collection and payment periods. Nothing is saved until you click &lt;strong&gt;Save&lt;/strong&gt;, and the client will not see it until you approve it.">Sube el listado de <strong>sumas y saldos</strong> exportado de Shine (Excel o CSV) del periodo y, si quieres, también la <strong>cuenta de pérdidas y ganancias</strong>. Lo clasifico según el Plan General de Contabilidad,
             compruebo que el balance cuadra y calculo márgenes, rentabilidad, liquidez, endeudamiento y plazos de cobro y pago. Nada se guarda hasta que pulses
             <strong>Guardar</strong>, y el cliente no lo verá hasta que lo apruebes.</p>
           <div class="en-linea">
@@ -191,7 +191,7 @@
           <div id="fi-detalle"></div>
 
           <h3 class="sub" style="margin-top:28px">Ingresos y gastos mes a mes (libro mayor)</h3>
-          <p>Sube el <strong>libro mayor</strong> de los grupos 7 (ingresos) y 6 (gastos) exportado a Excel de Shine o de DELSOL. Puedes subir varios archivos a la vez.
+          <p data-en="Upload the &lt;strong&gt;general ledger&lt;/strong&gt; for groups 7 (income) and 6 (expenses) exported to Excel from Shine or DELSOL. You can upload several files at once. I classify each group 7 account according to the PGC (sales, grants, rents, financial income, provision reversals…). Only the total of each account per month is saved: descriptions and the names of customers and suppliers never leave your computer.">Sube el <strong>libro mayor</strong> de los grupos 7 (ingresos) y 6 (gastos) exportado a Excel de Shine o de DELSOL. Puedes subir varios archivos a la vez.
             Clasifico cada cuenta del grupo 7 según el Plan General de Contabilidad (ventas, subvenciones, alquileres, ingresos financieros, excesos…).
             Solo se guarda el total de cada cuenta por mes: los conceptos y los nombres de clientes y proveedores no salen de tu ordenador.</p>
           <div class="en-linea">
@@ -206,18 +206,8 @@
           <div id="my-guardado"></div>
         </div>
 
-        <div id="p-tareas" class="pestana oculto">
-          <ul class="lista-simple" id="l-tareas"></ul>
-          <form class="en-linea" id="f-tarea">
-            <div class="campo" style="flex:3 1 280px"><label>Próxima acción</label><input name="accion" required></div>
-            <div class="campo"><label>Fecha</label><input name="fecha" type="date"></div>
-            <div class="campo"><label>Prioridad</label><select name="prioridad"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja">Baja</option></select></div>
-            <button class="btn btn-oro" type="submit">Añadir</button>
-          </form>
-        </div>
-
         <div id="p-certificados" class="pestana oculto">
-          <p class="campo ayuda">Todo lo que vence para este cliente: certificado digital, fin de la tarifa plana, impuestos pendientes, tareas con fecha y tus recordatorios. Marca «Gestionado» cuando ya esté hecho y deja de avisar en Alertas.</p>
+          <p class="campo ayuda">Todo lo que vence o hay que actualizar para este cliente: certificado digital, fin de la tarifa plana, impuestos pendientes, datos que faltan en la ficha, la revisión anual de sus datos, libros y cuentas anuales (sociedades) y tus recordatorios. Lo revisa solo a partir de la ficha. Marca «Gestionado» cuando ya esté hecho y deja de avisar en Alertas.</p>
           <div class="fechas-resumen" id="fechas-resumen"></div>
           <ol class="fechas-linea" id="l-fechas"></ol>
           <details class="fechas-hechas oculto" id="fechas-hechas"><summary></summary><ol class="fechas-linea" id="l-fechas-hechas"></ol></details>
@@ -256,9 +246,9 @@
         </div>
         <div id="p-impuestos" class="pestana oculto">
           <h3 class="sub">Impuestos por trimestre</h3>
-          <p class="campo ayuda">Arrastra aquí la carpeta del año o del trimestre (o varios PDF). Leo cada PDF y lo coloco en su trimestre: declaraciones, justificantes de pago y aplazamientos o fraccionamientos. <strong>No hay que rellenar nada</strong>: lo que el PDF no diga se queda en blanco. Revisas la lista, pulsas guardar y el cliente lo ve en su portal (y, si quieres, le llega un correo).</p>
+          <p class="campo ayuda" data-en="Drop the folder for the year or the quarter here (or several PDFs). I read each PDF and file it in its quarter: tax returns, payment receipts and deferrals or instalment plans. &lt;strong&gt;There is nothing to fill in&lt;/strong&gt;: anything the PDF does not state is left blank. You review the list, click save and the client sees it in their portal (and, if you wish, gets an email).">Arrastra aquí la carpeta del año o del trimestre (o varios PDF). Leo cada PDF y lo coloco en su trimestre: declaraciones, justificantes de pago y aplazamientos o fraccionamientos. <strong>No hay que rellenar nada</strong>: lo que el PDF no diga se queda en blanco. Revisas la lista, pulsas guardar y el cliente lo ve en su portal (y, si quieres, le llega un correo).</p>
           <div class="zona-subida" id="zs-cliente">
-            <p><strong>Arrastra aquí la carpeta</strong> (por ejemplo «IMPUESTOS 2026» o «2 T 2026»)</p>
+            <p data-en="&lt;strong&gt;Drop the folder here&lt;/strong&gt; (for example “IMPUESTOS 2026” or “2 T 2026”)"><strong>Arrastra aquí la carpeta</strong> (por ejemplo «IMPUESTOS 2026» o «2 T 2026»)</p>
             <div class="fila-botones" style="justify-content:center"><label class="btn btn-oro">Elegir carpeta<input type="file" webkitdirectory multiple hidden data-subida="carpeta"></label><label class="btn">Elegir PDF<input type="file" multiple accept=".pdf,application/pdf" hidden data-subida="archivos"></label></div>
           </div>
           <div id="rev-cliente"></div>
@@ -319,7 +309,7 @@
 
           <h3 class="sub" style="margin-top:24px">Estrategia fiscal y noticias</h3>
           <h4>Estrategia fiscal orientativa de este cliente</h4>
-          <p class="campo ayuda">Propuestas para ahorrar impuestos o aprovechar ayudas. Las del motor automático se publican solas como <strong>orientativas</strong> (con el aviso de reunirse contigo antes de aplicarlas). Las que escribas tú nacen en borrador hasta que las apruebes. Puedes retirar cualquiera.</p>
+          <p class="campo ayuda" data-en="Proposals to save tax or take advantage of grants. Those from the automatic engine are published on their own as &lt;strong&gt;guidance&lt;/strong&gt; (with the notice to meet you before applying them). The ones you write start as drafts until you approve them. You can withdraw any of them.">Propuestas para ahorrar impuestos o aprovechar ayudas. Las del motor automático se publican solas como <strong>orientativas</strong> (con el aviso de reunirse contigo antes de aplicarlas). Las que escribas tú nacen en borrador hasta que las apruebes. Puedes retirar cualquiera.</p>
           <div class="fila-botones oculto" id="b-aprobar-todas-cli"><button class="btn btn-oro" type="button" data-prop-todas="1">Aprobar todas las pendientes</button></div>
           <ul class="lista-simple" id="l-propuestas-cli"></ul>
           <details id="d-propuesta" class="nueva">
@@ -330,7 +320,7 @@
               <div class="campo" style="grid-column:1/-1"><label>Por qué le aplica (interno) *</label><textarea name="motivo" rows="2" required placeholder="Forma jurídica, comunidad, actividad, cifras…"></textarea></div>
               <div class="campo"><label>Ahorro estimado (€)</label><input name="ahorro_estimado" type="number" step="0.01" min="0"></div>
               <div class="campo"><label>Plazo</label><input name="plazo" type="date"></div>
-              <div class="campo"><label>Confianza</label><select name="nivel_confianza"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja">Baja</option></select></div>
+              <div class="campo"><label>Confianza</label><select name="nivel_confianza"><option value="alta">Alta</option><option value="media" selected>Media</option><option value="baja" data-en="Low">Baja</option></select></div>
               <div class="campo" style="grid-column:1/-1"><label>Requisitos</label><input name="requisitos"></div>
               <div class="campo"><label>Enlace a la fuente oficial *</label><input name="fuente_url" type="url" required placeholder="https://www.boe.es/…"></div>
               <div class="campo"><label>Fecha de la fuente *</label><input name="fuente_fecha" type="date" required></div>
@@ -346,7 +336,7 @@
 
         <div id="p-portal" class="pestana oculto">
           <h3 class="sub">Acceso al portal</h3>
-          <p class="campo ayuda">El cliente entra en <strong>/portal/</strong> con su email y una contraseña que elige él al abrir el enlace. Solo verá lo que tú hayas aprobado.</p>
+          <p class="campo ayuda" data-en="The client signs in at &lt;strong&gt;/portal/&lt;/strong&gt; with their email and a password they choose when opening the link. They will only see what you have approved.">El cliente entra en <strong>/portal/</strong> con su email y una contraseña que elige él al abrir el enlace. Solo verá lo que tú hayas aprobado.</p>
           <ul class="lista-simple" id="l-accesos"></ul>
           <form class="en-linea" id="f-acceso">
             <div class="campo"><label>Email del cliente</label><input name="email" type="email" required></div>
@@ -379,12 +369,12 @@
       <div class="kpis" id="alertas-kpis"></div>
       <div class="tarjeta">
         <h2>Alertas de los próximos 30 días</h2>
-        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), tus recordatorios (con la antelación que elijas), tareas vencidas y cumpleaños. Pulsa una fila para abrir la ficha.</p>
+        <p class="campo ayuda">Obligaciones pendientes, fin de tarifa plana (90 días), certificados digitales (60 días), datos de la ficha que faltan o toca revisar, libros y cuentas anuales de las sociedades (30 días), tus recordatorios (con la antelación que elijas), tareas antiguas pendientes y cumpleaños. Pulsa una fila para abrir la ficha.</p>
         <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Tipo</th><th>Cliente</th><th>Detalle</th><th></th></tr></thead><tbody id="t-alertas"></tbody></table></div>
       </div>
       <div class="tarjeta" id="t-felicitaciones">
         <h2>Felicitaciones de cumpleaños</h2>
-        <p class="campo ayuda">Cada mañana se envía este correo a los clientes activos que cumplen años, tienen email y no han pedido dejar de recibirlo. <strong>No sale ningún correo hasta que lo apruebes</strong>, y si cambias el texto vuelve a quedar pendiente de aprobación. Escribe <code>{{nombre}}</code> donde quieras el nombre.</p>
+        <p class="campo ayuda" data-en="Every morning this email is sent to active clients whose birthday it is, who have an email address and have not asked to stop receiving it. &lt;strong&gt;No email goes out until you approve it&lt;/strong&gt;, and if you change the text it goes back to pending approval. Write &lt;code&gt;{{nombre}}&lt;/code&gt; wherever you want the name.">Cada mañana se envía este correo a los clientes activos que cumplen años, tienen email y no han pedido dejar de recibirlo. <strong>No sale ningún correo hasta que lo apruebes</strong>, y si cambias el texto vuelve a quedar pendiente de aprobación. Escribe <code>{{nombre}}</code> donde quieras el nombre.</p>
         <div id="fel-estado"></div>
         <form id="f-plantilla">
           <div class="campo"><label>Asunto</label><input name="asunto" required maxlength="150"></div>
@@ -407,7 +397,7 @@
     <section id="vista-importar" class="oculto">
       <div class="tarjeta">
         <h2>Importar clientes desde Excel</h2>
-        <p>Elige tu archivo <em>CRM Clientes – Gestión Fiscal y Contable</em>. Primero verás una vista previa; no se guarda nada hasta que pulses <strong>Importar</strong>. Si un cliente ya existe (mismo NIF), se actualiza su ficha en vez de duplicarlo.</p>
+        <p data-en="Choose your file &lt;em&gt;CRM Clientes – Gestión Fiscal y Contable&lt;/em&gt;. You will see a preview first; nothing is saved until you click &lt;strong&gt;Import&lt;/strong&gt;. If a client already exists (same tax ID), their record is updated instead of duplicated.">Elige tu archivo <em>CRM Clientes – Gestión Fiscal y Contable</em>. Primero verás una vista previa; no se guarda nada hasta que pulses <strong>Importar</strong>. Si un cliente ya existe (mismo NIF), se actualiza su ficha en vez de duplicarlo.</p>
         <input type="file" id="i-archivo" accept=".xlsx,.xls,.csv">
         <div id="i-resumen"></div>
         <div class="tabla-scroll"><table class="oculto" id="i-tabla"><thead><tr><th>Fila</th><th>Cliente</th><th>Forma</th><th>Municipio</th><th>Comunidad</th><th>Estado</th><th>Actividades</th><th>Obligaciones</th><th>Avisos</th></tr></thead><tbody></tbody></table></div>
@@ -421,7 +411,7 @@
         <h2>Subir carpetas de impuestos de varios clientes</h2>
         <p>Arrastra tu carpeta «Clientes» entera (o varias carpetas de clientes). Cada PDF se asigna a su cliente por el nombre de su carpeta y, si no, por el NIF que aparece en la declaración. El NIF solo se usa para buscarlo y no se guarda. Los que no reconozca te los dejo para que elijas el cliente.</p>
         <div class="zona-subida" id="zs-masiva">
-          <p><strong>Arrastra aquí la carpeta «Clientes»</strong></p>
+          <p data-en="&lt;strong&gt;Drop the “Clientes” folder here&lt;/strong&gt;"><strong>Arrastra aquí la carpeta «Clientes»</strong></p>
           <div class="fila-botones" style="justify-content:center"><label class="btn btn-oro">Elegir carpeta<input type="file" webkitdirectory multiple hidden data-subida="carpeta"></label></div>
         </div>
         <div id="rev-masiva"></div>
@@ -468,6 +458,7 @@
 
 <script src="/assets/config.js"></script>
 <script src="/assets/vendor/supabase-2.45.4.js"></script>
+<script src="/assets/vendor/ncc-cloudflare.js"></script>
 <script src="/assets/vendor/xlsx-0.18.5.full.min.js"></script>
 <script src="/assets/crm/importar-excel.js"></script>
 <script src="/assets/marca/graficos.js"></script>
@@ -480,6 +471,8 @@
 <script src="/assets/crm/desglose.js"></script>
 <script src="/assets/crm/mayor.js"></script>
 <script src="/assets/crm/saludo.js"></script>
+<script src="/assets/marca/idioma.js"></script>
+<script src="/assets/crm/idioma-crm.js"></script>
 <script src="/assets/crm/crm.js"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/assets/marca/cristal.css">
   <link rel="stylesheet" href="/assets/marca/panel.css">
   <link rel="stylesheet" href="/assets/marca/vivo.css">
+  <link rel="stylesheet" href="/assets/marca/futuro.css">
 </head>
 <body>
 
@@ -87,7 +88,9 @@
       <button data-vista="documentos">Documentos</button>
       <button data-vista="asistente">Pregunta a la IA</button>
       <button data-vista="cuenta">Mi cuenta</button>
+      <button id="b-salir" type="button">Salir</button>
     </nav>
+    <button id="b-salir-movil" class="salir-movil" type="button" aria-label="Salir">Salir</button>
   </header>
 
   <main>
@@ -130,9 +133,11 @@
           <button type="button" class="btn">¿Qué indicador debería mejorar primero y cómo?</button>
           <button type="button" class="btn">Explícame lo que va bien y lo que conviene mejorar</button>
         </div>
+        <div id="n-ia-chat" class="conversacion" aria-live="polite"></div>
         <form id="f-n-ia" class="en-linea"><div class="campo"><label for="n-ia-pregunta" class="oculto">Tu pregunta</label>
-          <input id="n-ia-pregunta" maxlength="1500" placeholder="Escribe tu escenario: «¿Qué pasaría si…?»"></div>
+          <input id="n-ia-pregunta" maxlength="1500" placeholder="Pregunta por cualquier cifra o escenario: «¿Qué pasaría si…?»"></div>
           <button class="btn btn-oro" type="submit">Preguntar</button></form>
+        <p class="campo ayuda ia-restantes"></p>
       </div>
     </section>
 
@@ -168,9 +173,26 @@
         <p class="campo ayuda">Ideas para ahorrar impuestos o aprovechar ayudas, elegidas según tu forma jurídica, tu comunidad y tu actividad a partir de las publicaciones oficiales. Son orientativas: antes de aplicar ninguna, reúnete con tu asesora.</p>
         <div id="l-propuestas"></div></div>
       <div class="tarjeta"><h2>Noticias que te afectan</h2>
-        <p class="campo ayuda">Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad. Pulsa «Preguntar a la IA» en cualquiera para saber cómo te afecta y qué ideas puedes sacar de ella.</p>
+        <p class="campo ayuda">Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad. Pulsa «Preguntar a la IA» en cualquiera para saber cómo te afecta, o pregunta abajo por todas a la vez.</p>
         <div class="sugerencias" id="filtro-noticias"></div>
         <div id="l-novedades"></div></div>
+      <div class="tarjeta ia-caja" id="m-ia-caja">
+        <div class="ia-cab"><span class="ia-icono" aria-hidden="true">✦</span><div><h2>Pregunta a la IA sobre la actualidad</h2>
+          <p class="campo ayuda">Pregunta por las noticias fiscales, laborales, contables y financieras que te han llegado: qué cambia, cómo te afecta y qué podrías hacer para decidir mejor. La IA las cruza con los datos de tu negocio. Es orientativo.</p></div></div>
+        <div id="m-ia-tema" class="chat-tema oculto"></div>
+        <div class="sugerencias" id="m-ia-sugerencias">
+          <button type="button" class="btn">¿Qué novedad de las últimas me afecta más y por qué?</button>
+          <button type="button" class="btn">Resúmeme las noticias fiscales en tres puntos</button>
+          <button type="button" class="btn">¿Hay algún cambio laboral que deba tener en cuenta?</button>
+          <button type="button" class="btn">¿Qué debería preparar antes de mi próximo trimestre?</button>
+          <button type="button" class="btn">¿Alguna de estas novedades me ayuda a pagar menos impuestos?</button>
+        </div>
+        <div id="m-ia-chat" class="conversacion" aria-live="polite"></div>
+        <form id="f-m-ia" class="en-linea"><div class="campo"><label for="m-ia-pregunta" class="oculto">Tu pregunta</label>
+          <input id="m-ia-pregunta" maxlength="1500" placeholder="Pregunta por una noticia o un cambio que hayas oído…"></div>
+          <button class="btn btn-oro" type="submit">Preguntar</button></form>
+        <p class="campo ayuda ia-restantes"></p>
+      </div>
     </section>
 
     <!-- Subvenciones -->
@@ -233,7 +255,7 @@
             <textarea id="chat-pregunta" rows="2" maxlength="1500" placeholder="Escribe tu pregunta…" required></textarea></div>
           <button class="btn btn-oro" type="submit">Preguntar</button>
         </form>
-        <p class="campo ayuda" id="chat-restantes"></p>
+        <p class="campo ayuda ia-restantes" id="chat-restantes"></p>
       </div>
     </section>
 
@@ -261,7 +283,7 @@
       <div class="tarjeta"><h2>Tus datos y tu privacidad</h2>
         <p>Tu asesora es la responsable de tus datos. Se guardan cifrados en servidores de la Unión Europea, cada acceso queda registrado y solo pueden verlos tú y ella. La IA del portal (de Cloudflare) recibe únicamente tus cifras revisadas, nunca tu nombre, NIF, dirección ni teléfono, y no guarda ni usa tus preguntas para entrenarse.</p>
         <p>Para consultar, corregir o borrar tus datos, escribe a tu asesora.</p>
-        <div class="fila-botones"><button class="btn" id="b-salir">Cerrar sesión</button></div>
+        <div class="fila-botones"><button class="btn" id="b-salir-cuenta">Cerrar sesión</button></div>
       </div>
     </section>
   </main>
@@ -269,6 +291,7 @@
 
 <script src="/assets/config.js"></script>
 <script src="/assets/vendor/supabase-2.45.4.js"></script>
+<script src="/assets/vendor/ncc-cloudflare.js"></script>
 <script src="/assets/marca/graficos.js"></script>
 <script src="/assets/crm/ratios.js"></script>
 <script src="/assets/crm/diagnostico.js"></script>
@@ -278,7 +301,7 @@
   <script src="/assets/crm/carpetas.js"></script>
 <script src="/assets/crm/desglose.js"></script>
 <script src="/assets/crm/mayor.js"></script>
-<script src="/assets/portal/idioma.js"></script>
+<script src="/assets/marca/idioma.js"></script>
 <script src="/assets/portal/portal.js"></script>
 </body>
 </html>

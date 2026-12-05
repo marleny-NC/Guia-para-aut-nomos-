@@ -1,15 +1,17 @@
 /*
- * Idioma del portal (español / inglés) · Negocios con Claridad
- * ------------------------------------------------------------
- * Botón «EN / ES» para que el cliente vea el portal en inglés. Traduce lo que
- * escribe el propio portal (menús, botones, ayudas, avisos, el análisis de sus
- * números y de sus impuestos) con un diccionario fijo revisado a mano: no usa
- * ningún servicio externo, así que no sale ningún dato del navegador y no cuesta
- * nada.
+ * Idioma de la plataforma (español / inglés) · Negocios con Claridad
+ * -----------------------------------------------------------------
+ * Botón «EN / ES» en el portal del cliente y en el CRM de la asesora.
  *
- * Lo que no es texto del portal (noticias oficiales, títulos de leyes, notas que
- * escribe la asesora, nombres de productos o de archivos) se queda como está,
- * normalmente en español: son textos oficiales o del despacho.
+ * 1) Textos de la propia web (menús, botones, ayudas, avisos, análisis de números
+ *    e impuestos): diccionario fijo revisado a mano. No sale nada del navegador.
+ *    El CRM añade su parte con Idioma.agregar() (assets/crm/idioma-crm.js).
+ *    Los párrafos con negritas o enlaces llevan su versión inglesa en data-en.
+ * 2) Contenido que cambia (noticias del BOE y la AEAT, estrategias, subvenciones,
+ *    notas de la asesora): los elementos marcados con data-auto se traducen con la
+ *    IA gratuita de Cloudflare (/api/traducir), con el aviso «Traducción
+ *    automática». Cada texto se traduce una sola vez: queda guardado en la base de
+ *    datos y en este navegador, así que no gasta cupo al volver a verlo.
  *
  * La preferencia se guarda en este navegador. También vale ?lang=en en la URL.
  */
@@ -70,6 +72,7 @@
     'Documentos': 'Documents',
     'Asistente': 'Assistant',
     'Mi cuenta': 'My account',
+    'Salir': 'Sign out',
     'Próximos impuestos': 'Upcoming taxes',
     'Lo último de tu asesora': 'Latest from your advisor',
     'Ventas': 'Sales',
@@ -817,6 +820,18 @@
     'Perfecto, volvemos a tus números. ¿Qué quieres saber?': 'Great, back to your figures. What would you like to know?',
     '✦ Preguntar a la IA': '✦ Ask the AI',
     '¿Qué ideas saco?': 'What ideas can I take?',
+    'Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad. Pulsa «Preguntar a la IA» en cualquiera para saber cómo te afecta, o pregunta abajo por todas a la vez.': 'Tax, accounting, employment and grant news selected for your legal form, your region and your activity. Press “Ask the AI” on any of them to find out how it affects you, or ask below about all of them at once.',
+    'Pregunta por cualquier cifra o escenario: «¿Qué pasaría si…?»': 'Ask about any figure or scenario: “What would happen if…?”',
+    'Pregunta a la IA sobre la actualidad': 'Ask the AI about current news',
+    'Pregunta por las noticias fiscales, laborales, contables y financieras que te han llegado: qué cambia, cómo te afecta y qué podrías hacer para decidir mejor. La IA las cruza con los datos de tu negocio. Es orientativo.': 'Ask about the tax, employment, accounting and financial news you have received: what changes, how it affects you and what you could do to make better decisions. The AI cross-checks it with your business data. It is for guidance only.',
+    '¿Qué novedad de las últimas me afecta más y por qué?': 'Which recent news affects me most, and why?',
+    'Resúmeme las noticias fiscales en tres puntos': 'Sum up the tax news in three points',
+    '¿Hay algún cambio laboral que deba tener en cuenta?': 'Is there any employment change I should bear in mind?',
+    '¿Qué debería preparar antes de mi próximo trimestre?': 'What should I prepare before my next quarter?',
+    '¿Alguna de estas novedades me ayuda a pagar menos impuestos?': 'Does any of this news help me pay less tax?',
+    'Pregunta por una noticia o un cambio que hayas oído…': 'Ask about a news item or a change you have heard about…',
+    'Volver a todas las noticias': 'Back to all the news',
+    'Perfecto, volvemos a todas tus noticias. ¿Qué quieres saber?': 'Great, back to all your news. What would you like to know?',
     'Novedades fiscales, contables, laborales y de ayudas seleccionadas para tu forma jurídica, tu comunidad y tu actividad. Pulsa «Preguntar a la IA» en cualquiera para saber cómo te afecta y qué ideas puedes sacar de ella.': 'Tax, accounting, employment and grant news selected for your legal form, your region and your activity. Press “Ask the AI” on any of them to find out how it affects you and what ideas you can take from it.',
     'Noticias sobre subvenciones': 'Grant news',
     'Ayudas y subvenciones para empresas y autónomos publicadas en la Base de Datos Nacional de Subvenciones: las del Estado y las de tu comunidad autónoma. Se revisan solas varias veces al día. Abre la convocatoria oficial para ver los requisitos y el plazo.': 'Grants and aid for companies and the self-employed published in Spain’s National Grants Database: national ones and those from your region. They are checked automatically several times a day. Open the official call to see the requirements and the deadline.',
@@ -1004,6 +1019,10 @@
     // Escala de los indicadores y marcador de cada bloque (4.ª vuelta del diseño)
     [/^Zona ámbar: de (.+) a (.+)$/, (m) => `Amber zone: ${num(m[1])} to ${num(m[2])}`],
     [/^Zona (verde|roja): (hasta|desde|menos de|más de) (.+)$/, (m) => `${m[1] === 'verde' ? 'Green' : 'Red'} zone: ${({ hasta: 'up to', desde: 'from', 'menos de': 'below', 'más de': 'above' })[m[2]]} ${num(m[3])}`],
+    // Subvenciones
+    [/^Revisado (.+)$/, (m) => `Checked ${m[1]}`],
+    [/^De (Andalucía|Aragón|Canarias|Cantabria|Castilla y León|Castilla-La Mancha|Cataluña|Ceuta|Comunidad de Madrid|Comunidad Foral de Navarra|Comunitat Valenciana|Extremadura|Galicia|Illes Balears|La Rioja|Melilla|País Vasco|Principado de Asturias|Región de Murcia)$/, (m) => `From ${m[1]}`],
+    [/^Convoca: (.+?) · Publicada el (.+?) · Fuente: Base de Datos Nacional de Subvenciones$/, (m) => `Issued by: ${m[1]} · Published on ${m[2]} · Source: National Grants Database (BDNS)`],
     [/^(Van bien|A vigilar|A mejorar): (\d+) de (\d+)$/, (m) => `${({ 'Van bien': 'On track', 'A vigilar': 'To watch', 'A mejorar': 'To improve' })[m[1]]}: ${m[2]} of ${m[3]}`]
   ];
 
@@ -1052,6 +1071,12 @@
     return null;
   }
 
+  /** Añade textos y patrones (el CRM usa esto para su parte del diccionario). */
+  function agregar(dic, patrones) {
+    for (const [k, v] of Object.entries(dic || {})) MAPA.set(norm(k), v);
+    if (patrones) PATRONES.push(...patrones);
+  }
+
   // ---------------------------------------------------------------------------
   // Aplicar al documento
   // ---------------------------------------------------------------------------
@@ -1064,7 +1089,7 @@
   let observador = null;
   let tituloEs = null;
 
-  const saltar = (el) => !el || /^(SCRIPT|STYLE|TEXTAREA)$/.test(el.tagName) || el.closest('[data-sin-traducir]');
+  const saltar = (el) => !el || /^(SCRIPT|STYLE|TEXTAREA)$/.test(el.tagName) || el.closest('[data-sin-traducir],[data-auto],[data-en]');
 
   function traducirNodo(n) {
     if (saltar(n.parentElement)) return;
@@ -1091,10 +1116,22 @@
       if (v !== nuevo) el.setAttribute(a, nuevo);
     }
   }
+  // Párrafos con negritas o enlaces: el HTML inglés va en data-en (lo escribe la propia web)
+  const htmlEs = new WeakMap();
+  function bloqueEn(el) {
+    if (!htmlEs.has(el)) htmlEs.set(el, el.innerHTML);
+    const nuevo = actual === 'en' ? el.getAttribute('data-en') : htmlEs.get(el);
+    if (el.innerHTML !== nuevo) el.innerHTML = nuevo;
+  }
+
   function recorrer(raiz) {
     if (!raiz) return;
     if (raiz.nodeType === 3) return traducirNodo(raiz);
     if (raiz.nodeType !== 1) return;
+    if (raiz.hasAttribute('data-en')) bloqueEn(raiz);
+    raiz.querySelectorAll('[data-en]').forEach(bloqueEn);
+    raiz.querySelectorAll('[data-auto]').forEach(pedirAuto);
+    if (raiz.hasAttribute('data-auto')) pedirAuto(raiz);
     traducirAtributos(raiz);
     const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     while (w.nextNode()) {
@@ -1103,10 +1140,107 @@
     }
   }
 
+
+  // ---------------------------------------------------------------------------
+  // Traducción automática del contenido que cambia (data-auto)
+  // ---------------------------------------------------------------------------
+  const CLAVE_CACHE = 'ncc-trad-v1';
+  const autoEs = new WeakMap();      // elemento → texto original en español
+  let cacheLocal = null;
+  let pendientes = new Map();        // texto → [elementos]
+  let temporizador = null;
+  let fallos = 0;
+
+  function leerCache() {
+    if (cacheLocal) return cacheLocal;
+    try { cacheLocal = JSON.parse(localStorage.getItem(CLAVE_CACHE) || '{}'); } catch (e) { cacheLocal = {}; }
+    return cacheLocal;
+  }
+  function guardarCache() {
+    try {
+      const claves = Object.keys(cacheLocal);
+      if (claves.length > 600) claves.slice(0, claves.length - 600).forEach((k) => delete cacheLocal[k]);
+      localStorage.setItem(CLAVE_CACHE, JSON.stringify(cacheLocal));
+    } catch (e) { /* almacenamiento lleno o privado */ }
+  }
+  function ponerAuto(el, en) {
+    el.textContent = en;
+    el.classList.add('traducido-auto');
+    el.setAttribute('lang', 'en');
+    const caja = el.closest('[data-auto-caja]');
+    const marca = caja || el;
+    const yaEsta = caja ? caja.querySelector(':scope > .aviso-auto') : (el.nextElementSibling && el.nextElementSibling.classList.contains('aviso-auto'));
+    if (!yaEsta) {
+      const a = document.createElement('span');
+      a.className = 'aviso-auto' + (caja ? '' : ' mini');
+      a.setAttribute('data-sin-traducir', '');
+      a.title = 'Translated automatically from Spanish by AI. The Spanish original is the official text.';
+      a.innerHTML = caja ? '<i aria-hidden="true">✦</i> Automatic translation' : '<i aria-hidden="true">✦</i> AI';
+      if (caja) caja.appendChild(a); else marca.after(a);
+    }
+  }
+  function quitarAuto(el) {
+    if (!autoEs.has(el)) return;
+    if (el.textContent !== autoEs.get(el)) el.textContent = autoEs.get(el);
+    el.classList.remove('traducido-auto');
+    el.removeAttribute('lang');
+    const caja = el.closest('[data-auto-caja]');
+    const a = caja ? caja.querySelector(':scope > .aviso-auto') : (el.nextElementSibling && el.nextElementSibling.classList.contains('aviso-auto') ? el.nextElementSibling : null);
+    if (a) a.remove();
+  }
+  function pedirAuto(el) {
+    if (actual !== 'en') return quitarAuto(el);
+    if (!autoEs.has(el) || (el.textContent !== autoEs.get(el) && !el.classList.contains('traducido-auto'))) autoEs.set(el, el.textContent);
+    const es = norm(autoEs.get(el));
+    if (!es || !tieneLetras(es)) return;
+    const fijo = tr(es);
+    if (fijo != null) { el.textContent = fijo; return; }
+    const c = leerCache()[es];
+    if (c) return ponerAuto(el, c);
+    if (!pendientes.has(es)) pendientes.set(es, []);
+    pendientes.get(es).push(el);
+    el.classList.add('traduciendo');
+    clearTimeout(temporizador);
+    temporizador = setTimeout(enviarPendientes, 120);
+  }
+  async function enviarPendientes() {
+    const lote = pendientes;
+    pendientes = new Map();
+    const textos = [...lote.keys()];
+    if (!textos.length) return;
+    const quitarEspera = () => lote.forEach((els) => els.forEach((e) => e.classList.remove('traduciendo')));
+    if (fallos >= 3 || typeof fetch !== 'function') return quitarEspera();
+    for (let i = 0; i < textos.length; i += 25) {
+      const parte = textos.slice(i, i + 25);
+      try {
+        const r = await fetch('/api/traducir', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-NCC': '1', ...(await cabeceraSesion()) }, body: JSON.stringify({ textos: parte, a: 'en' }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { fallos++; continue; }
+        const cache = leerCache();
+        (j.traducciones || []).forEach((en, k) => {
+          if (!en) return;
+          cache[parte[k]] = en;
+          if (actual === 'en') (lote.get(parte[k]) || []).forEach((el) => { if (el.isConnected) ponerAuto(el, en); });
+        });
+        guardarCache();
+      } catch (e) { fallos++; }
+    }
+    quitarEspera();
+  }
+  // Mientras haya clientes en Supabase, el portal manda su sesión; en Cloudflare va en la cookie.
+  let pedirToken = null;
+  async function cabeceraSesion() {
+    try { const t = pedirToken && await pedirToken(); return t ? { Authorization: 'Bearer ' + t } : {}; } catch (e) { return {}; }
+  }
+  function usarSesion(fn) { pedirToken = typeof fn === 'function' ? fn : null; }
+
+  const GLOBO = '<svg class="globo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9s1.3-6.2 3.9-9z"/></svg>';
   function pintarBotones() {
     document.querySelectorAll('[data-idioma]').forEach((b) => {
-      b.textContent = actual === 'en' ? 'ES' : 'EN';
+      if (!b.querySelector('.idioma-op')) b.innerHTML = `${GLOBO}<span class="idioma-op" data-l="es">ES</span><span class="idioma-op" data-l="en">EN</span>`;
+      b.querySelectorAll('.idioma-op').forEach((o) => o.classList.toggle('activo', o.dataset.l === actual));
       b.setAttribute('aria-label', actual === 'en' ? 'Ver en español' : 'View in English');
+      b.setAttribute('aria-pressed', actual === 'en' ? 'true' : 'false');
       b.title = b.getAttribute('aria-label');
     });
   }
@@ -1128,7 +1262,7 @@
       observador = new MutationObserver((cambios) => {
         observador.disconnect();
         for (const c of cambios) {
-          if (c.type === 'characterData') traducirNodo(c.target);
+          if (c.type === 'characterData') { if (c.target.parentElement && c.target.parentElement.closest('[data-auto]')) continue; traducirNodo(c.target); }
           else if (c.type === 'attributes') traducirAtributos(c.target);
           else c.addedNodes.forEach(recorrer);
         }
@@ -1158,6 +1292,8 @@
     window.confirm = (m) => confirmar(actual === 'en' ? (tr(m) ?? m) : m);
     let pref = null;
     try { pref = new URLSearchParams(location.search).get('lang') || localStorage.getItem(CLAVE); } catch (e) { /* sin almacenamiento */ }
+    // Portal, primera visita sin preferencia: si el navegador del cliente está en inglés, se abre en inglés
+    if (!pref && /^\/portal/.test(location.pathname) && typeof navigator !== 'undefined' && /^en\b/i.test(navigator.language || '')) pref = 'en';
     aplicar(pref === 'en' ? 'en' : 'es');
   }
 
@@ -1166,5 +1302,5 @@
     else iniciar();
   }
 
-  return { tr, num, aplicar, idioma: () => actual, DICCIONARIO: D };
+  return { tr, num, aplicar, agregar, usarSesion, idioma: () => actual, DICCIONARIO: D };
 });

@@ -41,6 +41,8 @@
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, storage: window.sessionStorage } // la sesión se cierra al cerrar el navegador
   });
+  // Traducción automática al inglés: necesita saber quién la pide (sesión de Supabase mientras dure la migración)
+  if (window.Idioma) Idioma.usarSesion(async () => { const { data } = await sb.auth.getSession(); return data && data.session && data.session.access_token; });
 
   // ===========================================================================
   // ACCESO: contraseña + doble factor (TOTP)
@@ -305,9 +307,6 @@
       <td><input type="checkbox" data-obl-email="${esc(o.id)}" ${o.enviado_por_email ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="8">Sin obligaciones registradas.</td></tr>';
     $('#sel-modelos').innerHTML = (mod.data || []).map((m) => `<option value="${esc(m.codigo)}">${esc(m.codigo)} · ${esc(m.nombre)}</option>`).join('');
     $('[name=ejercicio]', $('#f-obligacion')).value = new Date().getFullYear();
-    $('#l-tareas').innerHTML = (tar.data || []).map((t) => `<li><label class="check"><input type="checkbox" data-tarea="${esc(t.id)}" ${t.hecha ? 'checked' : ''}>
-      <span ${t.hecha ? 'style="text-decoration:line-through;color:var(--suave)"' : ''}>${esc(t.accion)}</span></label>
-      <span class="meta">${t.fecha ? fechaES(t.fecha) + ' · ' : ''}${esc(t.prioridad || '')}</span></li>`).join('') || '<li>Sin tareas.</li>';
     $('#l-certificados').innerHTML = (cer.data || []).map((c) => { const d = diasHasta(c.fecha_caducidad);
       return `<li><div><strong>${esc(c.titular)}</strong><div class="meta">${esc(c.tipo || '')} · ${esc(c.emisor || '')}</div></div>
       <span class="etiqueta ${d <= 60 ? 'aviso' : 'activo'}">Caduca ${fechaES(c.fecha_caducidad)}${d < 0 ? ' (caducado)' : ''}</span></li>`; }).join('') || '<li>Sin certificado registrado.</li>';
@@ -318,6 +317,64 @@
   // ---------------------------------------------------------------------------
   // FECHAS IMPORTANTES: todo lo que vence en la ficha + recordatorios propios
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // REVISIÓN AUTOMÁTICA DE LA FICHA: lo que hay que actualizar o renovar aunque
+  // nadie haya puesto una fecha (datos que faltan, revisión anual, certificado,
+  // libros y cuentas de las sociedades). Lo usan «Fechas importantes» y «Alertas».
+  // ---------------------------------------------------------------------------
+  const SOCIEDADES = ['sl', 'slu'];
+  function datosQueFaltan(c) {
+    const f = [];
+    if (!c.nif) f.push('NIF');
+    if (!c.email) f.push('email');
+    if (!c.telefono) f.push('teléfono');
+    if (!c.direccion) f.push('dirección');
+    if (!c.comunidad_autonoma) f.push('comunidad autónoma');
+    if (!c.regimen_iva) f.push('régimen de IVA');
+    if (!c.epigrafe_iae && !c.cnae) f.push('actividad (IAE o CNAE)');
+    if (c.forma_juridica === 'autonomo' && !c.fecha_nacimiento) f.push('fecha de nacimiento');
+    return f;
+  }
+  /** Avisos que salen solos de la ficha. tra = trámites del cliente [{ aviso, fecha }]. */
+  function avisosFicha(c, tieneCert, tra) {
+    if (!c || c.estado === 'baja') return [];
+    const hechos = new Set(tra.filter((t) => t.aviso).map((t) => t.aviso));
+    const items = [];
+    const faltan = datosQueFaltan(c);
+    if (faltan.length) items.push({ tipo: 'Datos de la ficha', clase: 'datos', titulo: 'Faltan datos: ' + faltan.join(', '),
+      detalle: 'Complétalos en «Datos»: hacen falta para sus impuestos y para avisarle.', fecha: hoy(), sinPlazo: true,
+      clave: 'datos:' + faltan.join(','), tituloHecho: 'Datos de la ficha revisados' });
+    // Revisión anual: 12 meses desde la última vez que se tocó la ficha o se marcó revisada
+    const revisadas = tra.filter((t) => (t.aviso || '').startsWith('revision_datos:')).map((t) => String(t.fecha || '').slice(0, 10));
+    const ultima = [String(c.actualizado_en || c.fecha_alta || hoy()).slice(0, 10), ...revisadas].sort().pop();
+    const toca = masMeses(ultima, 12);
+    items.push({ tipo: 'Revisión anual', clase: 'datos', titulo: 'Confirmar que sus datos siguen al día', fecha: toca,
+      detalle: `Última revisión: ${fechaES(ultima)}. Dirección, cuenta bancaria, actividad, régimen de IVA, trabajadores y representantes.`,
+      clave: 'revision_datos:' + toca, tituloHecho: 'Revisión anual de datos hecha' });
+    if (!tieneCert) items.push({ tipo: 'Sin certificado', clase: 'cert', titulo: 'No hay certificado digital registrado',
+      detalle: 'Añádelo en «Fechas importantes» con su fecha de caducidad para que te avise antes de que caduque, o márcalo como gestionado si no tiene.', fecha: hoy(), sinPlazo: true,
+      clave: 'sin_certificado', tituloHecho: 'Certificado digital comprobado' });
+    if (SOCIEDADES.includes(c.forma_juridica)) {
+      // Plazos legales si el ejercicio cierra el 31 de diciembre. Se enseña el más próximo aún no gestionado.
+      const anual = (mesDia, prefijo, tipoTitulo, detalle, tituloHecho) => {
+        const y = Number(hoy().slice(0, 4));
+        for (const a of [y - 1, y, y + 1]) {
+          const fecha = `${a}-${mesDia}`, clave = `${prefijo}:${a - 1}`;
+          if (hechos.has(clave) || diasHasta(fecha) < -60) continue;
+          items.push({ tipo: 'Mercantil', clase: 'mercantil', titulo: tipoTitulo(a - 1), detalle, fecha, clave, tituloHecho: tituloHecho(a - 1) });
+          return;
+        }
+      };
+      anual('04-30', 'libros', (e) => `Legalizar los libros oficiales del ejercicio ${e}`,
+        'En el Registro Mercantil, por vía telemática, dentro de los 4 meses siguientes al cierre (art. 18 de la Ley 14/2013).',
+        (e) => `Libros del ejercicio ${e} legalizados`);
+      anual('07-30', 'cuentas', (e) => `Depositar las cuentas anuales del ejercicio ${e}`,
+        'La junta las aprueba en los 6 meses siguientes al cierre y se depositan en el mes siguiente (arts. 164 y 279 de la Ley de Sociedades de Capital).',
+        (e) => `Cuentas anuales del ejercicio ${e} depositadas`);
+    }
+    return items;
+  }
+
   let fechas = [];
   const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   function pintarFechas(cer, obl, tar, rec, tra) {
@@ -329,7 +386,10 @@
       fecha: actual.fin_tarifa_plana, clave: 'tarifa_plana:' + actual.fin_tarifa_plana, hecho: atendidos.has('tarifa_plana:' + actual.fin_tarifa_plana) });
     obl.filter((o) => o.estado === 'pendiente' || (o.estado === 'presentada' && diasHasta(o.fecha_limite) >= -30)).forEach((o) => items.push({ tipo: 'Impuesto', clase: 'impuesto',
       titulo: `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}`, detalle: 'Plazo de presentación', fecha: o.fecha_limite, obligacion: o, hecho: o.estado === 'presentada' }));
-    tar.filter((t) => t.fecha).forEach((t) => items.push({ tipo: 'Tarea', clase: 'tarea', titulo: t.accion, detalle: t.prioridad ? 'Prioridad ' + t.prioridad : '', fecha: t.fecha, tarea: t, hecho: t.hecha }));
+    // Tareas antiguas (la pestaña «Tareas» ya no existe): las que no tienen fecha salen como «para revisar»
+    tar.filter((t) => t.fecha || !t.hecha).forEach((t) => items.push({ tipo: 'Tarea', clase: 'tarea', titulo: t.accion,
+      detalle: [t.fecha ? '' : 'Sin fecha', t.prioridad ? 'Prioridad ' + t.prioridad : ''].filter(Boolean).join(' · '), fecha: t.fecha || hoy(), sinPlazo: !t.fecha, tarea: t, hecho: t.hecha }));
+    avisosFicha(actual, cer.length > 0, tra).forEach((f) => items.push({ ...f, hecho: atendidos.has(f.clave) }));
     (rec || []).forEach((r) => items.push({ tipo: 'Recordatorio', clase: 'recordatorio', titulo: r.titulo, detalle: [r.notas, `aviso ${r.aviso_dias} días antes`].filter(Boolean).join(' · '),
       fecha: r.fecha, recordatorio: r, hecho: r.hecho }));
     items.forEach((f) => { f.dias = diasHasta(f.fecha); });
@@ -343,7 +403,7 @@
     const fila = (f) => {
       const i = fechas.indexOf(f), [a, m, d] = f.fecha.split('-');
       const estado = f.hecho ? 'hecho' : f.dias < 0 ? 'vencida' : f.dias <= 15 ? 'urgente' : f.dias <= 90 ? 'pronto' : 'ok';
-      const cuenta = f.hecho ? 'Gestionado' : f.dias < 0 ? `Venció hace ${-f.dias} días` : f.dias === 0 ? 'Vence hoy' : `Faltan ${f.dias} días`;
+      const cuenta = f.hecho ? 'Gestionado' : f.sinPlazo ? 'Revisar' : f.dias < 0 ? `Venció hace ${-f.dias} días` : f.dias === 0 ? 'Vence hoy' : `Faltan ${f.dias} días`;
       const lleno = f.hecho ? 100 : Math.max(4, Math.min(100, 100 - (f.dias / 90) * 100));
       return `<li class="fecha-item f-${estado}"><div class="fecha-dia"><b>${Number(d)}</b><span>${MESES_CORTOS[Number(m) - 1]}</span><small>${a}</small></div>
         <div class="fecha-cuerpo"><div><span class="etiqueta fecha-tipo t-${f.clase}">${esc(f.tipo)}</span> <strong>${esc(f.titulo)}</strong></div>
@@ -367,7 +427,7 @@
     if (f.recordatorio) r = sb.from('recordatorios').update({ hecho: si, hecho_en: si ? hoy() : null }).eq('id', f.recordatorio.id);
     else if (f.tarea) r = sb.from('tareas').update({ hecha: si }).eq('id', f.tarea.id);
     else if (f.obligacion) r = sb.from('obligaciones').update(si ? { estado: 'presentada', fecha_presentacion: f.obligacion.fecha_presentacion || hoy() } : { estado: 'pendiente' }).eq('id', f.obligacion.id);
-    else r = si ? sb.from('tramites').insert({ cliente_id: actual.id, tipo: f.clase === 'tarifa' ? 'seguridad_social' : 'otro', titulo: TITULO_HECHO[f.tipo], fecha: hoy(), visible_cliente: false, aviso: f.clave })
+    else r = si ? sb.from('tramites').insert({ cliente_id: actual.id, tipo: f.clase === 'tarifa' ? 'seguridad_social' : 'otro', titulo: f.tituloHecho || TITULO_HECHO[f.tipo], fecha: hoy(), visible_cliente: false, aviso: f.clave })
       : sb.from('tramites').delete().eq('cliente_id', actual.id).eq('aviso', f.clave);
     const ok = !si ? 'Vuelve a estar pendiente.' : f.clase === 'cert' ? 'Hecho. Añade abajo el certificado nuevo con su fecha de caducidad.' : f.clase === 'tarifa' ? 'Hecho. Si se ha renovado, cambia la fecha de fin en «Datos».' : 'Marcado como gestionado.';
     guardarYRecargar(r, ok);
@@ -438,14 +498,6 @@
     window.open(data.signedUrl, '_blank', 'noopener');
   });
 
-  $('#f-tarea').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    guardarYRecargar(sb.from('tareas').insert({ ...valores(ev.target), cliente_id: actual.id }), 'Tarea añadida.');
-    ev.target.reset();
-  });
-  $('#l-tareas').addEventListener('change', (ev) => {
-    if (ev.target.dataset.tarea) guardarYRecargar(sb.from('tareas').update({ hecha: ev.target.checked }).eq('id', ev.target.dataset.tarea));
-  });
 
   $('#f-certificado').addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -540,13 +592,14 @@
   // ===========================================================================
   // NOTICIAS (bandeja) y MOTOR AUTOMÁTICO (Fase 6)
   // ===========================================================================
+  const CATEGORIA = { fiscal: 'fiscal', contable: 'contable', financiera: 'financiera', ayudas: 'ayudas', laboral: 'laboral' };
   async function cargarNoticias() {
     cargarMotor();
     const r = await sb.from('noticias').select('*').order('creada_en', { ascending: false }).limit(100);
     if (r.error) return aviso('#app-msg', 'ko', errorTexto(r.error));
-    $('#l-noticias').innerHTML = r.data.map((n) => `<li><div><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${esc(n.estado)}</span>
-      <strong>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(n.categoria)}</span>${n.origen === 'motor' ? ' <span class="etiqueta">automática</span>' : ''}
-      <div class="meta">${esc(n.resumen)}</div>
+    $('#l-noticias').innerHTML = r.data.map((n) => `<li><div data-auto-caja><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${esc(n.estado)}</span>
+      <strong data-auto>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(CATEGORIA[n.categoria] || n.categoria)}</span>${n.origen === 'motor' ? ' <span class="etiqueta">automática</span>' : ''}
+      <div class="meta" data-auto>${esc(n.resumen)}</div>
       <div class="meta">${n.fuente_url ? `<a href="${esc(n.fuente_url)}" target="_blank" rel="noopener">Fuente oficial</a>` : 'Sin fuente'}${n.fuente_fecha ? ' · ' + fechaES(n.fuente_fecha) : ''}
       · Para: ${esc([(n.formas_juridicas || []).map((f) => FORMAS[f]).join(', '), (n.comunidades || []).join(', '), (n.cnaes || []).join(', ')].filter(Boolean).join(' · ') || 'todos')}</div></div>
       <div class="fila-botones">${n.estado === 'borrador' ? `<button class="btn btn-oro" data-publicar="${esc(n.id)}">Aprobar y publicar</button>` : `<button class="btn" data-retirar="${esc(n.id)}">Retirar</button>`}
@@ -989,8 +1042,8 @@
     if (pro.error || not.error) throw pro.error || not.error;
     $('#l-propuestas-cli').innerHTML = (pro.data || []).map((p) => {
       const [cls, txt] = ESTADO_PROP[p.estado] || ['', p.estado];
-      return `<li><div><span class="etiqueta ${cls}">${txt}</span>${p.origen === 'motor' ? ' <span class="etiqueta">automática · orientativa</span>' : ''} <strong>${esc(p.titulo)}</strong>${p.ahorro_estimado != null ? ` · ahorro ${fmt(Number(p.ahorro_estimado), '€')}` : ''}
-        <div class="meta">${esc(p.texto_cliente || p.motivo)}</div>
+      return `<li><div data-auto-caja><span class="etiqueta ${cls}">${txt}</span>${p.origen === 'motor' ? ' <span class="etiqueta">automática · orientativa</span>' : ''} <strong data-auto>${esc(p.titulo)}</strong>${p.ahorro_estimado != null ? ` · ahorro ${fmt(Number(p.ahorro_estimado), '€')}` : ''}
+        <div class="meta" data-auto>${esc(p.texto_cliente || p.motivo)}</div>
         <div class="meta">Confianza ${esc(p.nivel_confianza)}${p.plazo ? ' · plazo ' + fechaES(p.plazo) : ''} · <a href="${esc(p.fuente_url)}" target="_blank" rel="noopener">fuente</a> (${fechaES(p.fuente_fecha)})</div></div>
         <div class="fila-botones">${p.estado === 'aprobada' ? `<button class="btn" data-prop-retirar="${esc(p.id)}">Retirar</button>`
           : p.estado === 'borrador' ? `<button class="btn btn-oro" data-prop-aprobar="${esc(p.id)}">Aprobar para el cliente</button><button class="btn btn-peligro" data-prop-descartar="${esc(p.id)}">Descartar</button>`
@@ -1000,8 +1053,8 @@
 
     const cnaes = [actual.cnae, ...(act.data || []).filter((a) => !a.fecha_baja).map((a) => a.cnae)].filter(Boolean);
     noticiasCli = (not.data || []).filter((n) => noticiaAplica(n, actual, cnaes));
-    $('#l-noticias-cli').innerHTML = noticiasCli.map((n) => `<li><div><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${n.estado === 'publicada' ? 'la ve el cliente' : 'borrador'}</span>
-      <strong>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(n.categoria)}</span><div class="meta">${esc(n.resumen)}</div>
+    $('#l-noticias-cli').innerHTML = noticiasCli.map((n) => `<li><div data-auto-caja><span class="etiqueta ${n.estado === 'publicada' ? 'activo' : 'borrador'}">${n.estado === 'publicada' ? 'la ve el cliente' : 'borrador'}</span>
+      <strong data-auto>${esc(n.titulo)}</strong> <span class="etiqueta">${esc(CATEGORIA[n.categoria] || n.categoria)}</span><div class="meta" data-auto>${esc(n.resumen)}</div>
       <div class="meta">${n.fuente_url ? `<a href="${esc(n.fuente_url)}" target="_blank" rel="noopener">Fuente oficial</a>` : 'Sin fuente'}${n.fuente_fecha ? ' · ' + fechaES(n.fuente_fecha) : ''}</div></div>
       <div class="fila-botones"><button class="btn" data-prop-desde="${esc(n.id)}">Crear propuesta</button></div></li>`).join('')
       || '<li>No hay noticias dirigidas a este cliente. Puedes añadirlas en «Noticias».</li>';
@@ -1271,7 +1324,7 @@
     // Aquí solo los trámites sueltos (036, Seguridad Social…); pagos y aplazamientos van en su trimestre.
     $('#l-tramites').innerHTML = tramites.filter((t) => !(t.ejercicio && ['pago', 'aplazamiento', 'otro'].includes(t.tipo))).map((t) => `<li><div><strong>${esc(t.titulo)}</strong> <span class="etiqueta">${esc(TIPOS_TRAMITE[t.tipo] || t.tipo)}</span>
       <span class="etiqueta ${t.visible_cliente ? 'activo' : 'borrador'}">${t.visible_cliente ? 'visible para el cliente' : 'solo tú'}</span>
-      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · ' + esc(t.resumen) : ''}${t.archivo_path ? '' : ' · sin documento'}</div></div>
+      <div class="meta">${fechaES(t.fecha)}${t.resumen ? ' · <span data-auto>' + esc(t.resumen) + '</span>' : ''}${t.archivo_path ? '' : ' · sin documento'}</div></div>
       <div class="fila-botones">${t.archivo_path ? `<button class="btn" data-tram-doc="${esc(t.id)}">Documento</button>` : ''}
       <button class="btn" data-tram-ver="${esc(t.id)}">${t.visible_cliente ? 'Ocultar' : 'Mostrar al cliente'}</button>
       <button class="btn btn-peligro" data-tram-borrar="${esc(t.id)}">Borrar</button></div></li>`).join('')
@@ -1794,8 +1847,8 @@
     const limite = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
     const [obl, tar, hechos] = await Promise.all([
       sb.from('obligaciones').select('id, cliente_id, modelo, ejercicio, periodo, fecha_limite').eq('estado', 'pendiente').lte('fecha_limite', limite).order('fecha_limite'),
-      sb.from('tareas').select('id, cliente_id, accion, fecha, prioridad').eq('hecha', false).lte('fecha', hoy()).order('fecha'),
-      sb.from('tramites').select('cliente_id, aviso')
+      sb.from('tareas').select('id, cliente_id, accion, fecha, prioridad').eq('hecha', false).order('fecha'),
+      sb.from('tramites').select('cliente_id, aviso, fecha')
     ]);
     const recs = await sb.from('recordatorios').select('id, cliente_id, titulo, fecha, aviso_dias, notas').eq('hecho', false).order('fecha');
     // Avisos ya atendidos (si aún no se ha ejecutado fase8.sql, no se oculta ninguno)
@@ -1811,16 +1864,23 @@
       const dc = diasHasta(certificados.get(c.id));
       if (dc != null && dc <= 60) add(c, dc, 'Certificado digital', dc < 0 ? `Caducado el ${fechaES(certificados.get(c.id))}.` : `Caduca el ${fechaES(certificados.get(c.id))}.`,
         { clave: 'certificado:' + certificados.get(c.id), fecha: certificados.get(c.id) });
+      const traC = (hechos.error ? [] : hechos.data || []).filter((h) => h.cliente_id === c.id);
+      avisosFicha(c, certificados.has(c.id), traC).forEach((f) => {
+        const d = f.sinPlazo ? 0 : diasHasta(f.fecha);
+        if (d <= 30) add(c, d, f.tipo, `${f.titulo}. ${f.detalle}`, { clave: f.clave, fecha: f.fecha, tituloHecho: f.tituloHecho });
+      });
       const db = proximoCumple(c.fecha_nacimiento);
       if (db != null && db <= 30) add(c, db, 'Cumpleaños', db === 0 ? '¡Hoy es su cumpleaños!' : `Cumple años el ${fechaES(c.fecha_nacimiento).slice(0, 5)}. ${textoFelicitacion(c)}`);
     }
     (obl.data || []).forEach((o) => { const c = activos.get(o.cliente_id); if (c) add(c, diasHasta(o.fecha_limite), 'Obligación fiscal', `Modelo ${o.modelo} · ${o.periodo} ${o.ejercicio}: vence el ${fechaES(o.fecha_limite)}.`, { obligacion: o }); });
     (recs.error ? [] : recs.data || []).forEach((r) => { const c = activos.get(r.cliente_id), d = diasHasta(r.fecha);
       if (c && d <= (r.aviso_dias ?? 30)) add(c, d, 'Recordatorio', `${r.titulo}${r.notas ? ' · ' + r.notas : ''} (${d < 0 ? 'venció' : 'vence'} el ${fechaES(r.fecha)}).`, { recordatorio: r }); });
-    (tar.data || []).forEach((t) => { const c = activos.get(t.cliente_id); if (c) add(c, diasHasta(t.fecha), 'Tarea vencida', `${t.accion} (prioridad ${t.prioridad || 'media'}).`, { tarea: t }); });
+    (tar.data || []).forEach((t) => { const c = activos.get(t.cliente_id), d = t.fecha ? diasHasta(t.fecha) : 0;
+      if (c && d <= 0) add(c, d, 'Tarea', `${t.accion} (${t.fecha ? 'prioridad ' + (t.prioridad || 'media') : 'sin fecha, prioridad ' + (t.prioridad || 'media')}).`, { tarea: t }); });
     filas.sort((a, b) => a.dias - b.dias);
-    const cuenta = (t) => filas.filter((f) => f.tipo === t).length;
-    $('#alertas-kpis').innerHTML = ['Obligación fiscal', 'Tarifa plana', 'Certificado digital', 'Recordatorio', 'Tarea vencida', 'Cumpleaños']
+    const GRUPO = { 'Revisión anual': 'Datos de la ficha', 'Sin certificado': 'Certificado digital' };
+    const cuenta = (t) => filas.filter((f) => (GRUPO[f.tipo] || f.tipo) === t).length;
+    $('#alertas-kpis').innerHTML = ['Obligación fiscal', 'Tarifa plana', 'Certificado digital', 'Datos de la ficha', 'Mercantil', 'Recordatorio', 'Tarea', 'Cumpleaños']
       .map((t) => `<div class="kpi${cuenta(t) && t !== 'Cumpleaños' ? ' alerta' : ''}"><div class="t">${t}</div><div class="v">${cuenta(t)}</div></div>`).join('');
     const cuando = (d) => (d < 0 ? `<span class="etiqueta baja">hace ${-d} días</span>` : d === 0 ? '<span class="etiqueta baja">hoy</span>' : `<span class="etiqueta ${d <= 15 ? 'aviso' : ''}">en ${d} días</span>`);
     filasAlertas = filas;
@@ -1838,7 +1898,7 @@
     if (sig && sig.classList.contains('fila-hecho')) { sig.remove(); return; }
     $$('#t-alertas .fila-hecho').forEach((x) => x.remove());
     const h = f.hecho;
-    const titulo = h.tarea ? h.tarea.accion : h.recordatorio ? h.recordatorio.titulo : h.obligacion ? `Modelo ${h.obligacion.modelo} · ${h.obligacion.periodo} ${h.obligacion.ejercicio} presentado` : TITULO_HECHO[f.tipo];
+    const titulo = h.tarea ? h.tarea.accion : h.recordatorio ? h.recordatorio.titulo : h.obligacion ? `Modelo ${h.obligacion.modelo} · ${h.obligacion.periodo} ${h.obligacion.ejercicio} presentado` : h.tituloHecho || TITULO_HECHO[f.tipo];
     const nuevaFecha = f.tipo === 'Tarifa plana' ? `<div class="campo"><label>Nueva fecha de fin, si se ha renovado</label><input name="nueva_fecha" type="date" value="${masMeses(h.fecha, 12)}"><div class="ayuda">La prórroga es de 12 meses más. Déjalo vacío si no se renueva.</div></div>`
       : f.tipo === 'Certificado digital' ? '<div class="campo"><label>Nueva fecha de caducidad</label><input name="nueva_fecha" type="date"></div>' : '';
     const fila = document.createElement('tr');

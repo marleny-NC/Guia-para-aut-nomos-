@@ -58,3 +58,16 @@ test('reglas: el registro de accesos no se puede modificar y las tablas internas
   assert.equal(asesoraPuede('registro_accesos', 'delete'), false);
   assert.ok(INTERNAS.has('cuentas') && INTERNAS.has('sesiones'));
 });
+
+import { normalizar, ORDEN } from '../worker/api/importar.js';
+test('importación: fechas de Postgres pasan al formato de D1', () => {
+  assert.equal(normalizar('2026-12-05T00:07:32.738627+00:00'), '2026-12-05T00:07:32.738Z');
+  assert.equal(normalizar('2026-12-05 01:00:00+01'), '2026-12-05T00:00:00.000Z');
+  assert.equal(normalizar('2026-12-05'), '2026-12-05');
+  assert.equal(normalizar('texto'), 'texto');
+});
+test('importación: clientes antes que lo que depende de ellos', () => {
+  assert.ok(ORDEN.indexOf('clientes') < ORDEN.indexOf('usuarios'));
+  assert.ok(ORDEN.indexOf('importaciones') < ORDEN.indexOf('saldos_cuentas'));
+  assert.ok(ORDEN.indexOf('novedades') < ORDEN.indexOf('noticias'));
+});

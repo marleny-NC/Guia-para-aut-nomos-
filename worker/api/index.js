@@ -6,6 +6,7 @@
  *   /api/rpc/<nombre>  funciones de la base de datos (guardar_cliente, ...)
  *   /api/archivos/...  subir, firmar descarga, descargar y borrar documentos
  *   /api/fn/<nombre>   funciones del servidor (alta-cliente, ...)
+ *   /api/importar/...  copia única de los datos de Supabase (M4, solo asesora)
  *
  * Protección CSRF: toda petición que cambia algo debe llevar la cabecera X-NCC: 1 (un
  * formulario de otra web no puede ponerla) y la cookie es SameSite=Strict.
@@ -16,8 +17,9 @@ import { ejecutar, ErrorDatos } from './datos.js';
 import { llamarRpc } from './rpc.js';
 import { rutasArchivos } from './archivos.js';
 import { llamarFuncion } from './funciones.js';
+import { rutasImportar } from './importar.js';
 
-export const RUTAS_PROPIAS = /^\/api\/(auth|db|rpc|archivos|fn)(\/|$)/;
+export const RUTAS_PROPIAS = /^\/api\/(auth|db|rpc|archivos|fn|importar)(\/|$)/;
 
 export async function manejarApi(req, env, ctx) {
   const url = new URL(req.url);
@@ -43,6 +45,7 @@ export async function manejarApi(req, env, ctx) {
       return json({ data: await llamarRpc(partes[1], a || {}, c) });
     }
     if (zona === 'fn' && req.method === 'POST') return await llamarFuncion(partes[1], req, env, c);
+    if (zona === 'importar') return await rutasImportar(partes[1], req, env, c);
     return json({ error: 'No existe' }, 404);
   } catch (e) {
     if (e instanceof ErrorDatos) return json({ error: { message: e.message, code: e.codigo || null } }, e.estado);

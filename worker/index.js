@@ -8,6 +8,8 @@
  *                          una noticia o las subvenciones. IA gratuita de Cloudflare
  *                          (Workers AI, plan Free: se corta sola al llegar al límite del
  *                          día y nunca cobra). Solo para clientes con sesión iniciada.
+ *   POST /api/traducir     Traduce al inglés noticias, estrategias, subvenciones y notas
+ *                          cuando alguien elige inglés (Workers AI gratis, con caché en D1).
  *   GET  /api/subvenciones Ayudas estatales y de la comunidad del cliente para empresas
  *                          y autónomos, leídas de la Base de Datos Nacional de Subvenciones.
  *
@@ -16,10 +18,11 @@
  * le envían el NIF, la dirección, el teléfono ni las notas privadas.
  */
 import {
-  MODELO, INSTRUCCIONES, AVISO_FINAL, construirContexto, prepararMensajes, validarPregunta,
+  MODELO, INSTRUCCIONES, AVISO_FINAL, AVISO_FINAL_EN, INSTRUCCION_INGLES, construirContexto, prepararMensajes, validarPregunta,
   inicioDelDiaEnEspana, topes, comprobarTopes, bloqueNoticia, bloqueSubvenciones, textoRespuesta, limpiarRespuesta
 } from './asistente.js';
 import { urlBdns, convocatorias, filtrar, PALABRAS_BUSQUEDA } from './subvenciones.js';
+import { validarTextos, traducir } from './traducir.js';
 import { manejarApi, RUTAS_PROPIAS } from './api/index.js';
 import { leerSesion, contexto } from './api/auth.js';
 import { ejecutar } from './api/datos.js';
@@ -33,6 +36,7 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname === '/api/asistente') return req.method === 'POST' ? await asistente(req, env, ctx) : json({ error: 'Método no permitido' }, 405);
+      if (url.pathname === '/api/traducir') return req.method === 'POST' ? await apiTraducir(req, env) : json({ error: 'Método no permitido' }, 405);
       if (url.pathname === '/api/subvenciones') return req.method === 'GET' ? await subvenciones(url, env, ctx) : json({ error: 'Método no permitido' }, 405);
       if (RUTAS_PROPIAS.test(url.pathname)) return await manejarApi(req, env, ctx);
       if (url.pathname.startsWith('/api/')) return json({ error: 'No existe' }, 404);
@@ -159,7 +163,8 @@ async function asistente(req, env, ctx) {
     const s = await obtenerSubvenciones(datos.cliente && datos.cliente.comunidad_autonoma, ctx);
     extra = bloqueSubvenciones([...s.autonomicas, ...s.estatales], body.subvencion);
   }
-  const sistema = `${INSTRUCCIONES}\n\n<datos_del_cliente>\n${construirContexto(datos, hoy)}\n</datos_del_cliente>${extra ? '\n\n' + extra : ''}`;
+  const ingles = body.idioma === 'en';
+  const sistema = `${INSTRUCCIONES}${ingles ? '\n\n' + INSTRUCCION_INGLES : ''}\n\n<datos_del_cliente>\n${construirContexto(datos, hoy)}\n</datos_del_cliente>${extra ? '\n\n' + extra : ''}`;
 
   let respuesta, uso = {};
   try {
@@ -178,7 +183,7 @@ async function asistente(req, env, ctx) {
     return json({ error: agotado ? 'El asistente ha llegado a su límite gratuito de hoy. Mañana vuelve a estar disponible; mientras tanto, escribe a tu asesora.'
       : 'El asistente no está disponible en este momento. Inténtalo en unos minutos.' }, agotado ? 429 : 502);
   }
-  respuesta = `${respuesta}\n\n${AVISO_FINAL}`;
+  respuesta = `${respuesta}\n\n${ingles ? AVISO_FINAL_EN : AVISO_FINAL}`;
 
   // Contadores y registro para que la asesora pueda revisar las preguntas (no bloquean la respuesta)
   const tareas = [];
@@ -189,6 +194,27 @@ async function asistente(req, env, ctx) {
   ctx.waitUntil(Promise.allSettled(tareas));
 
   return json({ respuesta, restantes: kv ? permiso.restantes : null });
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/traducir  (clientes y asesora con sesión)
+// ---------------------------------------------------------------------------
+async function apiTraducir(req, env) {
+  if (req.headers.get('X-NCC') !== '1') return json({ error: 'Petición no permitida.' }, 403);
+  // Sesión de Cloudflare (cookie) o, mientras dure la migración, de Supabase (Authorization)
+  let valida = false;
+  const sesionCf = env.DB ? await leerSesion(req, env) : null;
+  if (sesionCf) valida = !!(contexto(sesionCf, env, req) || {}).rol;
+  else {
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    if (token && env.SUPABASE_URL) valida = !!(await supabase(env, token).usuario());
+  }
+  if (!valida) return json({ error: 'Tu sesión ha caducado. Vuelve a entrar.' }, 401);
+  const body = await req.json().catch(() => ({}));
+  const v = validarTextos(body.textos);
+  if (v.error) return json({ error: v.error }, 400);
+  const { hoy } = inicioDelDiaEnEspana();
+  return json(await traducir(env, v.textos, 'en', hoy));
 }
 
 // ---------------------------------------------------------------------------

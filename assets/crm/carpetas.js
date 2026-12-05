@@ -149,7 +149,7 @@
         const per = /^(0[1-9]|1[0-2])$/.test(x.periodo) ? ' · mes ' + x.periodo : /P$/.test(x.periodo) ? ' · ' + x.periodo : '';
         return `<li><div><strong>Modelo ${ESC(x.modelo)}</strong> · ${ESC(m.nombre || '')}${per}
           <div class="meta"><span class="etiqueta activo">presentada${x.fecha_presentacion ? ' el ' + fechaES(x.fecha_presentacion) : ''}</span>${res ? ' · ' + res : ''}${o.asesora && x.estado !== 'publicada' ? ' <span class="etiqueta borrador">borrador</span>' : ''}${x.origen === 'cliente' ? ' <span class="etiqueta aviso">subida por el cliente</span>' : ''}</div>
-          ${x.nota_cliente ? `<div class="meta"><strong>${o.asesora ? 'Nota para el cliente' : 'Tu asesora'}:</strong> ${ESC(x.nota_cliente)}</div>` : ''}</div>
+          ${x.nota_cliente ? `<div class="meta"><strong>${o.asesora ? 'Nota para el cliente' : 'Tu asesora'}:</strong> <span data-auto>${ESC(x.nota_cliente)}</span></div>` : ''}</div>
           <div class="fila-botones">${x.archivo_path ? `<button class="btn" type="button" data-decl-pdf="${ESC(x.id)}">${o.asesora ? 'PDF' : 'Descargar'}</button>` : ''}
           ${o.asesora ? (x.estado === 'publicada' ? `<button class="btn" type="button" data-decl-retirar="${ESC(x.id)}">Retirar</button>` : `<button class="btn btn-oro" type="button" data-decl-publicar="${ESC(x.id)}">Publicar</button>`) + `<button class="btn btn-peligro" type="button" data-decl-borrar="${ESC(x.id)}">Borrar</button>`
             : (x.origen === 'cliente' && o.yo && x.creado_por === o.yo ? `<button class="btn btn-peligro" type="button" data-decl-borrar="${ESC(x.id)}">Borrar</button>` : '')}</div></li>`;

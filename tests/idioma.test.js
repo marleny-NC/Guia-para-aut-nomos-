@@ -1,7 +1,7 @@
 // Traducción al inglés del portal (diccionario fijo, sin servicios externos).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const I = require('../assets/portal/idioma.js');
+const I = require('../assets/marca/idioma.js');
 
 test('idioma: textos fijos, números y frases con datos', () => {
   assert.equal(I.tr('Mis impuestos'), 'My taxes');

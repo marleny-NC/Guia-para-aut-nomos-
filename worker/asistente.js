@@ -12,6 +12,9 @@ export const MAX_PREGUNTA = 1500;
 const MAX_TURNOS = 10;
 
 export const AVISO_FINAL = 'Respuesta orientativa. Se recomienda, antes de implementarla, tener una reunión con la asesora Marleny Gómez.';
+export const AVISO_FINAL_EN = 'Guidance only. Before acting on it, we recommend a meeting with your advisor Marleny Gómez.';
+/** Cuando el cliente tiene el portal en inglés, la IA contesta en inglés. */
+export const INSTRUCCION_INGLES = 'IMPORTANT: this client reads the portal in English. Write your whole answer in clear English (amounts like €1,250.50). Keep official Spanish names (IRPF, IVA, modelo 303, Agencia Tributaria) and explain them briefly in English the first time.';
 
 // Nombre y unidad de cada indicador guardado (mismas claves que assets/crm/ratios.js).
 export const RATIOS = {

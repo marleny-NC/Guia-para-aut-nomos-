@@ -1,0 +1,124 @@
+/*
+ * Capa «futuro» · Negocios con Claridad (diciembre 2026)
+ * -----------------------------------------------------
+ * Toque tecnológico, financiero y elegante sobre cristal.css, panel.css y vivo.css.
+ * Solo aspecto: no cambia datos ni funciones. Se carga la última en el CRM y el portal.
+ *   · Fondo con retícula fina de «terminal financiero» y luces de marca.
+ *   · Tarjetas con borde degradado oro → cristal y brillo al pasar el ratón.
+ *   · Cifras con números tabulares, títulos con barra dorada.
+ *   · Selector de idioma ES | EN y aviso de «traducción automática».
+ * Colores de marca: azul noche (#0b1a30) y oro (#d4af37).
+ */
+:root {
+  --oro-luz: #f3dc8a;
+  --borde-oro: linear-gradient(135deg, rgba(212, 175, 55, .55), rgba(255, 255, 255, .55) 38%, rgba(255, 255, 255, .25) 62%, rgba(59, 110, 165, .35));
+  --reticula: rgba(11, 26, 48, .045);
+}
+
+/* ---------- Fondo: retícula fina + luces ---------- */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(var(--reticula) 1px, transparent 1px),
+    linear-gradient(90deg, var(--reticula) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(1100px 760px at 70% 0%, #000 0%, rgba(0, 0, 0, .55) 45%, transparent 85%);
+  mask-image: radial-gradient(1100px 760px at 70% 0%, #000 0%, rgba(0, 0, 0, .55) 45%, transparent 85%);
+}
+
+/* ---------- Tarjetas con borde degradado ---------- */
+.tarjeta, .diag, .aviso-card, .trimestre, .imp-tarjeta {
+  position: relative; isolation: isolate;
+}
+.kpi:not(:first-child) { box-shadow: var(--cristal-sombra), inset 0 1px 0 rgba(212, 175, 55, .35); }
+.tarjeta::before, .diag::before, .aviso-card::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background: var(--borde-oro);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: .75; transition: opacity .3s;
+}
+.tarjeta:hover::before, .aviso-card:hover::before, .diag:hover::before { opacity: 1; }
+.aviso-card { transition: transform .25s ease, box-shadow .25s ease; }
+.aviso-card:hover { transform: translateY(-2px); box-shadow: 0 18px 44px rgba(11, 26, 48, .12); }
+
+/* La primera tarjeta de indicadores (azul noche) con un hilo de oro animado */
+.kpi:first-child { box-shadow: 0 18px 42px rgba(11, 26, 48, .30), inset 0 0 0 1px rgba(212, 175, 55, .35); }
+.kpi:first-child .v {
+  background: linear-gradient(90deg, var(--oro-luz), var(--oro-2), var(--oro-luz));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* ---------- Cifras y títulos ---------- */
+.v, td, .imp-total, .valor, .importe, .ahorro, .etiqueta { font-variant-numeric: tabular-nums; }
+.tarjeta h2::before { width: 4px; height: 18px; border-radius: 3px; box-shadow: 0 0 12px rgba(212, 175, 55, .55); }
+.diag h3, .tarjeta h3.sub { letter-spacing: -.005em; }
+.eyebrow { letter-spacing: .14em; }
+
+/* ---------- Botones: brillo que cruza el botón dorado ---------- */
+.btn-oro { position: relative; overflow: hidden; }
+.btn-oro::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+  transform: skewX(-18deg); transition: left .6s ease;
+}
+.btn-oro:hover::after { left: 120%; }
+
+/* ---------- Tablas: fila activa con barra dorada ---------- */
+tbody tr.clic { transition: background .2s, box-shadow .2s; }
+tbody tr.clic:hover { box-shadow: inset 3px 0 0 var(--oro); }
+
+/* ---------- Selector de idioma ES | EN ---------- */
+.btn-idioma {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(212, 175, 55, .55); color: #dbe3ef;
+  font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .06em; cursor: pointer;
+  box-shadow: 0 0 0 0 rgba(212, 175, 55, 0); transition: box-shadow .25s, background .25s;
+}
+.btn-idioma:hover, .btn-idioma:focus-visible { background: rgba(255, 255, 255, .10); box-shadow: 0 0 0 4px rgba(212, 175, 55, .18); outline: none; }
+.btn-idioma .globo { width: 16px; height: 16px; margin: 0 4px 0 5px; fill: none; stroke: var(--oro-2); stroke-width: 1.6; }
+.btn-idioma .idioma-op { padding: 4px 9px; border-radius: 999px; color: #9fb0c8; transition: background .25s, color .25s; }
+.btn-idioma .idioma-op.activo { background: linear-gradient(135deg, var(--oro-2), var(--oro)); color: var(--navy); box-shadow: 0 2px 10px rgba(212, 175, 55, .35); }
+/* En la pantalla de entrada (fondo claro) */
+.btn-idioma.en-acceso { display: flex; width: max-content; margin: -8px -6px 12px auto; background: rgba(11, 26, 48, .04); color: var(--navy); border-color: rgba(212, 175, 55, .6); }
+.btn-idioma.en-acceso .idioma-op { color: #64748b; }
+.btn-idioma.en-acceso .idioma-op.activo { color: var(--navy); }
+.caja > .btn-idioma.en-acceso { align-self: flex-end; }
+
+/* ---------- Traducción automática ---------- */
+.aviso-auto {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: #6b5a1f;
+  background: linear-gradient(135deg, rgba(243, 220, 138, .35), rgba(212, 175, 55, .18));
+  border: 1px solid rgba(212, 175, 55, .45); border-radius: 999px; padding: 3px 10px 3px 8px; cursor: help;
+}
+.aviso-auto i { font-style: normal; color: var(--oro-osc, #a8841f); }
+.aviso-card > .aviso-auto { position: absolute; top: 12px; right: 14px; margin: 0; z-index: 2; }
+li [data-auto-caja] > .aviso-auto { display: flex; width: max-content; margin-top: 6px; padding: 1px 9px 1px 7px; font-size: 10.5px; }
+.aviso-auto.mini { margin: 0 0 0 6px; padding: 1px 7px; font-size: 10.5px; vertical-align: 1px; }
+.traducido-auto { animation: aparecer-trad .5s ease both; }
+.traduciendo {
+  background: linear-gradient(90deg, rgba(212, 175, 55, .08), rgba(212, 175, 55, .28), rgba(212, 175, 55, .08));
+  background-size: 200% 100%; animation: brillo-trad 1.2s linear infinite; border-radius: 6px;
+}
+@keyframes aparecer-trad { from { opacity: .35; filter: blur(1.5px); } to { opacity: 1; filter: none; } }
+@keyframes brillo-trad { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---------- Panel lateral: sello de seguridad ---------- */
+header.barra .usuario::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px;
+  background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, .18), 0 0 10px rgba(52, 211, 153, .7);
+  animation: latido 2.4s ease-in-out infinite;
+}
+@keyframes latido { 50% { box-shadow: 0 0 0 5px rgba(52, 211, 153, .06), 0 0 14px rgba(52, 211, 153, .9); } }
+
+@media (min-width: 721px) and (max-width: 1100px) {
+  header.barra .btn-idioma .globo { display: none; }
+  header.barra .btn-idioma .idioma-op { padding: 4px 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-oro::after, .traduciendo, .traducido-auto, header.barra .usuario::before { animation: none; transition: none; }
+}
+@media print {
+  body::before, .aviso-auto, .btn-idioma { display: none !important; }
+}

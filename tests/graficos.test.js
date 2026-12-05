@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('../assets/marca/graficos.js');
 const M = require('../assets/crm/mayor.js');
-const I = require('../assets/portal/idioma.js');
+const I = require('../assets/marca/idioma.js');
 
 test('dona: un trozo por valor positivo, ayuda escapada y nada si no hay total', () => {
   const h = G.dona([{ nombre: 'Alquiler <b>', valor: 300 }, { nombre: 'Luz', valor: 100 }, { nombre: 'Cero', valor: 0 }], { titulo: 'En qué se va tu dinero' });

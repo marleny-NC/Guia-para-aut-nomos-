@@ -271,7 +271,7 @@
         `<p class="orientativa">${ESC(e.aviso)}</p></div>`).join('')
       : '<p>Con las declaraciones que hay ahora no vemos ninguna idea clara. Cuantas más declaraciones subamos, mejor podremos orientarte.</p>') + '</section>';
     const rel = noticiasRelacionadas(noticias, decl);
-    if (rel.length) h += `<section class="diag"><h3>Cambios recientes que tocan tus impuestos</h3><ul>` + rel.slice(0, 8).map((x) => `<li><strong>${ESC(x.impuestos.join(', '))}:</strong> ${ESC(x.titulo)}` +
+    if (rel.length) h += `<section class="diag"><h3>Cambios recientes que tocan tus impuestos</h3><ul>` + rel.slice(0, 8).map((x) => `<li><strong>${ESC(x.impuestos.join(', '))}:</strong> <span data-auto>${ESC(x.titulo)}</span>` +
       `${x.fuente_url ? ` · ${/^https:\/\//.test(x.fuente_url) ? `<a href="${ESC(x.fuente_url)}" target="_blank" rel="noopener noreferrer">fuente oficial</a>` : ''}` : ''}${x.fuente_fecha ? ` (${fechaES(x.fuente_fecha)})` : ''}</li>`).join('') +
       '</ul><p class="campo ayuda">Si alguno te afecta, tu asesora te lo explicará antes de que entre en vigor.</p></section>';
     return h;

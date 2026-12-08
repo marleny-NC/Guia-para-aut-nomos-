@@ -181,13 +181,15 @@ export function esSoloEmpleadores(t) {
 
 // Normas autonómicas: los tributos cedidos se cambian por ley (medidas fiscales, presupuestos).
 const TEMA_CCAA = new RegExp(TEMA.source + '|fiscal|tributos cedidos|sucesiones|donaciones|transmisiones patrimoniales|actos jur[ií]dicos documentados|presupuestos|tramo auton', 'i');
-const RUIDO_CCAA = /bien de inter[eé]s cultural|espacio natural|parque natural|zona especial de conservaci|declaraci[oó]n de impacto|estatuto de autonom[ií]a|elecciones|ley electoral/i;
+const RUIDO_CCAA = /participaci[oó]n de las entidades locales|bien de inter[eé]s cultural|espacio natural|parque natural|zona especial de conservaci|declaraci[oó]n de impacto|estatuto de autonom[ií]a|elecciones|ley electoral/i;
 // Ayudas de la BDNS que interesan a empresas y autónomos (no a ayuntamientos, asociaciones ni particulares).
 const AYUDA_EMPRESA = /empresa|pyme|aut[oó]nom|emprend|trabajo aut[oó]nomo|cuenta propia|comerci|industri|digitali|contrataci[oó]n|fomento del empleo|creaci[oó]n de empleo|econom[ií]a social|cooperativ|hosteler|turism|artesan|exporta|internacionaliza|innovaci[oó]n empresarial|eficiencia energ[eé]tica en (?:empresas|pymes)/i;
 const AYUDA_NO = /ayuntamiento|entidades locales|municipios|asociaciones|entidades sin [aá]nimo|fundaci[oó]n|universidad|investigador|tesis|becas?\b|premios?\b|deportiv|federaci|club|alumnado|estudiantes|familias|vivienda habitual|j[oó]venes agricultores|cofrad|parroquia|ong\b/i;
 
+const AEAT_RUIDO = /concurso|alumn|escolar|premio|organizaci[oó]n y atribuci[oó]n de funciones|certificado electr[oó]nico de la sede|listado de deudores|jurisdicciones no cooperativas|la palma|ceuta|melilla|nombramiento/i;
 export function esCandidata(it, fuente) {
-  if (fuente === 'aeat') return true;                          // todo lo de Hacienda interesa
+  // De Hacienda interesa casi todo, salvo avisos internos o institucionales (regla anti-spam, 8-12-2026).
+  if (fuente === 'aeat') return !AEAT_RUIDO.test(it.titulo || '');
   const t = it.titulo || '';
   if (RUIDO.test(t)) return false;
   // Las estatales ya llegan por el BOE: de la BDNS solo las autonómicas, para no repetir.

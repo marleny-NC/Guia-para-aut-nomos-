@@ -43,3 +43,11 @@ test('motor: noticia sectorial solo para ese CNAE; ayuda sin sector no se public
   assert.equal(ayudaSect.publicar, true);
   assert.ok(ayudaSect.cnaes.includes('47'));
 });
+
+test('anti-spam: avisos internos de Hacienda fuera; «ganadoras» no es ganadería; tabaco es estancos', async () => {
+  const { esCandidata } = await import('../worker/motor/reglas.js');
+  assert.equal(esCandidata({ titulo: 'Alumnas de Valencia, ganadoras en el concurso nacional de Educación Cívico-Tributaria' }, 'aeat'), false);
+  assert.equal(esCandidata({ titulo: 'Declaraciones cuyo plazo de presentación finaliza en diciembre' }, 'aeat'), true);
+  assert.deepEqual(S.sectoresDe('Alumnas ganadoras en el concurso'), []);
+  assert.ok(S.sectoresDe('Precios de venta al público de labores de tabaco en expendedurías').includes('tabaco'));
+});

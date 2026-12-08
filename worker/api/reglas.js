@@ -55,7 +55,8 @@ export const LECTURA_CLIENTE = {
           WHERE e.importacion_id = saldos_cuentas.importacion_id AND e.cliente_id = saldos_cuentas.cliente_id AND e.estado = 'publicada')`,
     params: [c.clienteId]
   }),
-  // Noticias publicadas y dirigidas a su perfil (forma jurídica, comunidad, CNAE, si tiene trabajadores)
+  // Noticias publicadas y dirigidas a su perfil (forma jurídica, comunidad, CNAE, si tiene trabajadores).
+  // noticias.cnaes guarda el principio del código (p. ej. '56' = hostelería): encaja si su CNAE empieza así.
   noticias: (c) => ({
     sql: `estado = 'publicada'
       AND (formas_juridicas IS NULL OR EXISTS (SELECT 1 FROM json_each(noticias.formas_juridicas) j
@@ -64,8 +65,9 @@ export const LECTURA_CLIENTE = {
            WHERE j.value = (SELECT comunidad_autonoma FROM clientes WHERE id = ?)))
       AND (solo_con_empleados = 0 OR COALESCE((SELECT num_trabajadores FROM clientes WHERE id = ?), 0) > 0)
       AND (cnaes IS NULL OR EXISTS (SELECT 1 FROM json_each(noticias.cnaes) j
-           WHERE j.value = (SELECT cnae FROM clientes WHERE id = ?)
-              OR j.value IN (SELECT a.cnae FROM actividades a WHERE a.cliente_id = ? AND a.fecha_baja IS NULL)))`,
+           WHERE (SELECT substr(replace(replace(cnae, '.', ''), ' ', ''), 1, length(j.value)) FROM clientes WHERE id = ?) = j.value
+              OR EXISTS (SELECT 1 FROM actividades a WHERE a.cliente_id = ? AND a.fecha_baja IS NULL
+                         AND substr(replace(replace(a.cnae, '.', ''), ' ', ''), 1, length(j.value)) = j.value)))`,
     params: [c.clienteId, c.clienteId, c.clienteId, c.clienteId, c.clienteId]
   })
 };

@@ -5,6 +5,8 @@
  * por reglas. Es la misma lógica que tenía la función de Supabase «motor-noticias»,
  * ahora dentro del Worker de Cloudflare (worker/motor/motor.js la ejecuta cada día).
  */
+import Sectores from '../../assets/sectores.js';
+
 export const MODELO = 'claude-haiku-5-5';   // el más económico: céntimos al mes
 export const AVISO_ORIENTATIVO = 'Estrategia orientativa. Se recomienda, antes de implementarla, tener una reunión con la asesora Marleny Gómez.';
 export const FORMAS = ['autonomo', 'sl', 'slu', 'cooperativa', 'comerciante', 'cb', 'otra'];
@@ -326,7 +328,13 @@ export function clasificarSinIA(nov) {
     ? `${m ? m[1] + '. ' : ''}Publicado en el boletín oficial de ${deCcaa}${dep ? ' (' + nombrePropio(dep) + ')' : ''}. Pulsa en «Fuente oficial» para leer el texto completo.${soloCcaa}`
     : (nov.texto && !/^Departamento:/.test(nov.texto) ? nov.texto : 'Novedad publicada por la Agencia Tributaria. Pulsa en «Fuente oficial» para leerla completa.');
   const n = normalizar({ relevante: true, titulo, resumen, categoria, formas_juridicas: formas || [], comunidades, cnaes: [], oportunidad: false, estrategia: null });
-  return n && { ...n, solo_con_empleados: esSoloEmpleadores(t) };
+  if (!n) return n;
+  // Regla de la asesora: solo lo que compete a la actividad (CNAE) de cada cliente.
+  // Si el título nombra un sector, solo lo ven los clientes con ese CNAE. Las ayudas que no
+  // nombran sector no se publican solas (quedan en borrador en el CRM): son demasiadas.
+  const sectores = Sectores.sectoresDe(nov.titulo);
+  const cnaes = sectores.length ? Sectores.cnaesDe(sectores) : null;
+  return { ...n, cnaes, sectores, publicar: categoria !== 'ayudas' || Boolean(cnaes), solo_con_empleados: esSoloEmpleadores(t) };
 }
 
 /** ¿Afecta esta noticia a este cliente? Misma regla que la base de datos. */
@@ -334,7 +342,7 @@ export function afectaA(n, cliente, cnaesCliente) {
   return (!n.solo_con_empleados || Number(cliente.num_trabajadores) > 0)
     && (!n.formas_juridicas || n.formas_juridicas.includes(cliente.forma_juridica))
     && (!n.comunidades || n.comunidades.includes(cliente.comunidad_autonoma))
-    && (!n.cnaes || n.cnaes.some((c) => cnaesCliente.includes(c)));
+    && (!n.cnaes || Sectores.cnaeEncaja(n.cnaes, cnaesCliente));
 }
 
 /** Por qué se le propone a este cliente (lo ve la asesora). */

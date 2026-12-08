@@ -173,7 +173,7 @@
         ? 'Este es el portal de clientes. Tu acceso de asesora está en /crm/.'
         : 'Tu usuario no está vinculado a ningún cliente. Habla con tu asesora.');
     }
-    const { data: c } = await sb.from('clientes').select('id, razon_social, forma_juridica, nombre_saludo, comunidad_autonoma').eq('id', u.cliente_id).maybeSingle();
+    const { data: c } = await sb.from('clientes').select('id, razon_social, forma_juridica, nombre_saludo, comunidad_autonoma, cnae, sector').eq('id', u.cliente_id).maybeSingle();
     cliente = c || { id: u.cliente_id, razon_social: '' };
     cliente.nombre_usuario = u.nombre;
     $('#v-acceso').classList.add('oculto');
@@ -589,14 +589,19 @@
   let subv = null;              // { comunidad, estatales, autonomicas, actualizado }
   let subvFiltro = '';          // '', 'autonomica', 'estatal', 'encaja'
   let palabrasAct = null;       // palabras de sus actividades, para marcar «encaja con tu actividad»
+  let sectoresCli = [];
   const sinAcentos = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const VACIAS = new Set(['servicios', 'actividades', 'actividad', 'otros', 'otras', 'comercio', 'venta', 'ncop']);
   const encajaAct = (titulo) => (palabrasAct || []).some((p) => sinAcentos(titulo).includes(p.slice(0, Math.max(5, p.length - 2))));
 
   async function cargarSubvenciones() {
     if (!palabrasAct) {
-      const { data } = await sb.from('actividades').select('descripcion').is('fecha_baja', null);
+      const { data } = await sb.from('actividades').select('descripcion, cnae').is('fecha_baja', null);
       palabrasAct = [...new Set((data || []).map((a) => sinAcentos(a.descripcion)).join(' ').split(/[^a-zñ0-9]+/).filter((p) => p.length >= 5 && !VACIAS.has(p)))];
+      // Sectores del cliente (por su CNAE, o por su sector y actividades si no lo tiene): solo se
+      // enseñan las ayudas de su sector o las que no son de ningún sector concreto.
+      sectoresCli = window.Sectores.sectoresCliente([cliente.cnae, ...(data || []).map((a) => a.cnae)],
+        [cliente.sector, ...(data || []).map((a) => a.descripcion)]);
     }
     if (!subv) {
       $('#l-subvenciones').innerHTML = '<div class="mensaje info">Buscando las convocatorias más recientes…</div>';
@@ -609,7 +614,8 @@
     pintarSubvenciones();
   }
   function pintarSubvenciones() {
-    const todas = [...subv.autonomicas, ...subv.estatales].map((x) => ({ ...x, encaja: encajaAct(x.titulo), nueva: diasHasta(x.fecha) != null && diasHasta(x.fecha) >= -7 }));
+    const todas = [...subv.autonomicas, ...subv.estatales].filter((x) => window.Sectores.competeA(x.titulo, sectoresCli)).map((x) => ({ ...x,
+      encaja: encajaAct(x.titulo) || window.Sectores.sectoresDe(x.titulo).length > 0, nueva: diasHasta(x.fecha) != null && diasHasta(x.fecha) >= -7 }));
     const nEnc = todas.filter((x) => x.encaja).length;
     $('#s-actualizado').textContent = subv.actualizado ? 'Revisado ' + new Date(subv.actualizado).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '';
     $('#s-kpis').innerHTML = [

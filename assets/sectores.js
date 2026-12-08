@@ -13,7 +13,7 @@
 (function (raiz) {
   // [id, nombre, inicio de los códigos CNAE, palabras del título]
   const SECTORES = [
-    ['agrario', 'Agricultura, ganadería y pesca', ['01', '02', '03'], /agr[ií]col|agrari|ganad|explotaciones? agr|cultivo|regad[ií]o|pesca\b|pesquer|acuicultura|forestal|apicult|viticult|vitivin/],
+    ['agrario', 'Agricultura, ganadería y pesca', ['01', '02', '03'], /agr[ií]col|agrari|ganader|ganado\b|explotaciones? agr|cultivo|regad[ií]o|pesca\b|pesquer|acuicultura|forestal|apicult|viticult|vitivin/],
     ['alimentacion', 'Industria alimentaria', ['10', '11'], /agroaliment|industrias? aliment|transformaci[oó]n de productos agr|bodegas?\b|almazara|panader[ií]a industrial/],
     ['vidrio', 'Vidrio', ['231', '4673'], /vidri|cristaler[ií]a/],
     ['industria', 'Industria', ['1', '2', '30', '31', '32', '33'], /\bindustria(?:s|l|les)?\b(?! y (?:turismo|comercio))|manufactur|sector industrial|f[aá]bricas?\b/],
@@ -22,7 +22,8 @@
     ['automocion', 'Vehículos y talleres', ['45'], /talleres? (?:de reparaci|mec[aá]nic)|automoci[oó]n|concesionari|veh[ií]culos? de motor/],
     ['comercio', 'Comercio', ['45', '46', '47'], /comercio(?:s)? (?:minorista|local|de proximidad|urbano|al por menor|ambulante)|peque[ñn]o comercio|establecimientos? comerciales|sector comercial|comerciantes/],
     ['online', 'Venta a distancia y por internet', ['4791'], /comercio electr[oó]nico|venta (?:a distancia|online|por internet)|e-?commerce|marketplace/],
-    ['transporte', 'Transporte y logística', ['49', '50', '51', '52', '53'], /transport(?:e|istas?) (?:de mercanc|por carretera|de viajeros|discrecional)|\btaxis?\b|\bVTC\b|log[ií]stic|mensajer[ií]a/],
+    ['tabaco', 'Estancos', ['4726'], /tabaco|expendedur[ií]as?|estancos?\b/],
+    ['transporte', 'Transporte y logística', ['49', '50', '51', '52', '53'], /transport(?:e|istas?) (?:de mercanc|por carretera|de viajeros|discrecional|mar[ií]timo|a[eé]reo)|\btaxis?\b|\bVTC\b|log[ií]stic|mensajer[ií]a/],
     ['hosteleria', 'Hostelería', ['55', '56'], /hosteler|restauraci[oó]n\b|restaurantes?|\bbares\b|cafeter[ií]as?|alojamientos? tur[ií]stic|hoteles?\b|apartamentos? tur[ií]stic|viviendas? (?:de uso )?tur[ií]stic/],
     ['turismo', 'Turismo', ['55', '56', '79'], /\bturism|tur[ií]stic|agencias? de viaje/],
     ['tecnologia', 'Tecnología e informática', ['58', '62', '63'], /empresas? tecnol[oó]gic|desarrollo de software|programaci[oó]n inform|sector tic\b|telecomunicaci|ciberseguridad|startups?|empresas? emergentes/],
